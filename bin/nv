@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Start Nimble Vim from this checkout, beside the default Neovim config.
+set -euo pipefail
+
+root="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
+
+export NVIM_APPNAME="${NVIM_APPNAME:-nimble}"
+export NIMBLEVIM_DEV="$root"
+
+exec nvim "$@"
