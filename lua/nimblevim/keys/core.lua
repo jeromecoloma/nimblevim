@@ -53,8 +53,22 @@ return {
     desc = "Show the diagnostic in a popup",
   },
 
-  { "n", ",m", nil, desc = "Open the Nimble panel" },
-  { "n", ",k", nil, desc = "Key cheat sheet" },
+  {
+    "n",
+    ",m",
+    function()
+      require("nimblevim.panel").open("modules")
+    end,
+    desc = "Open the Nimble panel",
+  },
+  {
+    "n",
+    ",k",
+    function()
+      require("nimblevim.panel").open("keys")
+    end,
+    desc = "Key cheat sheet",
+  },
 
   { "n", "grr", desc = "References", builtin = true },
   { "n", "gri", desc = "Implementations", builtin = true },

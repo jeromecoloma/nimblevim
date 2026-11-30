@@ -1,10 +1,19 @@
 #!/usr/bin/env bash
 # Start Nimble Vim from this checkout, beside the default Neovim config.
+# "Restart" in the panel exits nvim with NIMBLEVIM_RESTART; nv then starts it again, and Nimble Vim
+# reopens the files that were open (NIMBLEVIM_RESUME).
 set -euo pipefail
 
 root="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
 
 export NVIM_APPNAME="${NVIM_APPNAME:-nimble}"
 export NIMBLEVIM_DEV="$root"
+export NIMBLEVIM_RESTART=75
 
-exec nvim "$@"
+status=0
+nvim "$@" || status=$?
+while [ "$status" -eq "$NIMBLEVIM_RESTART" ]; do
+  status=0
+  NIMBLEVIM_RESUME=1 nvim || status=$?
+done
+exit "$status"

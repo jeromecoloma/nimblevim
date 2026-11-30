@@ -6,6 +6,7 @@ Real Nimble Vim, real plugins, headless. Needs the network the first time; `make
     NIMBLE_E2E_ROOT=/some/dir tests/e2e/run.sh tests/e2e/smoke.lua
 
 - Root: `$NIMBLE_E2E_ROOT`, else `${XDG_CACHE_HOME:-$HOME/.cache}/nimblevim-e2e`. Config, data, state and cache all live under it and are kept between runs, so plugins and Mason tools download once. Give each parallel builder its own root.
+- lazy.nvim: the commit the starter's `lazy-lock.json` pins. The starter checks it out when it clones lazy.nvim; in a root kept from before, the harness moves lazy.nvim to that commit first.
 - Config: a fresh copy of the starter (`../nimblevim-starter`, or `$NIMBLEVIM_STARTER`) at `<root>/config/nimble` for every test. `NIMBLEVIM_DEV` points at this checkout.
 - `nimble.json`: `<test>.json` beside the test if there is one, else `{}`.
 - Each test runs in its own nvim, after VimEnter. The harness fires `UIEnter` first, as a real UI does, so lazy.nvim's `VeryLazy` has run.

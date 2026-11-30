@@ -30,6 +30,16 @@ local function load()
   return data
 end
 
+-- Why nimble.json cannot be read, as one line, or nil when it reads (or is not there yet).
+-- While it cannot be read, nothing is saved to it, so the file is never overwritten.
+function M.problem()
+  local data, err = load()
+  if data then
+    return nil
+  end
+  return (tostring(err):gsub("\n.*", ""))
+end
+
 local warned = {}
 
 function M.read()

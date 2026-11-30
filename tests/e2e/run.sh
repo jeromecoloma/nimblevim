@@ -32,6 +32,17 @@ config="$XDG_CONFIG_HOME/nimble"
 logs="$root/logs"
 mkdir -p "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$logs"
 
+# The starter clones lazy.nvim on the commit lazy-lock.json pins. A root kept from before may hold
+# another one: move it to the pinned commit, so the tests run the lazy.nvim a real start would.
+lazy="$XDG_DATA_HOME/nimble/lazy/lazy.nvim"
+pin="$(sed -n 's/.*"lazy\.nvim": {.*"commit": "\([0-9a-f]*\)".*/\1/p' "$starter/lazy-lock.json" 2>/dev/null)"
+if [ -n "$pin" ] && [ -d "$lazy/.git" ] && [ "$(git -C "$lazy" rev-parse HEAD 2>/dev/null)" != "$pin" ]; then
+  if ! git -C "$lazy" checkout --quiet "$pin" 2>/dev/null; then
+    git -C "$lazy" fetch --quiet origin && git -C "$lazy" checkout --quiet "$pin" ||
+      echo "warning: lazy.nvim in $lazy is not on the pinned commit $pin" >&2
+  fi
+fi
+
 run_one() {
   local test="$1" name log out marker pid watcher status
   test="$(cd "$(dirname "$test")" && pwd)/$(basename "$test")"

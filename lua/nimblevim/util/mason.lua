@@ -1,7 +1,8 @@
 -- Installs, in the background, the Mason packages that on modules list in their tools field.
 local M = {}
 
-local asked = {}
+local asked = {} -- asked for and not finished yet
+M.failed = {} -- tool name -> why Mason could not install it, this session
 
 local function notify(msg, level)
   vim.schedule(function()
@@ -24,8 +25,9 @@ end
 
 local function done(name)
   return function(ok, err)
+    asked[name] = nil
+    M.failed[name] = not ok and tostring(err) or nil
     if not ok then
-      asked[name] = nil
       return notify(("Mason could not install %s: %s"):format(name, tostring(err)), vim.log.levels.WARN)
     end
     notify("installed " .. name)

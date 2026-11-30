@@ -1,7 +1,8 @@
 -- Adds the plugins of modules switched on mid-session to the running lazy.nvim.
 -- lazy.nvim has no public call to re-read its spec and start new plugins, so this reaches into
--- lazy.core.{config,plugin,loader,cache}. Verified against lazy.nvim 85c7ff3. Any error here means
--- "saved, restart to finish", never a broken session.
+-- lazy.core.{config,plugin,loader,cache}. Verified against lazy.nvim 306a055, the commit the
+-- starter's lazy-lock.json pins and the e2e tests run on. Any error here means "saved, restart to
+-- finish", never a broken session.
 local M = {}
 
 local function add(ids)

@@ -1,0 +1,6 @@
+{
+  "modules": {
+    "editor.outline": false,
+    "git.fugitive": true
+  }
+}

@@ -43,7 +43,7 @@ check("setup runs twice", setup_ok, err)
 check("leader is space", vim.g.mapleader == " ")
 check("core key is set", vim.fn.maparg(",v", "n") == "yyp")
 check("core <leader> key is set under space", vim.fn.maparg(" cp", "n", false, true).desc == "Copy this file's path")
-check("declared, not built key is not set", vim.fn.maparg(",m", "n") == "")
+check("the panel key is set", vim.fn.maparg(",m", "n", false, true).desc == "Open the Nimble panel")
 check("key of a module that is off is not set", vim.fn.maparg(" zf", "n") == "")
 check("autocmds are in place", #vim.api.nvim_get_autocmds({ group = "nimblevim", event = "TextYankPost" }) == 1)
 

@@ -1,0 +1,145 @@
+-- The Health tab in a real session: real tools, real plugin clones, lazy.nvim's own update check.
+local t = require("e2e.helper")
+
+t.check("lazy.nvim has nothing left to install", t.wait_lazy(300000))
+vim.o.columns, vim.o.lines = 160, 45
+local health = require("nimblevim.health")
+local panel = require("nimblevim.panel")
+local wanted = require("nimblevim.util.mason").wanted()
+t.check("running modules want tools", #wanted > 0)
+for _, name in ipairs(wanted) do
+  t.check("Mason has installed " .. name, t.wait_mason(name))
+end
+
+local function find(pattern)
+  for i, line in ipairs(panel.lines()) do
+    if line:find(pattern) then
+      return i, line
+    end
+  end
+end
+local function text()
+  return table.concat(panel.lines(), "\n")
+end
+local function footer()
+  return table.concat(vim.tbl_map(function(c)
+    return c[1]
+  end, vim.api.nvim_win_get_config(panel.info().win).footer))
+end
+
+local checks = 0
+local commands = require("lazy.view.commands").commands
+local real_check = require("lazy.manage").check
+require("lazy.manage").check = function(...)
+  checks = checks + 1
+  return real_check(...)
+end
+
+t.keys(",m")
+t.keys("5")
+t.check(",m then 5 opens Health", panel.is_open() and panel.info().tab == "health")
+for _, name in ipairs(wanted) do
+  local _, row = find("^   " .. vim.pesc(name) .. " ")
+  t.check(name .. " reads installed", row and row:match("%sinstalled$") ~= nil, row)
+end
+-- i on a missing tool installs it: prettier is uninstalled through Mason first.
+local registry = require("mason-registry")
+local gone = false
+registry.get_package("prettier"):uninstall({}, function()
+  gone = true
+end)
+t.check(
+  "prettier is uninstalled",
+  t.wait(30000, function()
+    return gone and not registry.is_installed("prettier")
+  end)
+)
+t.keys("r")
+local row = find("^   prettier%s+i installs it.*%smissing$")
+t.check("a removed tool reads missing, i installs it", row ~= nil, text())
+vim.api.nvim_win_set_cursor(panel.info().win, { row, 0 })
+t.keys("i")
+t.check("i starts Mason", (panel.info().message or ""):find("Installing prettier", 1, true), panel.info().message)
+t.check("Mason installs it", t.wait_mason("prettier"))
+t.check(
+  "the row and the message follow",
+  t.wait(5000, function()
+    return find("^   prettier .*%sinstalled$") ~= nil and panel.info().message == "prettier is installed"
+  end),
+  (panel.info().message or "") .. "\n" .. text()
+)
+local _, git = find("^   git ")
+t.check("git is found on PATH", git and git:match("%sfound$") ~= nil, git)
+local _, cc = find("^   C compiler ")
+t.check("the C compiler is checked for the syntax module", cc and cc:find("Syntax and text objects", 1, true), cc)
+
+t.check(
+  "the plugins' history is read in the background",
+  t.wait(30000, function()
+    return not health.scanning() and find("^ GONE QUIET%s+%d+ of %d+ plugins") ~= nil
+  end),
+  text()
+)
+local quiet = { "bufferline.nvim", "noice.nvim", "nvim-notify", "nvim-window-picker", "nvim-emmet" }
+local Config = require("lazy.core.config")
+for _, name in ipairs(quiet) do
+  if Config.plugins[name] then
+    local _, row = find("^   " .. vim.pesc(name) .. " .*%s%d%d%d%d%-%d%d%-%d%d$")
+    t.check(name .. " is listed as quiet, with its module and date", row ~= nil, text())
+  end
+end
+local _, bl = find("^   bufferline%.nvim ")
+t.check("bufferline names the module that brings it in", bl and bl:find("Buffer tabs and switching", 1, true), bl)
+local _, wp = find("^   nvim%-window%-picker ")
+t.check("a dependency names its parent's module", wp and wp:find("File tree", 1, true), wp)
+
+local _, upd = find("^   Plugin updates .*%snot checked$")
+t.check("updates are not checked on open", upd and upd:find("u checks now", 1, true), text())
+t.check("nothing was fetched on open", checks == 0)
+t.check("footer offers u", footer():find("u check updates", 1, true), footer())
+
+t.keys("u")
+t.check("u starts lazy.nvim's check", checks == 1 and health.updates_state().state == "running")
+t.check("the row reads checking", find("^   Plugin updates .*%schecking$") ~= nil, text())
+t.check(
+  "the check finishes",
+  t.wait(180000, function()
+    return health.updates_state().state == "done"
+  end, 200)
+)
+t.check(
+  "the tab shows the result",
+  t.wait(2000, function()
+    return find("^   Plugin updates .*%s%d+ updates?$") ~= nil or find("^   Plugin updates .*%sup to date$") ~= nil
+  end),
+  text()
+)
+local count = #health.updates_state().names
+if count > 0 then
+  t.check("footer offers U", footer():find("U update all", 1, true), footer())
+end
+
+-- U opens :Lazy update; stubbed so the test does not change the plugins.
+local real_update = commands.update
+local asked
+commands.update = function(opts)
+  asked = opts or {}
+end
+t.keys("U")
+commands.update = real_update
+t.check("U runs :Lazy update", asked ~= nil)
+t.check("and closes the panel", not panel.is_open())
+
+vim.cmd("silent checkhealth nimblevim")
+local report = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+for _, want in ipairs({
+  "Nimble Vim",
+  "Tools",
+  "Programs on your PATH",
+  "Plugin updates",
+  "Gone quiet",
+  "bufferline.nvim",
+}) do
+  t.check(":checkhealth nimblevim shows " .. want, report:find(want, 1, true), report)
+end
+t.check(":checkhealth lists the installed tools", report:find("intelephense: installed", 1, true), report)

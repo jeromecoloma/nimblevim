@@ -1,13 +1,47 @@
 local M = {}
 
+local function set_indent(width, old)
+  vim.go.shiftwidth, vim.go.tabstop, vim.go.softtabstop = width, width, width
+  -- Open files that still have the old width follow; a file type or .editorconfig that set its own keeps it.
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    local bo = vim.bo[buf]
+    if old and vim.api.nvim_buf_is_loaded(buf) and bo.buftype == "" and bo.shiftwidth == old and bo.tabstop == old then
+      bo.shiftwidth, bo.tabstop, bo.softtabstop = width, width, width
+    end
+  end
+end
+
+-- Options that belong to no module, saved in nimble.json under settings.core.
+M.settings = {
+  indent_width = {
+    label = "Indent width",
+    desc = "Spaces per indent; some file types set their own",
+    choices = { 2, 4 },
+    default = 2,
+    apply = function(width)
+      set_indent(width, vim.go.shiftwidth)
+    end,
+  },
+}
+
+function M.get(key)
+  local def = M.settings[key]
+  local saved = vim.tbl_get(require("nimblevim.state").read(), "settings", "core", key)
+  if saved == nil or (def.choices and not vim.list_contains(def.choices, saved)) then
+    return def.default
+  end
+  return saved
+end
+
 function M.setup()
   local opt = vim.opt
   local state = vim.fn.stdpath("state")
 
   opt.cmdheight = 0
-  opt.shiftwidth = 2
-  opt.tabstop = 2
-  opt.softtabstop = 2
+  local indent = M.get("indent_width")
+  opt.shiftwidth = indent
+  opt.tabstop = indent
+  opt.softtabstop = indent
   opt.expandtab = true
   opt.smartindent = true
   opt.number = true

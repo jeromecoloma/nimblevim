@@ -26,6 +26,22 @@ local function now_if_live(spec)
   return spec
 end
 
+-- The plugin spec keeps the php_version it was built with, so each Intelephense that starts reads
+-- the saved one, and a change tells the running ones to read their settings again.
+local function put_version(settings, version)
+  settings.intelephense = settings.intelephense or {}
+  settings.intelephense.environment = settings.intelephense.environment or {}
+  settings.intelephense.environment.phpVersion = version
+end
+
+local function set_php_version(version)
+  for _, client in ipairs(vim.lsp.get_clients({ name = "intelephense" })) do
+    client.settings = client.settings or {}
+    put_version(client.settings, version)
+    client:notify("workspace/didChangeConfiguration", { settings = client.settings })
+  end
+end
+
 return {
   id = "lang.php",
   name = "PHP / Laravel / Blade",
@@ -33,7 +49,13 @@ return {
   default = true,
   needs = { "editor.lsp", "editor.syntax", "editor.format" },
   settings = {
-    php_version = { choices = { "8.2", "8.3", "8.4", "8.5" }, default = "8.4" },
+    php_version = {
+      label = "PHP version",
+      desc = "The PHP version Intelephense checks your code against",
+      choices = { "8.2", "8.3", "8.4", "8.5" },
+      default = "8.4",
+      apply = set_php_version,
+    },
   },
   tools = { "intelephense", "pint", "blade-formatter" },
   keys = {
@@ -50,6 +72,10 @@ return {
             intelephense = {
               root_markers = { "composer.json", ".git" },
               on_attach = no_formatting,
+              before_init = function(_, config)
+                config.settings = config.settings or {}
+                put_version(config.settings, require("nimblevim.modules").settings("lang.php").php_version)
+              end,
               settings = {
                 intelephense = {
                   environment = { phpVersion = settings.php_version },

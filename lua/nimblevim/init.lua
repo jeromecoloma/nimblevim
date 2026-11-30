@@ -61,6 +61,7 @@ function M.setup(opts)
   local modules = require("nimblevim.modules")
   local keys = require("nimblevim.keys")
   modules.finish_pending()
+  require("nimblevim.panel.restart").setup()
 
   if vim.g.mapleader == nil then
     vim.g.mapleader = " "
@@ -104,6 +105,7 @@ function M.setup(opts)
   end
   vim.api.nvim_create_user_command("NimbleOn", function(cmd)
     local r = modules.enable(cmd.args)
+    require("nimblevim.panel.restart").record(cmd.args, r)
     report(r.message, r.ok and r.live)
   end, { nargs = 1, complete = ids, desc = "Switch a Nimble Vim module on now" })
   vim.api.nvim_create_user_command("NimbleOff", function(cmd)
@@ -121,6 +123,19 @@ function M.setup(opts)
     end
     report(id .. " is off after a restart", true)
   end, { nargs = 1, complete = ids, desc = "Switch a Nimble Vim module off at the next start" })
+
+  vim.api.nvim_create_user_command("Nimble", function(cmd)
+    local tab = cmd.args ~= "" and cmd.args:lower() or "modules"
+    require("nimblevim.panel").open(tab)
+  end, {
+    nargs = "?",
+    complete = function(lead)
+      return vim.tbl_filter(function(tab)
+        return vim.startswith(tab, lead:lower())
+      end, require("nimblevim.panel").tabs)
+    end,
+    desc = "Open the Nimble panel, on a tab",
+  })
 end
 
 return M

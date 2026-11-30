@@ -77,7 +77,13 @@ check("no mason-lspconfig", lsp["mason-org/mason-lspconfig.nvim"] == nil)
 
 local conform = specs("editor.format")["stevearc/conform.nvim"]
 check("editor.format owns the conform config", conform and type(conform.config) == "function")
-check("no format on save", conform and conform.opts.format_on_save == nil and conform.opts.format_after_save == nil)
+check(
+  "format on save is a setting, off by default",
+  conform
+    and type(conform.opts.format_on_save) == "function"
+    and conform.opts.format_on_save(0) == nil
+    and conform.opts.format_after_save == nil
+)
 check("falls back to the language server", conform and conform.opts.default_format_opts.lsp_format == "fallback")
 
 local completion = specs("editor.completion")

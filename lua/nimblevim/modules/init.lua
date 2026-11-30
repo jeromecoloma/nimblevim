@@ -5,6 +5,7 @@ local M = {}
 
 local cache ---@type table[]?
 local by_id = {}
+local skipped = {} -- { id, path, why } for each module file that did not load
 local warned = {}
 
 local function warn(msg)
@@ -87,7 +88,7 @@ function M.all()
   if cache then
     return cache
   end
-  cache, by_id = {}, {}
+  cache, by_id, skipped = {}, {}, {}
   for _, path in ipairs(files()) do
     local name = vim.fn.fnamemodify(path, ":t:r")
     local id = vim.fn.fnamemodify(path, ":h:t") .. "." .. name
@@ -97,6 +98,7 @@ function M.all()
         by_id[id] = mod
         cache[#cache + 1] = mod
       else
+        skipped[#skipped + 1] = { id = id, path = path, why = (tostring(err):gsub("\n.*", "")) }
         warn(("skipped module file %s: %s"):format(path, err))
       end
     end
@@ -105,6 +107,12 @@ function M.all()
     return a.id < b.id
   end)
   return cache
+end
+
+-- The module files that did not load, and why: { { id, path, why }, ... }.
+function M.skipped()
+  M.all()
+  return skipped
 end
 
 function M.get(id)
@@ -283,14 +291,25 @@ function M.enable(id)
 
   local before = {}
   for _, m in ipairs(enabled(data)) do
-    before[m.id] = not waiting[m.id]
+    before[m.id] = true
   end
   if not on(mod, data) and not state.set_module(id, true, mod.default) then
     return result(false, false, "could not save " .. state.path())
   end
+  -- A module still waiting from an earlier try is tried again only when this one needs it.
+  local mine = {}
+  local function need(m)
+    if m and not mine[m.id] then
+      mine[m.id] = true
+      for _, n in ipairs(m.needs or {}) do
+        need(by_id[n])
+      end
+    end
+  end
+  need(mod)
   local added, with_plugins = {}, {}
   for _, m in ipairs(M.enabled()) do
-    if not before[m.id] then
+    if not before[m.id] or (waiting[m.id] and mine[m.id]) then
       added[#added + 1] = m
       if m.plugins then
         with_plugins[#with_plugins + 1] = m.id

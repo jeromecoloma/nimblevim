@@ -2,7 +2,7 @@
 
 A Neovim distribution built on lazy.nvim: flat shortcuts, lean defaults, and a panel to switch modules on and off.
 
-Status: step 2, lean core modules. On top of the step 1 core, these modules now load real plugins: finder, file tree, syntax and text objects, language servers and tool installer, formatting, completion and snippets, comment / surround / pairs / split-join, buffer tabs, git change markers, PHP / Laravel / Blade, web (JS, TS, Vue, Tailwind, CSS, HTML), and the modules that own the rest of the key map: jump, multi-cursor, outline, copy over SSH, floating terminal, indent guides and text objects, message popups, and the Option-key twins. Every key in the plan's map works except the "Only when the module is on" group (REPL, AI, tests, PHP refactor, tag jumps), which comes with those modules in step 4, and the panel keys `,m` `,k` of step 3. The other modules declare their keys but load no plugins yet.
+Status: step 3, the panel. The step 2 core modules load real plugins, and the panel (`,m`) switches modules on and off, lists every key, changes settings, applies presets, shows what needs fixing, and restarts Nimble Vim into the same files. The modules that start off (REPL, tests, AI, diff viewer and the rest) are declared with their keys but load no plugins until step 4; their keys show as "not built yet".
 
 ## Run it from this checkout
 
@@ -19,6 +19,7 @@ Nimble Vim runs beside your normal Neovim config. It uses its own config and dat
 - `lua/nimblevim/keys/` - the key registry (declare, apply, clash check) and the core keys no module owns.
 - `lua/nimblevim/modules/` - the loader, and one file per module at `<group>/<name>.lua`.
 - `lua/nimblevim/state.lua` - reads and writes `nimble.json`, which stores only what differs from the defaults.
+- `lua/nimblevim/panel/` - the panel: the frame (`init.lua`) and one file per tab. `health.lua` holds the checks the Health tab and `:checkhealth` share; `presets.lua` the built-in presets.
 - `lua/nimblevim/util/` - code shared by modules (finder pickers, LSP setup, Mason installs, tree-sitter).
 - `lua/nimblevim/theme/` - the interim colour scheme (tokyonight, moon).
 
@@ -30,7 +31,7 @@ Nimble Vim runs beside your normal Neovim config. It uses its own config and dat
 | `editor.tree` | File tree | neo-tree, nvim-window-picker |
 | `editor.syntax` | Highlighting, indent, text objects, jumps, grow / shrink selection, parameter swap | nvim-treesitter (main), nvim-treesitter-textobjects |
 | `editor.lsp` | Language servers, and Mason installs every on module's tools | nvim-lspconfig, mason.nvim |
-| `editor.format` | Format on `<leader>f` (not on save) | conform.nvim |
+| `editor.format` | Format on `<leader>f`, and on save when the setting is on (off by default) | conform.nvim |
 | `editor.completion` | Completion menu and snippets | nvim-cmp, LuaSnip |
 | `editor.editing` | Comment, surround, pairs, split / join | ts-comments, nvim-surround, nvim-autopairs, treesj |
 | `editor.buffers` | Buffer tabs, go to buffer N, close buffers | bufferline, cybu, mini.bufremove |
@@ -48,17 +49,29 @@ Nimble Vim runs beside your normal Neovim config. It uses its own config and dat
 
 Language modules add their servers, formatters and parsers to the plugins `editor.lsp`, `editor.format` and `editor.syntax` own, through lazy.nvim's spec merging. Switched on live, they reach those plugins without a restart.
 
+## Panel
+
+`,m` (or `:Nimble`) opens the panel on Modules, `,k` on Keys, `:Nimble <tab>` on any tab. Tab / Shift-Tab or 1-5 switch tabs, `/` filters as you type, `q` closes. The same keys do the same thing on every tab: Space switches or changes the row, Enter opens it (on Settings it changes it too), `d` puts it back to its default, Esc goes back from a details view.
+
+- **Modules** - every module by group, its keys and its state: "on", "on, live" (switched on this session), "off", "off after restart". Enter shows what it needs, installs and sets.
+- **Keys** - every key the registry knows, by owner, marked when it does nothing yet (module off, not built yet, replaced by yours).
+- **Settings** - PHP version, format on save, indent width; saved in `nimble.json` and put to use at once where the setting allows.
+- **Presets** - PHP / Laravel, Python, Flutter, Writing, Minimal and Defaults, plus yours from `lua/user/presets.lua`. Enter shows what a preset changes before it is applied.
+- **Health** - missing tools (`i` installs), programs on your PATH, plugin updates (`u` checks), plugins gone quiet upstream, and problems with `nimble.json`, module files or keys. Also `:checkhealth nimblevim`.
+
+Switching on happens now; switching off waits for a restart. The footer then shows `R restart (N pending)`: R saves the open files, quits, and `bin/nv` starts Nimble Vim again into them. R refuses while a file has unsaved changes, and asks for a second R while a program runs in a terminal. Without `bin/nv` it says to quit and start again. While `nimble.json` is not valid JSON the panel says so and saves nothing, so the file is never overwritten.
+
 ## Switching modules
 
 `:NimbleOn <id>` switches a module on now: it is saved to `nimble.json`, lazy.nvim installs and loads its plugins (and those of the modules it needs), and its keys are set, all without a restart. If that cannot be done live, the module is still saved as on and the message says to restart.
 
 `:NimbleOff <id>` only marks the module "off after restart". Nothing is unloaded; the next start turns it off for good. A module another on module needs stays on, and the message names what needs it.
 
-Your own options and keys go in `lua/user/options.lua` and `lua/user/keys.lua` in the starter. They run last, so they win. `:NimbleKeys` lists every key.
+Your own options and keys go in `lua/user/options.lua` and `lua/user/keys.lua` in the starter, your presets in `lua/user/presets.lua`. They run last, so they win. `:NimbleKeys` lists every key.
 
 ## Test
 
     make test        # unit tests: offline, fast, no plugins needed
     make test-e2e    # e2e tests: real plugins, headless, needs the network the first time
 
-The e2e tests run Nimble Vim in its own root (`${XDG_CACHE_HOME:-~/.cache}/nimblevim-e2e`, or `NIMBLE_E2E_ROOT`), so your own `~/.local/share/nimble` is not touched. One test: `tests/e2e/run.sh tests/e2e/keys.lua`. `tests/e2e/php.lua` runs on a copy of the small project in `tests/e2e/fixtures/laravel`; to run it on a real Laravel project, read only, set `NIMBLE_E2E_LARAVEL=/path/to/www`. See `tests/e2e/README.md`.
+The e2e tests run on the lazy.nvim commit the starter's `lazy-lock.json` pins (the starter clones lazy.nvim and checks that commit out). They run Nimble Vim in its own root (`${XDG_CACHE_HOME:-~/.cache}/nimblevim-e2e`, or `NIMBLE_E2E_ROOT`), so your own `~/.local/share/nimble` is not touched. One test: `tests/e2e/run.sh tests/e2e/keys.lua`. `tests/e2e/php.lua` runs on a copy of the small project in `tests/e2e/fixtures/laravel`; to run it on a real Laravel project, read only, set `NIMBLE_E2E_LARAVEL=/path/to/www`. See `tests/e2e/README.md`.
