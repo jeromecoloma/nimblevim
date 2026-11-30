@@ -1,2 +1,5 @@
--- lazy.nvim imports this as "nimblevim.plugins". The module loader fills it.
-return {}
+-- lazy.nvim imports this as "nimblevim.plugins", before nimblevim.setup() runs, so pending
+-- switch-offs are finished here first and a module switched off last session is not loaded.
+local modules = require("nimblevim.modules")
+modules.finish_pending()
+return modules.spec()

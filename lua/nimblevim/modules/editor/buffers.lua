@@ -1,0 +1,22 @@
+return {
+  id = "editor.buffers",
+  name = "Buffer tabs and switching",
+  group = "Editor",
+  default = true,
+  keys = {
+    { "n", "<leader>1", desc = "Go to buffer 1" },
+    { "n", "<leader>2", desc = "Go to buffer 2" },
+    { "n", "<leader>3", desc = "Go to buffer 3" },
+    { "n", "<leader>4", desc = "Go to buffer 4" },
+    { "n", "<leader>5", desc = "Go to buffer 5" },
+    { "n", "<leader>6", desc = "Go to buffer 6" },
+    { "n", "<leader>7", desc = "Go to buffer 7" },
+    { "n", "<leader>8", desc = "Go to buffer 8" },
+    { "n", "<leader>9", desc = "Go to buffer 9" },
+    { "n", "<leader>0", desc = "Go to the last buffer" },
+    { "n", "[b", desc = "Previous buffer" },
+    { "n", "]b", desc = "Next buffer" },
+    { "n", "<leader>q", desc = "Close this buffer" },
+    { "n", "<leader>Q", desc = "Close all buffers" },
+  },
+}

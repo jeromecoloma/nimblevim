@@ -1,4 +1,4 @@
 test:
-	nvim --headless --clean -l tests/boot.lua
+	@set -e; for t in tests/*.lua; do nvim --headless --clean -l $$t; done
 
 .PHONY: test

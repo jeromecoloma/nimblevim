@@ -8,9 +8,94 @@ local defaults = {}
 ---@type nimblevim.Config
 M.config = defaults
 
+-- Runs lua/user/<name>.lua from the config folder, if there is one, and returns what it returns.
+local function user_file(name)
+  local path = vim.api.nvim_get_runtime_file("lua/user/" .. name .. ".lua", false)[1]
+  if not path then
+    return
+  end
+  local chunk, err = loadfile(path)
+  local ok, result = chunk ~= nil, err
+  if chunk then
+    ok, result = pcall(chunk)
+  end
+  if not ok then
+    vim.notify(("Nimble Vim: %s failed: %s"):format(path, result), vim.log.levels.WARN)
+    return
+  end
+  return result
+end
+
 ---@param opts? nimblevim.Config
 function M.setup(opts)
   M.config = vim.tbl_deep_extend("force", defaults, opts or {})
+
+  require("nimblevim.config.options").setup()
+  require("nimblevim.config.autocmds").setup()
+
+  local modules = require("nimblevim.modules")
+  local keys = require("nimblevim.keys")
+  modules.finish_pending()
+
+  if vim.g.mapleader == nil then
+    vim.g.mapleader = " "
+  end
+  keys.declare("core", require("nimblevim.keys.core"))
+  for _, mod in ipairs(modules.all()) do
+    keys.declare(mod.id, mod.keys or {})
+  end
+  keys.apply("core")
+  for _, mod in ipairs(modules.enabled()) do
+    keys.apply(mod.id)
+  end
+
+  user_file("options")
+  local user_keys = user_file("keys")
+  if type(user_keys) == "table" then
+    keys.declare("user", user_keys)
+    keys.apply("user")
+  end
+
+  vim.api.nvim_create_user_command("NimbleKeys", function()
+    local lines = {}
+    for _, k in ipairs(keys.list()) do
+      local status = k.set and "" or (k.builtin and "  (Neovim)" or "  (not set)")
+      lines[#lines + 1] = ("%-22s %s  %-14s %s%s"):format(k.owner, k.mode, k.lhs, k.desc, status)
+    end
+    vim.print(table.concat(lines, "\n"))
+  end, { desc = "List Nimble Vim keys" })
+
+  local function ids(lead)
+    local out = {}
+    for _, mod in ipairs(modules.all()) do
+      if vim.startswith(mod.id, lead) then
+        out[#out + 1] = mod.id
+      end
+    end
+    return out
+  end
+  local function report(message, ok)
+    vim.notify("Nimble Vim: " .. message, ok and vim.log.levels.INFO or vim.log.levels.WARN)
+  end
+  vim.api.nvim_create_user_command("NimbleOn", function(cmd)
+    local r = modules.enable(cmd.args)
+    report(r.message, r.ok and r.live)
+  end, { nargs = 1, complete = ids, desc = "Switch a Nimble Vim module on now" })
+  vim.api.nvim_create_user_command("NimbleOff", function(cmd)
+    local id = cmd.args
+    if not modules.get(id) then
+      return report("unknown module " .. id, false)
+    end
+    local needed_by = modules.needed_by(id)
+    if #needed_by > 0 then
+      return report(id .. " stays on: needed by " .. table.concat(needed_by, ", "), false)
+    end
+    local was_on = modules.is_on(id)
+    if not modules.disable(id) then
+      return report(id .. (was_on and " could not be saved as off" or " is already off"), not was_on)
+    end
+    report(id .. " is off after a restart", true)
+  end, { nargs = 1, complete = ids, desc = "Switch a Nimble Vim module off at the next start" })
 end
 
 return M
