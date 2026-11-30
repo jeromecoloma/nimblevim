@@ -51,7 +51,7 @@ function M.resume()
   if vim.fn.filereadable(path) == 0 then
     return
   end
-  local ok, err = pcall(vim.cmd, "source " .. vim.fn.fnameescape(path))
+  local ok, err = pcall(vim.cmd, "silent source " .. vim.fn.fnameescape(path))
   vim.fn.delete(path)
   if not ok then
     vim.notify("Nimble Vim: could not reopen your files: " .. tostring(err), vim.log.levels.WARN)

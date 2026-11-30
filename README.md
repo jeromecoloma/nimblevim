@@ -2,7 +2,7 @@
 
 A Neovim distribution built on lazy.nvim: flat shortcuts, lean defaults, and a panel to switch modules on and off.
 
-Status: step 4, every module built. All 45 modules load real plugins (or Neovim's own features), switch on from the panel without a restart and list their keys in the Keys tab. The panel (`,m`) switches modules on and off, lists every key, changes settings, applies presets, shows what needs fixing, and restarts Nimble Vim into the same files. Step 5 (the Nimble colours and start-screen leaf) is next.
+Status: step 5, the Nimble theme and the start-screen leaf. All 45 modules load real plugins (or Neovim's own features), switch on from the panel without a restart and list their keys in the Keys tab. The panel (`,m`) switches modules on and off, lists every key, changes settings, applies presets, shows what needs fixing, and restarts Nimble Vim into the same files. Nimble Vim has its own colour scheme, built on the logo's navy, and keeps tokyonight (with your tweaks) one setting away.
 
 ## Run it from this checkout
 
@@ -21,7 +21,7 @@ Nimble Vim runs beside your normal Neovim config. It uses its own config and dat
 - `lua/nimblevim/state.lua` - reads and writes `nimble.json`, which stores only what differs from the defaults.
 - `lua/nimblevim/panel/` - the panel: the frame (`init.lua`) and one file per tab. `health.lua` holds the checks the Health tab and `:checkhealth` share; `presets.lua` the built-in presets.
 - `lua/nimblevim/util/` - code shared by modules (finder pickers, LSP setup, Mason installs, tree-sitter).
-- `lua/nimblevim/theme/` - the interim colour scheme (tokyonight, moon).
+- `lua/nimblevim/theme/` - the colours: `palette.lua` (the Nimble colours by role), `nimble.lua` (the scheme's groups), `plugins.lua` (each plugin's groups), `tokyonight.lua` (tokyonight with your tweaks), `leaf.lua` (the start screen's text-art leaf). `colors/nimble.lua` and `lua/lualine/themes/nimble.lua` load them.
 
 ## Modules
 
@@ -97,11 +97,38 @@ Mason installs the language servers and formatters itself. These come from you; 
 
 - **Modules** - every module by group, its keys and its state: "on", "on, live" (switched on this session), "off", "off after restart". Enter shows what it needs, installs and sets.
 - **Keys** - the keys that work now, by owner; `a` shows every key the registry knows, marked when it does nothing (module off, replaced by yours).
-- **Settings** - PHP version, format on save, indent width; saved in `nimble.json` and put to use at once where the setting allows.
+- **Settings** - colour theme, indent width, PHP version, format on save; saved in `nimble.json` and put to use at once where the setting allows.
 - **Presets** - PHP / Laravel, Python, Flutter, Writing, Minimal and Defaults, plus yours from `lua/user/presets.lua`. Enter shows what a preset changes before it is applied.
 - **Health** - missing tools (`i` installs), programs on your PATH, plugin updates (`u` checks), plugins gone quiet upstream, and problems with `nimble.json`, module files or keys. Also `:checkhealth nimblevim`.
 
 Switching on happens now; switching off waits for a restart. The footer then shows `R restart (N pending)`: R saves the open files, quits, and `bin/nv` starts Nimble Vim again into them. R refuses while a file has unsaved changes, and asks for a second R while a program runs in a terminal. Started without `bin/nv`, the footer reads `N pending: quit and start again` instead. While `nimble.json` is not valid JSON the panel says so and saves nothing, so the file is never overwritten.
+
+## Theme
+
+Two colour schemes, one setting:
+
+- **nimble** (the default) - Nimble Vim's own scheme, plain Lua in this repo: the logo's navy (#101a29), green strings, blue functions, purple keywords, cyan types, yellow numbers. Editor, status line, tabs, finder, file tree, panel and start screen share one family of colours. It also loads in plain Neovim: `:colorscheme nimble` with this checkout on the runtimepath.
+- **tokyonight** - tokyonight (moon) with your tweaks. It is downloaded the first time you choose it.
+
+Switch from the panel: `,m`, Settings, "Colour theme", Enter. The change shows at once, nothing waits for a restart. Or in `nimble.json`:
+
+    { "settings": { "core": { "theme": "tokyonight" } } }
+
+Your own highlight changes go in `lua/user/options.lua` in the starter. For the Nimble scheme, `add` takes a function of the palette and returns groups (a string is a link); they are set now and again on every `:colorscheme nimble`:
+
+    require("nimblevim.theme").add(function(p)
+      return {
+        Comment = { fg = p.muted },       -- no italics
+        CursorLine = { bg = p.bg_raised },
+        NeoTreeNormal = "Normal",          -- the tree on the editor navy
+      }
+    end)
+
+`require("nimblevim.theme.palette")` lists every colour by role; `p.mix(a, b, amount)` mixes two. For tokyonight, change its options in `lua/nimblevim/theme/tokyonight.lua`, or set groups from a `ColorScheme` autocmd in `lua/user/options.lua`.
+
+## Start screen
+
+With no file to open, Nimble Vim starts on the logo's leaf in text art, the name under it, and buttons for finding files, recent files, a new file, the terminal, the last session and quitting. The leaf is drawn in Unicode block elements (half and quarter blocks), in two sizes: the biggest that fits the window is used (the blank lines between the buttons go first when that makes room), and only the name when the window is very small.
 
 ## Switching modules
 

@@ -81,7 +81,7 @@ function M.declare(owner, keys)
         desc = key.desc,
         opts = opts,
         wait = key.wait == true,
-        builtin = key.builtin == true,
+        builtin = key.builtin or false,
         set = false,
       }
     end

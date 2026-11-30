@@ -22,6 +22,15 @@ M.settings = {
       set_indent(width, vim.go.shiftwidth)
     end,
   },
+  theme = {
+    label = "Colour theme",
+    desc = "Nimble, or tokyonight with your tweaks (downloaded when chosen)",
+    choices = { "nimble", "tokyonight" },
+    default = "nimble",
+    apply = function(name)
+      require("nimblevim.theme").use(name)
+    end,
+  },
 }
 
 function M.get(key)
@@ -85,6 +94,8 @@ function M.setup()
   opt.exrc = true
   opt.secure = true
   opt.laststatus = 3
+
+  require("nimblevim.theme").setup()
 
   vim.diagnostic.config({ virtual_text = false })
 

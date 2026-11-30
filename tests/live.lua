@@ -107,12 +107,6 @@ end
 
 vim.opt.rtp:prepend(vim.env.LAZY_PATH)
 vim.g.mapleader = " "
--- The real colour scheme would be cloned from the network.
-package.loaded["nimblevim.theme"] = {
-  spec = function()
-    return {}
-  end,
-}
 require("lazy").setup({
   spec = {
     { dir = root, name = "nimblevim", lazy = false, priority = 10000, opts = {}, import = "nimblevim.plugins" },

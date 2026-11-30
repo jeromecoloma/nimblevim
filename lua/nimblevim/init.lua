@@ -101,7 +101,8 @@ function M.setup(opts)
   vim.api.nvim_create_user_command("NimbleKeys", function()
     local lines = {}
     for _, k in ipairs(keys.list()) do
-      local status = k.set and "" or (k.builtin and "  (Neovim)" or "  (not set)")
+      local by = type(k.builtin) == "string" and k.builtin or "Neovim"
+      local status = k.set and "" or (k.builtin and "  (" .. by .. ")" or "  (not set)")
       lines[#lines + 1] = ("%-22s %s  %-14s %s%s"):format(k.owner, k.mode, k.lhs, k.desc, status)
     end
     vim.print(table.concat(lines, "\n"))

@@ -27,6 +27,20 @@ return {
           "V13Axel/neotest-pest",
         },
         config = function()
+          -- neotest finds tests in a child nvim, and neotest-pest names them by their path from the
+          -- child's working folder. The child follows each :cd here, before neotest looks again.
+          vim.api.nvim_create_autocmd("DirChanged", {
+            group = vim.api.nvim_create_augroup("nimblevim_neotest_cwd", { clear = true }),
+            callback = function()
+              local lib = require("neotest.lib")
+              local dir = vim.v.event.cwd
+              if vim.v.event.scope ~= "window" and dir and lib.subprocess.enabled() then
+                require("nio").run(function()
+                  lib.subprocess.request("nvim_set_current_dir", dir)
+                end)
+              end
+            end,
+          })
           require("neotest").setup({ adapters = { require("neotest-pest") } })
         end,
       },

@@ -15,7 +15,7 @@ end
 
 return {
   id = "ui.messages",
-  name = "Message popups (noice, notify)",
+  name = "Message popups",
   group = "Look",
   default = true,
   keys = {

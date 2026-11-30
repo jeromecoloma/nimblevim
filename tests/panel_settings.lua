@@ -110,7 +110,7 @@ check(
       ~= nil,
   indent
 )
-check("one line per setting", lines()[3] == "", lines()[3])
+check("one line per setting", lines()[4] == "", lines()[4])
 local order = vim.tbl_map(function(name)
   return (find(" " .. name:upper()))
 end, { "Core options", "Formatting", "PHP / Laravel / Blade", "Kinds fixture", "Off by default" })

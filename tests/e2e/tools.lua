@@ -432,6 +432,8 @@ end
 
 checks["tools.test"] = function(p)
   t.check(p .. "the php parser is installed", parser("php"))
+  -- neotest starts outside the project; the Pest run below follows a :cd into it.
+  vim.cmd.cd(dir)
   t.edit(sample("notes.txt", { "no tests" }))
   t.keys("<leader>tn")
   t.check(p .. "the keys load neotest", loaded("neotest"))
@@ -453,7 +455,7 @@ checks["tools.test"] = function(p)
   local buf = t.edit(root .. "/tests/Unit/ExampleTest.php")
   local id
   t.check(
-    p .. "neotest finds the Pest tests",
+    p .. "after a :cd into the project neotest finds the Pest tests",
     t.wait(30000, function()
       id = neotest.state.adapter_ids()[1]
       local tree = id and neotest.state.positions(id, { buffer = buf })

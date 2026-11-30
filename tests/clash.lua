@@ -244,6 +244,9 @@ for id, default in pairs(MANIFEST) do
 end
 check("every plan module exists", #missing == 0, table.concat(missing, ", "))
 check("module defaults match the plan", #wrong == 0, table.concat(wrong, "; "))
+-- The plan's "Message popups (noice, notify)": nvim-notify is gone.
+local messages_name = modules.get("ui.messages").name
+check("ui.messages is named Message popups", messages_name == "Message popups", messages_name)
 local extra = vim.tbl_filter(function(mod)
   return MANIFEST[mod.id] == nil
 end, all)
@@ -289,18 +292,24 @@ for _, k in ipairs(KEYMAP) do
 end
 check("every plan key is declared by exactly one owner", #bad == 0, "\n" .. table.concat(bad, "\n"))
 
--- Every module is built: every key anywhere does something, or is Neovim's own (builtin = true).
+-- Every module is built: every key anywhere does something, or is Neovim's own (builtin = true) or
+-- a plugin's own (builtin = "<plugin>").
 local owners = { core = require("nimblevim.keys.core") }
 for _, mod in ipairs(all) do
   owners[mod.id] = mod.keys or {}
 end
-local unset = {}
+local unset, neovims = {}, {}
 for owner, list in pairs(owners) do
   for _, key in ipairs(list) do
     if key[3] == nil and not key.builtin then
       unset[#unset + 1] = ("  %s: %s %s"):format(owner, vim.inspect(key[1]), key[2])
     end
+    if owner ~= "core" and key.builtin == true then
+      neovims[#neovims + 1] = ("  %s: %s"):format(owner, key[2])
+    end
   end
 end
 table.sort(unset)
 check("every declared key has an rhs or is builtin", #unset == 0, "\n" .. table.concat(unset, "\n"))
+table.sort(neovims)
+check("a module's builtin key names the plugin that sets it", #neovims == 0, "\n" .. table.concat(neovims, "\n"))

@@ -26,6 +26,7 @@ vim.fn.writefile({
   [[    { "n", "<leader>zp", "<cmd>echo 'plain'<cr>", desc = "Plain fixture key" },]],
   [[    { "n", "<leader>zq", desc = "Plain key not built yet" },]],
   [[    { "n", "<leader>zr", "<cmd>echo 'no desc'<cr>" },]],
+  [[    { "n", "<leader>zs", desc = "A plugin's own key", builtin = "fixture-plugin" },]],
   "  },",
   "}",
 }, dir .. "/lua/nimblevim/modules/fixture/plain.lua")
@@ -178,7 +179,7 @@ check("a module no key belongs to has an empty keys column", base:match("^ %[ %]
 local _, plain_row = row_of("Plain keys")
 check(
   "a row lists the keys the registry took, not one it skipped",
-  plain_row:match("Plain keys%s+space zp  space zq%s+off$") ~= nil,
+  plain_row:match("Plain keys%s+space zp  space zq  space zs%s+off$") ~= nil,
   plain_row
 )
 local _, option = row_of("Option-key shortcuts (Mac)")
@@ -453,6 +454,8 @@ check(
 )
 local _, gd = key_row("grn", "Rename")
 check("Neovim's own keys are marked", gd and gd:match("Neovim's own$") ~= nil, gd)
+local _, zs = key_row("space zs", "A plugin's own key")
+check("a plugin's own key names the plugin", zs and zs:match("fixture%-plugin's own$") ~= nil, zs)
 local _, zp = key_row("space zp", "Plain fixture key")
 check("a key of a module switched on live is active", zp and zp:match("Plain fixture key$") ~= nil, zp)
 check("a key with no desc, which the registry skipped, is not listed", key_row("space zr", "") == nil)

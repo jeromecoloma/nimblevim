@@ -60,7 +60,7 @@ return {
   tools = { "intelephense", "pint", "blade-formatter" },
   keys = {
     -- Set by blade-nav itself, buffer-local, in PHP, Blade and Vue files of a Laravel project.
-    { "n", "gf", desc = "Go to file, or the Laravel view, route, component or config", builtin = true },
+    { "n", "gf", desc = "Go to file, or the Laravel view, route, component or config", builtin = "blade-nav" },
   },
   plugins = function(settings)
     return {

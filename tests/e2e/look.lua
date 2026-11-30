@@ -31,13 +31,32 @@ local function has_group(buf, pattern)
   end)
 end
 
-local function alpha_lines()
+local function alpha_buf()
   for _, win in ipairs(vim.api.nvim_list_wins()) do
     local buf = vim.api.nvim_win_get_buf(win)
     if vim.bo[buf].filetype == "alpha" then
-      return vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+      return buf
     end
   end
+end
+
+local function alpha_lines()
+  local buf = alpha_buf()
+  return buf and vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+end
+
+-- The start screen at a screen size: its text, its window's height and the highlight group of each
+-- line's first mark.
+local function alpha_at(columns, lines)
+  vim.o.columns, vim.o.lines = columns, lines
+  vim.cmd("AlphaRedraw")
+  local buf = alpha_buf()
+  local groups = {}
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })) do
+    groups[tostring(m[2] + 1)] = groups[tostring(m[2] + 1)] or m[4].hl_group
+  end
+  local height = vim.api.nvim_win_get_height(vim.fn.bufwinid(buf))
+  return { text = table.concat(alpha_lines(), "\n"), height = height, groups = groups }
 end
 
 -- The second nvim: report what it shows and quit.
@@ -57,9 +76,24 @@ if vim.env.LOOK_PROBE_OUT then
     end)
   end
   local alpha = alpha_lines()
+  local sizes, leaf = vim.NIL, vim.NIL
+  if alpha then
+    local hl = vim.api.nvim_get_hl(0, { name = "NimbleDashboardLeaf", link = false })
+    leaf = hl.fg and ("#%06x"):format(hl.fg) or vim.NIL
+    sizes = {
+      full = alpha_at(160, 45),
+      short = alpha_at(100, 30),
+      standard = alpha_at(80, 24),
+      tiny = alpha_at(80, 16),
+      narrow = alpha_at(50, 45),
+    }
+  end
   vim.fn.writefile({
     vim.json.encode({
       alpha = alpha and table.concat(alpha, "\n") or vim.NIL,
+      sizes = sizes,
+      leaf = leaf,
+      colors = vim.g.colors_name,
       statusline = statusline(),
       winbar = winbar(),
       colour = file and has_group(buf, "ff0000"),
@@ -303,6 +337,62 @@ t.check(
   plain.alpha
 )
 t.check("the status line stays on", plain.laststatus == 3, vim.inspect(plain))
+
+-- The leaf: two sizes of block characters a terminal font has, the biggest that fits drawn.
+local art = require("nimblevim.theme.leaf")
+local full, small = vim.split(art.full, "\n"), vim.split(art.small, "\n")
+local function widest(lines)
+  return vim.iter(lines):fold(0, function(n, l)
+    return math.max(n, vim.fn.strdisplaywidth(l))
+  end)
+end
+t.check("the full leaf is 18 to 22 rows", #full >= 18 and #full <= 22, #full)
+t.check("the small leaf is 6 to 8 rows", #small >= 6 and #small <= 8, #small)
+t.check("no leaf is wider than 60 columns", widest(full) <= 60 and widest(small) <= 60)
+t.check(
+  "the leaf is only block characters",
+  not (art.full .. art.small):gsub("[ \n]", ""):gsub("[\226][\150][\128-\159]", ""):find("."),
+  "every character must be U+2580..U+259F"
+)
+-- The line of a start screen that holds the text, by number.
+local function line_of(size, text)
+  for i, line in ipairs(vim.split(plain.sizes[size].text, "\n")) do
+    if line:find(text, 1, true) then
+      return i
+    end
+  end
+end
+local function shows(size, lines)
+  return line_of(size, vim.trim(lines[math.ceil(#lines / 2)])) ~= nil
+end
+local function name_line(size)
+  return line_of(size, art.name)
+end
+t.check("160x45 shows the full leaf", shows("full", full), plain.sizes.full.text)
+t.check("100x30 shows the small leaf", shows("short", small) and not shows("short", full), plain.sizes.short.text)
+t.check("50 columns wide shows the small leaf", shows("narrow", small), plain.sizes.narrow.text)
+t.check("80x24 shows the small leaf", shows("standard", small), plain.sizes.standard.text)
+t.check("16 rows show only the name", not shows("tiny", small) and name_line("tiny") ~= nil, plain.sizes.tiny.text)
+for _, size in ipairs({ "full", "short", "standard", "narrow" }) do
+  local s = plain.sizes[size]
+  t.check(
+    size .. ": the name, the buttons and the footer fit in the window",
+    name_line(size) and s.text:find("Quit", 1, true) and (line_of(size, "plugins in") or math.huge) <= s.height,
+    s.text
+  )
+end
+local row = line_of("full", vim.trim(full[math.ceil(#full / 2)]))
+t.check(
+  "the leaf and the name have their own colours",
+  plain.sizes.full.groups[tostring(row)] == "NimbleDashboardLeaf"
+    and plain.sizes.full.groups[tostring(name_line("full"))] == "NimbleDashboardName",
+  vim.inspect(plain.sizes.full.groups)
+)
+t.check(
+  "under Nimble the leaf is leaf green",
+  plain.colors == "nimble" and plain.leaf == require("nimblevim.theme.palette").leaf,
+  plain.colors .. " " .. tostring(plain.leaf)
+)
 
 local opened = start({ "probe.lua" })
 t.check("with a file there is no start screen", opened.alpha == vim.NIL, vim.inspect(opened))

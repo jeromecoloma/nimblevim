@@ -7,9 +7,22 @@ local function now_if_live(spec)
   return spec
 end
 
+-- Colours read when lualine draws, so they follow the colour scheme: the Nimble palette under
+-- Nimble, the tokyonight colours otherwise.
 local function fg(name)
-  local hl = vim.api.nvim_get_hl(0, { name = name, link = false })
-  return hl.fg and { fg = ("#%06x"):format(hl.fg) } or nil
+  return function()
+    local hl = vim.api.nvim_get_hl(0, { name = name, link = false })
+    return hl.fg and { fg = ("#%06x"):format(hl.fg) } or nil
+  end
+end
+
+local function themed(nimble, other)
+  return function()
+    if vim.g.colors_name == "nimble" then
+      return nimble(require("nimblevim.theme.palette"))
+    end
+    return other
+  end
 end
 
 -- The noice parts show only while ui.messages has loaded noice.
@@ -43,7 +56,13 @@ local function opts()
       },
       lualine_x = {
         { command, cond = has_command, color = fg("Statement") },
-        { mode, cond = has_mode, color = { fg = "#0f0f14", bg = "#166775" } },
+        {
+          mode,
+          cond = has_mode,
+          color = themed(function(p)
+            return { fg = p.bg_deep, bg = p.git_add }
+          end, { fg = "#0f0f14", bg = "#166775" }),
+        },
         {
           "diff",
           symbols = { added = " ", modified = " ", removed = " " },
@@ -57,7 +76,14 @@ local function opts()
         },
       },
       lualine_y = {
-        { "filetype", colored = true, icon_only = false, color = { bg = "#191E2D", fg = "#7AA2F7" } },
+        {
+          "filetype",
+          colored = true,
+          icon_only = false,
+          color = themed(function(p)
+            return { fg = p.func, bg = p.bg_raised }
+          end, { bg = "#191E2D", fg = "#7AA2F7" }),
+        },
         "encoding",
         '(vim.bo.expandtab and "␠ " or "⇥ ") .. vim.bo.shiftwidth',
       },

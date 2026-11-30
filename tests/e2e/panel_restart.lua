@@ -69,6 +69,7 @@ vim.fn.writefile({
   "  current = vim.fn.expand('%:t'),",
   "  bufs = bufs,",
   "  terminal = require('nimblevim.modules').running('editor.terminal'),",
+  "  messages = vim.fn.execute('messages'),",
   "}) }, " .. vim.inspect(result) .. ")",
   "vim.cmd('qall!')",
 }, probe)
@@ -91,3 +92,4 @@ t.check("the current file comes back", got.current == "beta.lua", vim.inspect(go
 t.check("beta.lua is lua again", got.bufs["beta.lua"] == "lua", vim.inspect(got))
 t.check("the file with a space in its name comes back", got.bufs["my notes.txt"] ~= nil, vim.inspect(got))
 t.check("the module switched off is off", got.terminal == false, vim.inspect(got))
+t.check("reopening the files prints no file info", not got.messages:find("%d+L, %d+B"), got.messages)

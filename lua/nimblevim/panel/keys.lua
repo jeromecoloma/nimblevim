@@ -107,7 +107,7 @@ function M.registry(owner)
 end
 
 -- The registry's rows (see registry()) under their owners in panel order, each with its status:
--- "" (does its job), "Neovim's own", "not built yet", "replaced by yours", "replaces a key" (yours),
+-- "" (does its job), "Neovim's own" (or "<plugin>'s own" for builtin = "<plugin>"), "not built yet", "replaced by yours", "replaces a key" (yours),
 -- "not set", or the module's state when that is not plain on: "off", "off after restart",
 -- "on after restart"; and active = true when the key does something now.
 function M.rows()
@@ -153,12 +153,13 @@ function M.rows()
     local active_owner = own or running[owner] == true
     for _, r in ipairs(by_owner[owner]) do
       local status
+      local own_key = r.builtin and (type(r.builtin) == "string" and r.builtin or "Neovim") .. "'s own"
       if owner == "user" then
         status = r.set and "" or "not set"
       elseif s == "off" or s == "on after restart" then
         status = s
-      elseif r.builtin then
-        status = "Neovim's own"
+      elseif own_key then
+        status = own_key
       elseif not r.set then
         status = "not built yet"
       elseif s == "off after restart" then
@@ -172,7 +173,7 @@ function M.rows()
         by.replaces = by.replaces or owner
       end
       r.status = status
-      r.active = status == "" or status == "Neovim's own" or status == "off after restart"
+      r.active = status == "" or status == own_key or status == "off after restart"
       out[#out + 1] = r
     end
   end
