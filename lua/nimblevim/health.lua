@@ -15,6 +15,18 @@ M.installer = "editor.lsp"
 -- A plugin is quiet when its last upstream commit is older than this.
 M.quiet_after = 365 * 24 * 3600
 
+-- Quiet plugins kept on purpose, and why: nothing maintained or built in does their job yet.
+local CMP_SOURCE =
+  "kept: a source of nvim-cmp, which is kept; blink.cmp, the maintained option, replaces nvim-cmp itself"
+M.kept_quiet = {
+  ["noice.nvim"] = "kept: on Neovim 0.11 nothing else hides the command line without Press ENTER prompts",
+  ["trouble.nvim"] = "kept: no maintained fork, and the quickfix list has no grouping, preview or filters",
+  ["cmp_luasnip"] = CMP_SOURCE,
+  ["cmp-buffer"] = CMP_SOURCE,
+  ["cmp-path"] = CMP_SOURCE,
+  ["cmp-nvim-lsp-signature-help"] = CMP_SOURCE,
+}
+
 -- Programs Nimble Vim runs from your PATH. by: module ids ("core" is always), only checked while one
 -- of them runs. any: other names that count. optional: Nimble works without it.
 M.programs = {
@@ -37,15 +49,79 @@ M.programs = {
   },
   { name = "curl", why = "Mason downloads tools with it", by = { M.installer } },
   { name = "unzip", why = "Mason unpacks tools with it", by = { M.installer } },
-  { name = "node", install = "Node.js", why = "runs the language servers", by = { "lang.php", "lang.web" } },
+  {
+    name = "node",
+    install = "Node.js",
+    why = "runs the language servers and Copilot",
+    by = { "lang.php", "lang.web", "lang.python", "lang.markdown", "lang.data", "ai.copilot" },
+  },
   {
     name = "npm",
     install = "Node.js",
     why = "Mason installs language servers with it",
-    by = { "lang.php", "lang.web" },
+    by = { "lang.php", "lang.web", "lang.python", "lang.markdown", "lang.data" },
   },
-  { name = "php", why = "runs Pint", by = { "lang.php" } },
-  { name = "composer", why = "Mason installs Pint with it", by = { "lang.php" } },
+  { name = "php", why = "runs Pint, phpactor and Pest", by = { "lang.php", "tools.php-refactor", "tools.test" } },
+  {
+    name = "composer",
+    why = "Mason installs Pint with it, and it builds phpactor",
+    by = { "lang.php", "tools.php-refactor" },
+  },
+  {
+    name = "python3",
+    install = "Python 3",
+    why = "Mason installs ruff with it, and it runs the REPL",
+    by = { "lang.python", "tools.repl" },
+  },
+  {
+    name = "ipython",
+    install = "IPython",
+    optional = true,
+    why = "the REPL uses it when it is there, else python3",
+    by = { "tools.repl" },
+  },
+  {
+    name = "Flutter SDK",
+    any = { "flutter", "dart" },
+    install = "the Flutter SDK (or the Dart SDK)",
+    optional = true,
+    why = "the Dart language server and Flutter commands; without it Dart files get highlighting only",
+    by = { "lang.dart" },
+  },
+  {
+    name = "rust-analyzer",
+    install = "it with rustup component add rust-analyzer",
+    optional = true,
+    why = "the Rust language server",
+    by = { "lang.rust" },
+  },
+  {
+    name = "rustfmt",
+    install = "the Rust toolchain with rustup",
+    optional = true,
+    why = "formats Rust",
+    by = { "lang.rust" },
+  },
+  {
+    name = "cargo",
+    install = "the Rust toolchain with rustup",
+    optional = true,
+    why = "rust-analyzer reads Rust projects with it",
+    by = { "lang.rust" },
+  },
+  {
+    name = "claude",
+    install = "Claude Code",
+    optional = true,
+    why = "the AI tool Sidekick opens by default, and what Claude Code integration talks to",
+    by = { "ai.sidekick", "ai.claudecode" },
+  },
+  {
+    name = "tmux",
+    optional = true,
+    why = "keeps Sidekick's AI sessions running in tmux",
+    by = { "ai.sidekick" },
+  },
 }
 
 local listeners = {}
@@ -439,7 +515,9 @@ function M.quiet(plugins, now)
       level = "warn",
       status = os.date("%Y-%m-%d", q.t),
       name = q.p.name,
-      text = #ids > 0 and names(ids) or "your plugins",
+      text = (#ids > 0 and names(ids) or "your plugins")
+        .. (M.kept_quiet[q.p.name] and ("; " .. M.kept_quiet[q.p.name]) or ""),
+      kept = M.kept_quiet[q.p.name] ~= nil,
       time = q.t,
     }
   end
@@ -820,7 +898,9 @@ function M.check()
   end
   if #rows == 0 then
     vim.health.ok(("none of %d plugins"):format(#plugins))
-  else
+  elseif vim.iter(rows):any(function(r)
+    return not r.kept
+  end) then
     vim.health.info("Due for replacement before version 1.")
   end
 end

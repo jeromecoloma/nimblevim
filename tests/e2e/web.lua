@@ -147,9 +147,10 @@ t.check("Emmet attaches to HTML", attached(buf, "emmet_language_server"))
 t.check("Tailwind stays off without a Tailwind config", not t.wait(5000, function()
   return client(buf, "tailwindcss")
 end))
-local input = vim.fn.input
-vim.fn.input = function()
-  return "div.box"
+local input, asked = vim.ui.input, nil
+vim.ui.input = function(opts, done)
+  asked = opts.prompt
+  done("div.box")
 end
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
 t.keys("<C-e>")
@@ -158,6 +159,12 @@ t.check(
   t.wait(10000, function()
     return table.concat(lines(buf), "\n"):find('<div class="box">', 1, true) ~= nil
   end),
+  vim.inspect(lines(buf))
+)
+t.check("it asks for the abbreviation", asked == "Abbreviation: ", asked)
+t.check(
+  "the line is inside it",
+  table.concat(lines(buf), "\n"):find("<p>hello</p>", 1, true) ~= nil,
   vim.inspect(lines(buf))
 )
 
@@ -172,7 +179,32 @@ t.check(
   end),
   vim.inspect(lines(buf))
 )
-vim.fn.input = input
+local part = write("app/resources/views/part.blade.php", { "one two three" })
+buf = t.edit(part)
+t.check(
+  "Emmet attaches to the second Blade file",
+  t.wait(30000, function()
+    return client(buf, "emmet_language_server") ~= nil
+  end)
+)
+vim.api.nvim_win_set_cursor(0, { 1, 4 })
+t.keys("viw<C-e>")
+t.check(
+  "<C-e> wraps only the selected word",
+  t.wait(10000, function()
+    return lines(buf)[1] == 'one <div class="box">two</div> three'
+  end),
+  vim.inspect(lines(buf))
+)
+vim.ui.input = input
+t.edit(write("notes.txt", { "plain" }))
+local notify, said = vim.notify, nil
+vim.notify = function(msg)
+  said = msg
+end
+t.keys("<C-e>")
+vim.notify = notify
+t.check("without Emmet, <C-e> says why", said and said:find("emmet-language-server", 1, true), said)
 
 buf = t.edit(css)
 t.check("the CSS server attaches", attached(buf, "cssls"))

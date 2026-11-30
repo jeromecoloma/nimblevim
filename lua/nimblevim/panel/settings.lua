@@ -125,20 +125,20 @@ local WHEN_HL = {
   ["off"] = "NimblePanelOff",
 }
 
-local VALUE_W = 14
+local function shown_value(s, value)
+  return M.show(value), vim.deep_equal(value, s.def.default) and "  (default)" or ""
+end
 
-local function row(group, s, value, when, width, name_w)
-  local shown = M.show(value)
+local function row(group, s, value, when, value_w)
+  local shown, tail = shown_value(s, value)
   local label = M.label(s.key, s.def)
   local desc = type(s.def.desc) == "string" and s.def.desc or ""
   if not (s.def.apply or s.def.live) then
     desc = desc .. (desc ~= "" and "; " or "") .. "a change needs a restart"
   end
-  local tail = vim.deep_equal(value, s.def.default) and "  (default)" or ""
-  local gap = string.rep(" ", math.max(0, VALUE_W - ui.width(shown .. tail)))
-  return ui.row(width, {
+  local gap = string.rep(" ", math.max(0, value_w - ui.width(shown .. tail)))
+  return {
     name = label,
-    name_w = name_w,
     name_hl = when == "off" and "NimblePanelDim" or nil,
     detail = {
       { shown, "NimblePanelKey" },
@@ -149,7 +149,7 @@ local function row(group, s, value, when, width, name_w)
     state_hl = WHEN_HL[when],
     item = { id = group.id .. ":" .. s.key, module = group.id, key = s.key },
     search = table.concat({ label, s.key, group.name, group.id, shown, desc }, " "),
-  })
+  }
 end
 
 function M.render(ctx)
@@ -168,22 +168,23 @@ function M.render(ctx)
       ctx.message(name_of(ctx.arg) .. " has no settings")
     end
   end
-  local name_w = 8
+  local value_w = 0
   for _, g in ipairs(groups) do
+    local values = M.values(g.id)
     for _, s in ipairs(g.settings) do
-      name_w = math.max(name_w, ui.width(M.label(s.key, s.def)))
+      local shown, tail = shown_value(s, values[s.key])
+      value_w = math.max(value_w, ui.width(shown .. tail))
     end
   end
-  name_w = math.min(name_w, 24)
   local lines = {}
   for _, g in ipairs(groups) do
     ui.section(lines, g.name, not running(g.id, snap) and "off" or nil, ctx.width)
     local values = M.values(g.id)
     for _, s in ipairs(g.settings) do
-      lines[#lines + 1] = row(g, s, values[s.key], M.when(g.id, s.key, snap), ctx.width, name_w)
+      lines[#lines + 1] = { row = row(g, s, values[s.key], M.when(g.id, s.key, snap), value_w) }
     end
   end
-  return lines
+  return ui.rows(ctx.width, lines)
 end
 
 -- Saves value, puts it into effect when the setting allows, and says in the message when it applies.
@@ -223,11 +224,11 @@ function M.set(ctx, id, key, value)
     return ctx.message(text .. ", in use now")
   elseif err then
     return ctx.message(
-      text .. " after restart. R restarts now (could not apply it now: " .. first_line(err) .. ")",
+      text .. " after restart. " .. restart.how() .. " (could not apply it now: " .. first_line(err) .. ")",
       "warn"
     )
   elseif waiting[slot] then
-    return ctx.message(text .. " after restart. R restarts now")
+    return ctx.message(text .. " after restart. " .. restart.how())
   end
   ctx.message(text .. ", in use")
 end

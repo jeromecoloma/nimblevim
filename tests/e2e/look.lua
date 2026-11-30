@@ -1,0 +1,316 @@
+-- The look modules: each switches on mid-session with :NimbleOn and shows, then a fresh start
+-- (a second nvim on the same root) shows them from startup. look.json starts them off, and git.signs
+-- and ui.messages off, so the status line parts that read them must cope.
+
+-- What a screen shows, read by the test and by the second nvim alike.
+local function statusline()
+  local win = vim.api.nvim_get_current_win()
+  local stl = vim.wo[win].statusline ~= "" and vim.wo[win].statusline or vim.go.statusline
+  return vim.api.nvim_eval_statusline(stl, { winid = win }).str
+end
+
+local function winbar()
+  local win = vim.api.nvim_get_current_win()
+  local bar = vim.wo[win].winbar
+  return bar ~= "" and vim.api.nvim_eval_statusline(bar, { winid = win, use_winbar = true }).str or ""
+end
+
+local function hl_groups(buf)
+  local out = {}
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })) do
+    if m[4].hl_group then
+      out[#out + 1] = m[4].hl_group
+    end
+  end
+  return out
+end
+
+local function has_group(buf, pattern)
+  return vim.iter(hl_groups(buf)):any(function(g)
+    return g:lower():find(pattern) ~= nil
+  end)
+end
+
+local function alpha_lines()
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    local buf = vim.api.nvim_win_get_buf(win)
+    if vim.bo[buf].filetype == "alpha" then
+      return vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    end
+  end
+end
+
+-- The second nvim: report what it shows and quit.
+if vim.env.LOOK_PROBE_OUT then
+  vim.api.nvim_exec_autocmds("UIEnter", { modeline = false })
+  vim.wait(10000, function()
+    return vim.g.did_very_lazy
+  end)
+  local buf = vim.api.nvim_get_current_buf()
+  local file = vim.api.nvim_buf_get_name(buf) ~= ""
+  if file then
+    vim.wait(5000, function()
+      return statusline():find("probe.lua", 1, true)
+        and winbar():find("probe.lua", 1, true)
+        and has_group(buf, "ff0000")
+        and has_group(buf, "^rainbow")
+    end)
+  end
+  local alpha = alpha_lines()
+  vim.fn.writefile({
+    vim.json.encode({
+      alpha = alpha and table.concat(alpha, "\n") or vim.NIL,
+      statusline = statusline(),
+      winbar = winbar(),
+      colour = file and has_group(buf, "ff0000"),
+      rainbow = file and has_group(buf, "^rainbow"),
+      laststatus = vim.o.laststatus,
+    }),
+  }, vim.env.LOOK_PROBE_OUT)
+  vim.cmd("qall!")
+  return
+end
+
+local t = require("e2e.helper")
+local Config = require("lazy.core.config")
+local modules = require("nimblevim.modules")
+
+vim.o.swapfile = false
+local messages = {}
+local notify = vim.notify
+vim.notify = function(msg, ...)
+  messages[#messages + 1] = msg
+  return notify(msg, ...)
+end
+
+t.check("lazy.nvim has nothing left to install", t.wait_lazy(300000))
+
+local LOOK = {
+  "ui.statusline",
+  "ui.dashboard",
+  "ui.breadcrumbs",
+  "ui.scrollbar",
+  "ui.colorizer",
+  "ui.rainbow",
+  "ui.illuminate",
+}
+local PLUGINS = {
+  ["ui.statusline"] = "lualine.nvim",
+  ["ui.dashboard"] = "alpha-nvim",
+  ["ui.breadcrumbs"] = "dropbar.nvim",
+  ["ui.scrollbar"] = "nvim-scrollbar",
+  ["ui.colorizer"] = "nvim-colorizer.lua",
+  ["ui.rainbow"] = "rainbow-delimiters.nvim",
+  ["ui.illuminate"] = "vim-illuminate",
+}
+for _, id in ipairs(LOOK) do
+  t.check(id .. " is off at start", not modules.running(id) and Config.plugins[PLUGINS[id]] == nil)
+end
+t.check("no start screen while ui.dashboard is off", alpha_lines() == nil)
+
+local dir = vim.fs.joinpath(vim.fn.stdpath("cache"), "look")
+vim.fn.delete(dir, "rf")
+vim.fn.mkdir(dir, "p")
+local code = dir .. "/probe.lua"
+local lines = {
+  "local word = 1",
+  "local red = '#ff0000' .. word",
+  "local t = { a = { b = (word + 2) } }",
+  "return word + #red",
+}
+for i = 1, 200 do
+  lines[#lines + 1] = "-- " .. i
+end
+vim.fn.writefile(lines, code)
+local buf = t.edit(code)
+local win = vim.api.nvim_get_current_win()
+t.check("probe.lua is lua", vim.bo.filetype == "lua", vim.bo.filetype)
+t.check(
+  "no colour, rainbow or bar before",
+  not has_group(buf, "ff0000") and not has_group(buf, "^rainbow") and winbar() == ""
+)
+
+local function on(id)
+  vim.cmd("NimbleOn " .. id)
+  t.check(
+    ":NimbleOn " .. id .. " finishes live",
+    vim.list_contains(messages, "Nimble Vim: " .. id .. " is on"),
+    vim.inspect(messages)
+  )
+  t.check(PLUGINS[id] .. " is loaded", (Config.plugins[PLUGINS[id]] or { _ = {} })._.loaded ~= nil)
+end
+
+on("ui.statusline")
+t.check(
+  "the status line shows the mode and the file",
+  t.wait(3000, function()
+    local s = statusline()
+    return s:find("NORMAL", 1, true) and s:find("probe.lua", 1, true)
+  end),
+  statusline()
+)
+
+on("ui.breadcrumbs")
+t.check(
+  "the winbar shows breadcrumbs",
+  t.wait(3000, function()
+    return winbar():find("probe.lua", 1, true)
+  end),
+  winbar()
+)
+
+on("ui.colorizer")
+t.check(
+  "#ff0000 gets a colour",
+  t.wait(3000, function()
+    return has_group(buf, "ff0000")
+  end),
+  vim.inspect(hl_groups(buf))
+)
+
+on("ui.rainbow")
+t.check(
+  "brackets get rainbow colours",
+  t.wait(3000, function()
+    return has_group(buf, "^rainbowdelimiter")
+  end),
+  vim.inspect(hl_groups(buf))
+)
+
+on("ui.scrollbar")
+local function scrollbar_float()
+  for _, w in ipairs(vim.api.nvim_list_wins()) do
+    local name = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(w))
+    if name:find("scrollbar://source/" .. win .. "/", 1, true) and vim.api.nvim_win_get_config(w).relative ~= "" then
+      return w
+    end
+  end
+end
+t.check(
+  "the window gets a scrollbar",
+  t.wait(3000, function()
+    vim.api.nvim_exec_autocmds("WinScrolled", { pattern = tostring(win), modeline = false })
+    return scrollbar_float()
+  end)
+)
+
+-- vim-illuminate asks the language server for the other places of the word, so a small server in
+-- this nvim answers.
+local asked = 0
+local function server(dispatchers)
+  local closing, id = false, 0
+  local function reply(callback, result)
+    vim.schedule(function()
+      callback(nil, result)
+    end)
+  end
+  return {
+    request = function(method, _, callback)
+      if method == "initialize" then
+        reply(callback, { capabilities = { documentHighlightProvider = true } })
+      elseif method == "textDocument/documentHighlight" then
+        asked = asked + 1
+        local out = {}
+        for row = 0, 3 do
+          local col = lines[row + 1]:find("word", 1, true) - 1
+          out[#out + 1] =
+            { range = { start = { line = row, character = col }, ["end"] = { line = row, character = col + 4 } } }
+        end
+        reply(callback, out)
+      else
+        reply(callback, vim.NIL)
+      end
+      id = id + 1
+      return true, id
+    end,
+    notify = function(method)
+      if method == "exit" then
+        closing = true
+        dispatchers.on_exit(0, 15)
+      end
+      return true
+    end,
+    is_closing = function()
+      return closing
+    end,
+    terminate = function()
+      closing = true
+    end,
+  }
+end
+local client = vim.lsp.start({ name = "look-words", cmd = server, root_dir = dir }, { bufnr = buf })
+t.check("the word server attaches", client and t.wait(3000, function()
+  return #vim.lsp.get_clients({ bufnr = buf, name = "look-words" }) == 1
+end))
+
+on("ui.illuminate")
+local ns = vim.api.nvim_create_namespace("illuminate.highlight")
+vim.api.nvim_win_set_cursor(win, { 1, 7 })
+-- One move: each CursorMoved starts the 1 second delay again.
+vim.api.nvim_exec_autocmds("CursorMoved", { modeline = false })
+t.check(
+  "the word under the cursor is highlighted elsewhere",
+  t.wait(4000, function()
+    local rows = {}
+    for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, {})) do
+      rows[m[2]] = true
+    end
+    return rows[2] and rows[3]
+  end),
+  "asked " .. asked
+)
+for _, m in ipairs({ { "n", "<M-n>" }, { "n", "<M-p>" }, { "o", "<M-i>" }, { "x", "<M-i>" } }) do
+  t.check("no Alt key " .. m[1] .. " " .. m[2] .. " from vim-illuminate", vim.fn.maparg(m[2], m[1]) == "")
+end
+
+on("ui.dashboard")
+t.check(":Alpha exists", vim.fn.exists(":Alpha") == 2)
+t.check("no start screen mid-session", alpha_lines() == nil and vim.api.nvim_get_current_buf() == buf)
+vim.lsp.stop_client(client, true)
+
+-- A fresh start, with nimble.json as :NimbleOn left it.
+local function start(args)
+  local out = dir .. "/probe.json"
+  vim.fn.delete(out)
+  local cmd = {
+    "nvim",
+    "--headless",
+    "--cmd",
+    "autocmd VimEnter * ++once lua vim.schedule(function() dofile(" .. vim.inspect(t.test) .. ") end)",
+  }
+  vim.list_extend(cmd, args)
+  local res = vim.system(cmd, { cwd = dir, env = { LOOK_PROBE_OUT = out }, stdin = false }):wait(60000)
+  local ok, got = pcall(function()
+    return vim.json.decode(table.concat(vim.fn.readfile(out), "\n"))
+  end)
+  t.check(
+    "nvim " .. table.concat(args, " ") .. " reports",
+    res.code == 0 and ok,
+    res.code .. " " .. tostring(got) .. (res.stderr or "")
+  )
+  return got
+end
+
+local plain = start({})
+t.check(
+  "with no file the start screen shows",
+  plain.alpha ~= vim.NIL and plain.alpha:find("Quit", 1, true),
+  vim.inspect(plain)
+)
+t.check(
+  "with the finder's buttons",
+  plain.alpha:find("Find files", 1, true) and plain.alpha:find("Recent files", 1, true),
+  plain.alpha
+)
+t.check("the status line stays on", plain.laststatus == 3, vim.inspect(plain))
+
+local opened = start({ "probe.lua" })
+t.check("with a file there is no start screen", opened.alpha == vim.NIL, vim.inspect(opened))
+t.check(
+  "the status line shows the mode and the file from startup",
+  opened.statusline:find("NORMAL", 1, true) and opened.statusline:find("probe.lua", 1, true),
+  vim.inspect(opened)
+)
+t.check("the winbar shows breadcrumbs from startup", opened.winbar:find("probe.lua", 1, true), opened.winbar)
+t.check("#ff0000 gets a colour from startup", opened.colour, vim.inspect(opened))
+t.check("brackets get rainbow colours from startup", opened.rainbow, vim.inspect(opened))

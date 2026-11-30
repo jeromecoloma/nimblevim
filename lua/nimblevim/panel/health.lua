@@ -49,18 +49,20 @@ health.listen(function()
   end, 30)
 end)
 
-local function row(r, width, hl)
+local function row(r, hl)
   local todo = r.todo or ""
   local text = r.text or ""
-  return ui.row(width, {
-    name = r.name,
-    name_hl = r.level == "info" and "NimblePanelDim" or nil,
-    detail = { { todo }, { todo ~= "" and text ~= "" and (" - " .. text) or text, "NimblePanelDim" } },
-    state = r.status,
-    state_hl = hl or LEVEL_HL[r.level],
-    item = { id = r.id, row = r },
-    search = table.concat({ r.status, r.name, r.todo or "", r.text or "" }, " "),
-  })
+  return {
+    row = {
+      name = r.name,
+      name_hl = r.level == "info" and "NimblePanelDim" or nil,
+      detail = { { todo }, { todo ~= "" and text ~= "" and (" - " .. text) or text, "NimblePanelDim" } },
+      state = r.status,
+      state_hl = hl or LEVEL_HL[r.level],
+      item = { id = r.id, row = r },
+      search = table.concat({ r.status, r.name, r.todo or "", r.text or "" }, " "),
+    },
+  }
 end
 
 local cols = 80 -- body width of the current render
@@ -123,12 +125,12 @@ function M.render(ctx)
     note(lines, "No running module installs tools.")
   end
   for _, r in ipairs(tools) do
-    lines[#lines + 1] = row(r, width)
+    lines[#lines + 1] = row(r)
   end
 
   heading(lines, "PROGRAMS ON YOUR PATH", counts(st.programs))
   for _, r in ipairs(st.programs) do
-    lines[#lines + 1] = row(r, width)
+    lines[#lines + 1] = row(r)
   end
 
   heading(lines, "PLUGIN UPDATES")
@@ -137,7 +139,7 @@ function M.render(ctx)
     if r.kind == "update" then
       st.updates = st.updates + 1
     end
-    lines[#lines + 1] = row(r, width)
+    lines[#lines + 1] = row(r)
   end
 
   local plugins = st.plugins
@@ -153,20 +155,27 @@ function M.render(ctx)
     end
     heading(lines, "GONE QUIET", summary)
     if #quiet > 0 then
-      note(lines, "Due for replacement before version 1. Dates as of the last download.")
+      local due = vim.iter(quiet):any(function(r)
+        return not r.kept
+      end)
+      note(
+        lines,
+        (due and "Due for replacement before version 1." or "Each one is kept on purpose.")
+          .. " Dates as of the last download."
+      )
     elseif not health.scanning() then
       note(lines, "None.")
     end
     for _, r in ipairs(quiet) do
-      lines[#lines + 1] = row(r, width, "NimblePanelPending")
+      lines[#lines + 1] = row(r, "NimblePanelPending")
     end
   end
 
   heading(lines, "NIMBLE VIM")
   for _, r in ipairs(st.nimble) do
-    lines[#lines + 1] = row(r, width)
+    lines[#lines + 1] = row(r)
   end
-  return lines
+  return ui.rows(width, lines)
 end
 
 local function install(ctx, item)

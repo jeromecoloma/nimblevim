@@ -52,10 +52,6 @@ for _, key in ipairs({ "<leader>e", ",e" }) do
   local text = tree_text()
   t.check("dotfiles are shown", text:find(".env", 1, true) ~= nil, text)
   t.check(".git is hidden", text:find(".git", 1, true) == nil, text)
-  local enter = vim.api.nvim_buf_call(vim.api.nvim_win_get_buf(win), function()
-    return vim.fn.maparg("<CR>", "n", false, true).desc or ""
-  end)
-  t.check("Enter opens with the window picker", enter:find("open_with_window_picker", 1, true) ~= nil, enter)
   vim.api.nvim_set_current_win(vim.fn.bufwinid(file))
   t.keys(key)
   t.check(
@@ -65,3 +61,66 @@ for _, key in ipairs({ "<leader>e", ",e" }) do
     end)
   )
 end
+
+-- Enter opens a file in a window picked by its letter (F, J, D... from the left) when more than one
+-- window could take it, and straight away when only one can.
+local function floats()
+  return vim.tbl_filter(function(w)
+    return vim.wo[w].winhighlight:find("NimbleWindowPick", 1, true) ~= nil
+  end, vim.api.nvim_tabpage_list_wins(0))
+end
+local function name_in(w)
+  return vim.fn.fnamemodify(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(w)), ":t")
+end
+local function enter_on(name, keys)
+  local win = tree_win()
+  vim.api.nvim_set_current_win(win)
+  local rows = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false)
+  for i, line in ipairs(rows) do
+    if line:find(name, 1, true) then
+      vim.api.nvim_win_set_cursor(win, { i, 0 })
+    end
+  end
+  t.keys("<CR>" .. (keys or ""))
+end
+
+vim.cmd("silent! only")
+local left = vim.api.nvim_get_current_win()
+t.keys("<leader>e")
+t.wait(5000, function()
+  return tree_win() ~= nil and tree_text():find("README.md", 1, true) ~= nil
+end)
+enter_on("README.md")
+t.check("with one file window, Enter opens there", name_in(left) == "README.md", name_in(left))
+t.check("without asking", #floats() == 0, #floats())
+
+vim.api.nvim_set_current_win(left)
+vim.cmd.edit(vim.fn.fnameescape(project .. "/src/alpha.lua"))
+vim.cmd("rightbelow vsplit")
+local right = vim.api.nvim_get_current_win()
+vim.cmd.edit(vim.fn.fnameescape(project .. "/.env"))
+local getcharstr, letters = vim.fn.getcharstr, nil
+vim.fn.getcharstr = function()
+  letters = {}
+  for _, w in ipairs(floats()) do
+    local over = vim.api.nvim_win_get_config(w).win
+    letters[vim.trim(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(w), 0, 1, false)[1])] = over
+  end
+  return "J"
+end
+enter_on("README.md")
+vim.fn.getcharstr = getcharstr
+t.check(
+  "each file window shows its letter, from the left",
+  vim.deep_equal(letters, { F = left, J = right }),
+  vim.inspect(letters)
+)
+t.check("with two, J picks the second window", name_in(right) == "README.md", name_in(right))
+t.check("the first keeps its file", name_in(left) == "alpha.lua", name_in(left))
+t.check("the picked window has the cursor", vim.api.nvim_get_current_win() == right)
+t.check("the letters are gone", #floats() == 0, #floats())
+enter_on(".env", "f")
+t.check("f, in lower case, picks the first", name_in(left) == ".env", name_in(left))
+enter_on("README.md", "<Esc>")
+t.check("Esc opens nothing", name_in(left) == ".env" and name_in(right) == "README.md")
+t.check("and leaves no letters", #floats() == 0, #floats())

@@ -25,6 +25,7 @@ vim.fn.writefile({
   "  keys = {",
   [[    { "n", "<leader>zp", "<cmd>echo 'plain'<cr>", desc = "Plain fixture key" },]],
   [[    { "n", "<leader>zq", desc = "Plain key not built yet" },]],
+  [[    { "n", "<leader>zr", "<cmd>echo 'no desc'<cr>" },]],
   "  },",
   "}",
 }, dir .. "/lua/nimblevim/modules/fixture/plain.lua")
@@ -167,15 +168,55 @@ local fugitive, diffview, signs =
 check("Git rows in the plan's order", signs and fugitive and diffview and signs < fugitive and fugitive < diffview)
 
 local _, finder = row_of("Finder")
-check(
-  "an on row reads [x] name, keys, +N, on",
-  finder:match("^ %[x%] Finder%s+Ctrl%-p  space F.*%+%d+%s+on$") ~= nil,
-  finder
-)
+check("an on row reads [x] name, keys, on", finder:match("^ %[x%] Finder%s+Ctrl%-p  space F.*%s+on$") ~= nil, finder)
+local _, syntax = row_of("Syntax and text objects")
+check("keys that do not fit end in +N", syntax:match("  %+%d+%s+on$") ~= nil, syntax)
 local _, repl = row_of("Python REPL")
 check("an off row reads [ ] and off", repl:match("^ %[ %] Python REPL%s+space rr.*%s+off$") ~= nil, repl)
 local _, base = row_of("Base")
 check("a module no key belongs to has an empty keys column", base:match("^ %[ %] Base%s+off$") ~= nil, base)
+local _, plain_row = row_of("Plain keys")
+check(
+  "a row lists the keys the registry took, not one it skipped",
+  plain_row:match("Plain keys%s+space zp  space zq%s+off$") ~= nil,
+  plain_row
+)
+local _, option = row_of("Option-key shortcuts (Mac)")
+check(
+  "Option keys are named by their chord, not the character macOS types",
+  option:find("Shift-Option-F  Shift-Option-P", 1, true) ~= nil and not option:find("Ï", 1, true),
+  option
+)
+local _, terminal = row_of("Floating terminal")
+check(
+  "a <C-_> twin is folded into its Ctrl-/ key",
+  terminal:match("Floating terminal%s+space /  Ctrl%-/%s+on$") ~= nil,
+  terminal
+)
+
+-- Columns: the state column as wide as the longest state, names in full from 100 columns on.
+local function state_starts(want_w)
+  local width = config().width
+  for _, mod in ipairs(require("nimblevim.modules").all()) do
+    local _, l = row_of(mod.name)
+    local st = restart.module_state(mod.id)
+    local start = l and vim.endswith(l, "  " .. st) and vim.fn.strdisplaywidth(l) - vim.fn.strdisplaywidth(st)
+    if not l or start ~= width - 1 - want_w then
+      return false, mod.name .. ": " .. tostring(l)
+    end
+  end
+  return true
+end
+local ok, why = state_starts(3)
+check("with every state on or off, the state column is 3 wide and lines up", ok, why)
+for _, size in ipairs({ { 100, 30 }, { 160, 45 } }) do
+  vim.o.columns, vim.o.lines = size[1], size[2]
+  vim.api.nvim_exec_autocmds("VimResized", {})
+  local cut = vim.iter(require("nimblevim.modules").all()):find(function(mod)
+    return row_of(mod.name) == nil
+  end)
+  check(("no module name is cut at %dx%d"):format(size[1], size[2]), cut == nil, cut and cut.name)
+end
 
 -- Space on an off module: on now, saved.
 on_row("Plain keys")
@@ -217,7 +258,22 @@ check(
   panel.info().message
 )
 foot = text(config().footer)
-check("footer offers R restart (1 pending)", foot:find("R restart (1 pending)", 1, true) ~= nil, foot)
+check(
+  "started without nv, the footer says 1 pending: quit and start again",
+  foot:find("1 pending: quit and start again", 1, true) ~= nil and not foot:find("R restart", 1, true),
+  foot
+)
+ok, why = state_starts(#"off after restart")
+check("the state column grows to the longest state", ok, why)
+restart.set_code(75)
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
+foot = text(config().footer)
+check(
+  "started with nv, the footer offers R restart (1 pending)",
+  foot:find("R restart (1 pending)", 1, true) ~= nil,
+  foot
+)
+restart.set_code(nil)
 panel.press("<Space>")
 check("Space again keeps it on", json().off_after_restart == nil and json().modules["fixture.plain"] == true)
 _, plain = row_of("Plain keys")
@@ -241,7 +297,7 @@ panel.press("<Space>")
 check("saved as on", json().modules["fixture.off"] == true)
 check(
   "the message says restart to finish",
-  (panel.info().message or ""):find("^Off by default is on after restart%. R restarts now") ~= nil
+  (panel.info().message or ""):find("^Off by default is on after restart%. quit and start again") ~= nil
     and panel.info().level == "warn",
   panel.info().message
 )
@@ -250,7 +306,7 @@ check("its row reads on after restart", off:match("on after restart$") ~= nil, o
 foot = text(config().footer)
 check(
   "footer counts 1 pending",
-  foot:find("R restart (1 pending)", 1, true) ~= nil,
+  foot:find("1 pending: quit and start again", 1, true) ~= nil,
   foot .. vim.inspect(restart.pending())
 )
 on_row("Extra")
@@ -387,10 +443,8 @@ local function key_row(label, desc)
 end
 local _, dup = key_row(",v", "Duplicate the line")
 check("a key row has key, mode, description", dup and dup:match("^   ,v%s+normal%s+Duplicate the line$") ~= nil, dup)
-local _, core_h = key_row("H", "Toggle search highlight")
-check("a Nimble key you replaced says so", core_h and core_h:match("replaced by yours$") ~= nil, core_h)
-local yours = find(" YOURS")
-check("your keys are under Yours", yours ~= nil)
+foot = text(config().footer)
+check("the footer offers a all keys", foot:find("a all keys", 1, true) ~= nil, foot)
 local _, user_h = key_row("H", "User H")
 check(
   "your key that replaces one says which",
@@ -399,6 +453,42 @@ check(
 )
 local _, gd = key_row("grn", "Rename")
 check("Neovim's own keys are marked", gd and gd:match("Neovim's own$") ~= nil, gd)
+local _, zp = key_row("space zp", "Plain fixture key")
+check("a key of a module switched on live is active", zp and zp:match("Plain fixture key$") ~= nil, zp)
+check("a key with no desc, which the registry skipped, is not listed", key_row("space zr", "") == nil)
+local _, grep = key_row("Shift-Option-F", "Search text in files")
+check(
+  "an Option key is named by its chord, without the chord again in its desc",
+  grep and grep:match("Search text in files$") ~= nil,
+  grep
+)
+local _, go1 = key_row("Option-1", "Go to buffer 1")
+check("Option-1", go1 and go1:match("normal, visual, insert%s+Go to buffer 1$") ~= nil, go1)
+check("no key is shown as the character macOS types", find("Ï") == nil and find("¡") == nil)
+local _, hide = key_row("Ctrl-/", "Hide the floating terminal")
+check("the terminal's Ctrl-/ key is listed once", hide and hide:match("terminal%s+Hide the floating terminal$"), hide)
+check("its <C-_> twin is folded into it", find("Ctrl-_") == nil and find("sent as <C-_>") == nil)
+local _, comment = key_row("Ctrl-/ Ctrl-/", "Comment the line")
+check("the comment key is listed as Ctrl-/ Ctrl-/", comment ~= nil)
+for _, hidden in ipairs({
+  { "H", "Toggle search highlight", "a Nimble key you replaced" },
+  { "space zf", "Fixture key", "a key of a module waiting for restart" },
+  { "space zq", "Plain key not built yet", "a key not built yet" },
+  { "space rr", "REPL", "a key of a module that is off" },
+}) do
+  check(
+    hidden[3] .. " is left out of the active keys",
+    key_row(hidden[1], hidden[2]) == nil,
+    table.concat(lines(), "\n")
+  )
+end
+check("an off module's heading is left out too", find(" PYTHON REPL") == nil)
+
+panel.press("a")
+foot = text(config().footer)
+check("a shows every key, and the footer offers a active only", foot:find("a active only", 1, true) ~= nil, foot)
+local _, core_h = key_row("H", "Toggle search highlight")
+check("a Nimble key you replaced says so", core_h and core_h:match("replaced by yours$") ~= nil, core_h)
 local _, fixture_key = key_row("space zf", "Fixture key")
 check(
   "a key of a module waiting for restart says so",
@@ -407,14 +497,14 @@ check(
 )
 local plain_h = find(" PLAIN KEYS")
 check("module headings use the module's name", plain_h ~= nil)
-local _, zp = key_row("space zp", "Plain fixture key")
-check("a key of a module switched on live is active", zp and zp:match("Plain fixture key$") ~= nil, zp)
 local _, zq = key_row("space zq", "Plain key not built yet")
 check("a declared key with nothing behind it says not built yet", zq and zq:match("not built yet$") ~= nil, zq)
 local _, repl_head = find(" PYTHON REPL")
 check("an off module's heading says off", repl_head == " PYTHON REPL   off", repl_head)
 local _, repl_key = key_row("space rr", "REPL")
 check("a key of a module that is off says off", repl_key and repl_key:match("%s%s+off$") ~= nil, repl_key)
+local yours = find(" YOURS")
+check("your keys are under Yours", yours ~= nil)
 
 panel.filter("duplicate")
 check(
@@ -430,6 +520,9 @@ check(
 )
 panel.filter("<leader>zp")
 check("filter takes the key as written in Lua too", #lines() == 2, table.concat(lines(), "\n"))
+panel.filter("")
+panel.press("a")
+check("a again shows the active keys only", key_row("space zq", "Plain key not built yet") == nil)
 panel.close()
 
 -- Tiny editor: no error, the panel fits.
@@ -474,6 +567,12 @@ panel.close()
 local good = vim.fn.readfile(state.path())
 vim.fn.writefile({ '{ "modules": { "fixture.plain": tru' }, state.path())
 local broken = vim.fn.readfile(state.path())
+local seen = #notes
+local function warnings()
+  return #vim.tbl_filter(function(msg)
+    return msg:find("is not valid JSON", 1, true) ~= nil
+  end, vim.list_slice(notes, seen + 1))
+end
 ok, err = pcall(panel.open, "modules")
 check("opens with a broken nimble.json", ok and panel.is_open() and row_of("Finder") ~= nil, err)
 local bar = vim.wo[panel.info().win].winbar
@@ -499,7 +598,14 @@ panel.press("<CR>")
 panel.press("<CR>")
 check("a preset is refused too", (panel.info().message or ""):find("^Not saved") ~= nil, panel.info().message)
 check("the file is left as it was", vim.deep_equal(vim.fn.readfile(state.path()), broken))
+check("while the panel is open, its window bar is the only word on it", warnings() == 0, vim.inspect(notes))
 panel.close()
+state.read()
+check("closing the panel does not warn again about what it showed", warnings() == 0, vim.inspect(notes))
+vim.fn.writefile({ "[1," }, state.path())
+state.read()
+state.read()
+check("outside the panel, a broken nimble.json warns once", warnings() == 1, vim.inspect(notes))
 vim.fn.writefile(good, state.path())
 
 check("no unexpected warnings", not vim.iter(notes):any(function(msg)

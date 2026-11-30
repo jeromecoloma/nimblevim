@@ -41,6 +41,12 @@ function M.problem()
 end
 
 local warned = {}
+local shown = false
+
+-- While the panel is open it shows the problem itself, so read() does not warn about it then.
+function M.shown(on)
+  shown = on == true
+end
 
 function M.read()
   local data, err = load()
@@ -48,7 +54,9 @@ function M.read()
     local msg = ("%s is not valid JSON, using the defaults (%s)"):format(M.path(), err)
     if not warned[msg] then
       warned[msg] = true
-      warn(msg)
+      if not shown then
+        warn(msg)
+      end
     end
     return {}
   end

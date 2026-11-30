@@ -142,6 +142,16 @@ function M.terminals()
   return out
 end
 
+-- Whether R can restart this session: only when it was started through bin/nv.
+function M.can()
+  return code ~= nil
+end
+
+-- How to finish what waits for a restart, for the end of a message.
+function M.how()
+  return code and "R restarts now" or "quit and start again"
+end
+
 -- nil when a restart can go ahead, else one line saying why not and what to do.
 function M.blocked()
   if not code then

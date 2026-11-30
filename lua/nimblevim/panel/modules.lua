@@ -95,17 +95,31 @@ function M.grouped()
   return out
 end
 
--- A module's keys as labels, one per key, in the order declared.
+-- A module's keys as labels, one per key, in the order declared: the keys the registry took, as
+-- the Keys tab names them.
 function M.key_labels(mod)
   local out, seen = {}, {}
-  for _, key in ipairs(mod.keys or {}) do
-    local label = type(key) == "table" and type(key[2]) == "string" and ui.label((key[2]:gsub("<C%-_>", "<C-/>")))
-    if label and not seen[label] then
-      seen[label] = true
-      out[#out + 1] = label
+  for _, r in ipairs(require("nimblevim.panel.keys").registry(mod.id)) do
+    if not seen[r.label] then
+      seen[r.label] = true
+      out[#out + 1] = r.label
     end
   end
   return out
+end
+
+-- As many labels as fit in w cells, then "+N" for the rest.
+local function fit(labels, w)
+  local keys = ""
+  for i, label in ipairs(labels) do
+    local more = i < #labels and ("  +" .. (#labels - i)) or ""
+    local next_keys = keys == "" and label or (keys .. "  " .. label)
+    if ui.width(next_keys .. more) > w then
+      return keys == "" and "+" .. #labels or (keys .. "  +" .. (#labels - i + 1))
+    end
+    keys = next_keys
+  end
+  return keys
 end
 
 local STATE_HL = {
@@ -130,31 +144,21 @@ local function names(ids)
   return table.concat(vim.tbl_map(name_of, ids), ", ")
 end
 
-local function row(mod, s, width)
+local function row(mod, s)
   local labels = M.key_labels(mod)
-  local room = width - 2 - 4 - 2 - ui.STATE_W
-  local keys_w = room - math.min(30, math.floor(room * 0.5)) - 2
-  local keys = ""
-  for i, label in ipairs(labels) do
-    local more = i < #labels and ("  +" .. (#labels - i)) or ""
-    local next_keys = keys == "" and label or (keys .. "  " .. label)
-    if ui.width(next_keys .. more) > keys_w then
-      keys = keys == "" and "+" .. #labels or (keys .. "  +" .. (#labels - i + 1))
-      break
-    end
-    keys = next_keys
-  end
   local hl = STATE_HL[s] or "NimblePanelOff"
-  return ui.row(width, {
+  return {
     lead = { checked(s) and "[x] " or "[ ] ", hl },
     name = mod.name,
     name_hl = s == "off" and "NimblePanelDim" or nil,
-    detail = { { keys, "NimblePanelKey" } },
+    detail = function(w)
+      return { { fit(labels, w), "NimblePanelKey" } }
+    end,
     state = s,
     state_hl = hl,
     item = { id = mod.id },
     search = table.concat({ mod.name, mod.id, mod.group, table.concat(labels, " ") }, " "),
-  })
+  }
 end
 
 local function list(ctx)
@@ -163,10 +167,10 @@ local function list(ctx)
   for _, g in ipairs(M.grouped()) do
     ui.section(lines, g.name, nil, ctx.width)
     for _, mod in ipairs(g.list) do
-      lines[#lines + 1] = row(mod, restart.module_state(mod.id, snap), ctx.width)
+      lines[#lines + 1] = { row = row(mod, restart.module_state(mod.id, snap)) }
     end
   end
-  return lines
+  return ui.rows(ctx.width, lines)
 end
 
 local function plugin_names(mod)
@@ -183,6 +187,10 @@ local function plugin_names(mod)
   local out, seen = {}, {}
   local function add(s)
     local name = type(s) == "string" and s or (type(s) == "table" and (s[1] or s.name or s.url or s.dir))
+    -- A virtual spec (editor.session's) downloads nothing.
+    if type(s) == "table" and s.virtual then
+      name = nil
+    end
     if type(name) == "string" and not seen[name] then
       seen[name] = true
       out[#out + 1] = name
@@ -235,10 +243,14 @@ local function details(ctx, id)
   if #(mod.needs or {}) == 0 then
     add({ "   nothing else", hl = "NimblePanelDim" })
   end
+  local needs = {}
   for _, need in ipairs(mod.needs or {}) do
     local other = modules.get(need)
     local ns = other and restart.module_state(need) or "unknown"
-    add(ui.row(ctx.width, { name = other and other.name or need, name_w = 40, state = ns, state_hl = STATE_HL[ns] }))
+    needs[#needs + 1] = { row = { name = other and other.name or need, state = ns, state_hl = STATE_HL[ns] } }
+  end
+  for _, line in ipairs(ui.rows(ctx.width, needs)) do
+    add(line)
   end
   local by = modules.running(id) and modules.needed_by(id) or {}
   if #by > 0 then
@@ -252,20 +264,28 @@ local function details(ctx, id)
   })
 
   heading("Keys")
-  if #(mod.keys or {}) == 0 then
+  local registered = require("nimblevim.panel.keys").registry(id)
+  if #registered == 0 then
     add({ "   none", hl = "NimblePanelDim" })
   end
+  local built = {}
   for _, key in ipairs(mod.keys or {}) do
-    if type(key[2]) == "string" then
-      local modes = type(key[1]) == "table" and key[1] or { key[1] }
-      local built = key[3] ~= nil or key.builtin
-      add({
-        { "   " .. ui.pad(ui.label(key[2]), 16) .. "  ", "NimblePanelKey" },
-        { ui.pad(ui.modes(modes), 16) .. "  ", "NimblePanelDim" },
-        { key.desc or "" },
-        { built and "" or "  (not built yet)", "NimblePanelOff" },
-      })
+    if type(key) == "table" and type(key[2]) == "string" and (key[3] ~= nil or key.builtin) then
+      built[key[2]] = true
     end
+  end
+  local label_w, mode_w = 0, 0
+  for _, r in ipairs(registered) do
+    label_w = math.max(label_w, ui.width(r.label))
+    mode_w = math.max(mode_w, ui.width(ui.modes(r.modes)))
+  end
+  for _, r in ipairs(registered) do
+    add({
+      { "   " .. ui.pad(r.label, label_w) .. "  ", "NimblePanelKey" },
+      { ui.pad(ui.modes(r.modes), mode_w) .. "  ", "NimblePanelDim" },
+      { r.desc },
+      { built[r.lhs] and "" or "  (not built yet)", "NimblePanelOff" },
+    })
   end
 
   heading("Plugins")
@@ -327,7 +347,7 @@ function M.toggle(ctx, item)
       return ctx.message(mod.name .. " could not be saved as off", "warn")
     end
     restart.record(id, nil)
-    return ctx.message(mod.name .. " is off after restart. R restarts now")
+    return ctx.message(mod.name .. " is off after restart. " .. restart.how())
   end
   ctx.message("Switching on " .. mod.name .. "…")
   ctx.redraw()
@@ -336,7 +356,7 @@ function M.toggle(ctx, item)
   local text = r.message:gsub("^" .. vim.pesc(id), mod.name)
   if r.ok and not r.live then
     local why = r.message:match("%((.*)%)$")
-    text = mod.name .. " is on after restart. R restarts now" .. (why and " (" .. why .. ")" or "")
+    text = mod.name .. " is on after restart. " .. restart.how() .. (why and " (" .. why .. ")" or "")
   end
   ctx.message(text, (r.ok and r.live) and "info" or "warn")
 end

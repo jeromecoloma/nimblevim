@@ -122,7 +122,7 @@ check(
   vim.inspect(notes)
 )
 
-use({ modules = { ["lang.php"] = false } })
+use({ modules = { ["lang.php"] = false, ["tools.php-refactor"] = false } })
 check("lang.php saved as off stays off with the default modules", not modules.running("lang.php"))
 
 use({ modules = { ["fixture.cycle-a"] = true } })

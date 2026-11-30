@@ -1,3 +1,89 @@
+-- Enter in the tree opens a file in a window picked by its letter, when more than one could take it.
+local LETTERS = "FJDKSLACMRUEIWOQP"
+local SKIP_FT = { ["neo-tree"] = true, ["neo-tree-popup"] = true, noice = true }
+local SKIP_BT = { terminal = true, quickfix = true }
+local picking = false
+
+local function candidates()
+  return vim.tbl_filter(function(win)
+    local buf = vim.api.nvim_win_get_buf(win)
+    return vim.api.nvim_win_get_config(win).relative == ""
+      and not vim.wo[win].winfixbuf
+      and not SKIP_FT[vim.bo[buf].filetype]
+      and not SKIP_BT[vim.bo[buf].buftype]
+  end, vim.api.nvim_tabpage_list_wins(0))
+end
+
+-- The window picked, false when the pick was cancelled, nil when no window can take the file.
+local function pick(wins)
+  if #wins <= 1 then
+    return wins[1]
+  end
+  vim.api.nvim_set_hl(0, "NimbleWindowPick", { fg = "#1e2030", bg = "#9d7cd8", bold = true, default = true })
+  local by, labels = {}, {}
+  for i, win in ipairs(vim.list_slice(wins, 1, #LETTERS)) do
+    local letter = LETTERS:sub(i, i)
+    local buf = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "  " .. letter .. "  " })
+    vim.bo[buf].bufhidden = "wipe"
+    local label = vim.api.nvim_open_win(buf, false, {
+      relative = "win",
+      win = win,
+      row = math.max(0, math.floor(vim.api.nvim_win_get_height(win) / 2) - 1),
+      col = math.max(0, math.floor((vim.api.nvim_win_get_width(win) - 5) / 2)),
+      width = 5,
+      height = 1,
+      style = "minimal",
+      border = "solid",
+      focusable = false,
+      noautocmd = true,
+      zindex = 250,
+    })
+    vim.wo[label].winhighlight = "Normal:NimbleWindowPick,FloatBorder:NimbleWindowPick"
+    by[letter], labels[#labels + 1] = win, label
+  end
+  vim.cmd.redraw()
+  local ok, key = pcall(vim.fn.getcharstr)
+  for _, label in ipairs(labels) do
+    pcall(vim.api.nvim_win_close, label, true)
+  end
+  return ok and by[key:upper()] or false
+end
+
+local function open_requested(args)
+  if not picking or args.open_cmd ~= "edit" then
+    return
+  end
+  local win = pick(candidates())
+  if win == nil then
+    return
+  elseif win then
+    vim.api.nvim_set_current_win(win)
+    local ok, err = pcall(function()
+      if args.bufnr and vim.api.nvim_buf_is_valid(args.bufnr) then
+        vim.api.nvim_set_current_buf(args.bufnr)
+      else
+        vim.cmd.edit(vim.fn.fnameescape(args.path))
+      end
+    end)
+    if ok or tostring(err):find("E325", 1, true) then
+      vim.bo.buflisted = true
+    else
+      vim.notify(tostring(err), vim.log.levels.ERROR)
+    end
+  end
+  return { handled = true }
+end
+
+local function open_picked(state)
+  picking = true
+  local ok, err = pcall(state.commands.open, state)
+  picking = false
+  if not ok then
+    error(err, 0)
+  end
+end
+
 return {
   id = "editor.tree",
   name = "File tree",
@@ -17,28 +103,10 @@ return {
           "nvim-lua/plenary.nvim",
           "nvim-tree/nvim-web-devicons",
           "MunifTanjim/nui.nvim",
-          {
-            "s1n7ax/nvim-window-picker",
-            opts = {
-              filter_rules = {
-                autoselect_one = true,
-                include_current_win = false,
-                bo = {
-                  filetype = { "neo-tree", "neo-tree-popup", "notify" },
-                  buftype = { "terminal", "quickfix" },
-                },
-              },
-              highlights = {
-                statusline = {
-                  focused = { bg = "#9d7cd8" },
-                  unfocused = { bg = "#9d7cd8" },
-                },
-              },
-            },
-          },
         },
         opts = {
           close_if_last_window = true,
+          event_handlers = { { event = "file_open_requested", handler = open_requested } },
           hide_root_node = true,
           sources = { "filesystem", "buffers", "git_status", "document_symbols" },
           default_component_configs = {
@@ -47,7 +115,8 @@ return {
           },
           window = {
             mappings = {
-              ["<cr>"] = "open_with_window_picker",
+              ["<cr>"] = { open_picked, desc = "open in a picked window" },
+              ["w"] = { open_picked, desc = "open in a picked window" },
             },
           },
           filesystem = {

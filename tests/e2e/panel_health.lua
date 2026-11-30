@@ -88,10 +88,20 @@ for _, name in ipairs(quiet) do
     t.check(name .. " is listed as quiet, with its module and date", row ~= nil, text())
   end
 end
-local _, bl = find("^   bufferline%.nvim ")
-t.check("bufferline names the module that brings it in", bl and bl:find("Buffer tabs and switching", 1, true), bl)
-local _, wp = find("^   nvim%-window%-picker ")
-t.check("a dependency names its parent's module", wp and wp:find("File tree", 1, true), wp)
+-- Which quiet plugins are left depends on the modules; check the first one that is.
+local listed = vim.iter(quiet):find(function(name)
+  return Config.plugins[name] ~= nil
+end)
+local owner = ({ ["bufferline.nvim"] = "editor.buffers", ["noice.nvim"] = "ui.messages" })[listed]
+if owner then
+  local _, bl = find("^   " .. vim.pesc(listed) .. " ")
+  local mod_name = require("nimblevim.modules").get(owner).name
+  t.check(listed .. " names the module that brings it in", bl and bl:find(mod_name, 1, true), bl)
+end
+if Config.plugins["nvim-window-picker"] then
+  local _, wp = find("^   nvim%-window%-picker ")
+  t.check("a dependency names its parent's module", wp and wp:find("File tree", 1, true), wp)
+end
 
 local _, upd = find("^   Plugin updates .*%snot checked$")
 t.check("updates are not checked on open", upd and upd:find("u checks now", 1, true), text())
@@ -138,7 +148,7 @@ for _, want in ipairs({
   "Programs on your PATH",
   "Plugin updates",
   "Gone quiet",
-  "bufferline.nvim",
+  listed,
 }) do
   t.check(":checkhealth nimblevim shows " .. want, report:find(want, 1, true), report)
 end

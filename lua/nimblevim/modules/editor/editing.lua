@@ -26,6 +26,8 @@ return {
       { "folke/ts-comments.nvim", event = "VeryLazy", opts = {} },
       { "kylechui/nvim-surround", version = "^4.0.0", event = "VeryLazy" },
       { "windwp/nvim-autopairs", event = "InsertEnter", opts = {} },
+      -- :Rename, :Move, :Delete, :Chmod, :SudoWrite and the rest; chmod +x on new scripts.
+      { "tpope/vim-eunuch", event = "VeryLazy" },
       {
         "Wansmer/treesj",
         lazy = true,

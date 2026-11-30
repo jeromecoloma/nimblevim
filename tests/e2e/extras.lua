@@ -138,7 +138,8 @@ t.keys("dii")
 t.check("dii deletes the level", vim.deep_equal(lines(), { "local function f()", "  if x then", "  end", "end" }))
 t.check("indent guides are on", package.loaded["ibl"] ~= nil)
 
--- ui.messages: noice keeps the messages; <leader>nl, nh, na open them, <leader>nd dismisses.
+-- ui.messages: noice keeps the messages and pops them up; <leader>nl, nh, na open them, <leader>nd
+-- dismisses.
 t.check("noice is running", require("noice.config").is_running())
 local function shown(text)
   for _, win in ipairs(vim.api.nvim_list_wins()) do
@@ -160,6 +161,16 @@ t.check(
   "a message shows in a popup",
   t.wait(3000, function()
     return shown("nimble message 1") ~= nil
+  end)
+)
+local popup = shown("nimble message 1")
+t.check("in noice's own view", popup and vim.bo[vim.api.nvim_win_get_buf(popup)].filetype == "noice")
+t.check("nvim-notify is not used", package.loaded["notify"] == nil)
+vim.api.nvim_echo({ { "nimble error 1" } }, true, { err = true })
+t.check(
+  "an error message pops up too",
+  t.wait(3000, function()
+    return shown("nimble error 1") ~= nil
   end)
 )
 t.keys("<leader>nd")

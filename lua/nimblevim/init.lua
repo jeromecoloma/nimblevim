@@ -50,12 +50,26 @@ local function report_missing()
   end
 end
 
+-- Runs fn in a normal window. On a first start lazy.nvim's install window is the current one, and
+-- options set there would miss the window and buffer of the file being opened.
+local function in_normal_win(fn)
+  local win = vim.api.nvim_get_current_win()
+  if vim.api.nvim_win_get_config(win).relative ~= "" then
+    for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if vim.api.nvim_win_get_config(w).relative == "" then
+        return vim.api.nvim_win_call(w, fn)
+      end
+    end
+  end
+  return fn()
+end
+
 ---@param opts? nimblevim.Config
 function M.setup(opts)
   M.config = vim.tbl_deep_extend("force", defaults, opts or {})
   report_missing()
 
-  require("nimblevim.config.options").setup()
+  in_normal_win(require("nimblevim.config.options").setup)
   require("nimblevim.config.autocmds").setup()
 
   local modules = require("nimblevim.modules")
@@ -75,7 +89,9 @@ function M.setup(opts)
     keys.apply(mod.id)
   end
 
-  user_file("options")
+  in_normal_win(function()
+    user_file("options")
+  end)
   local user_keys = user_file("keys")
   if type(user_keys) == "table" then
     keys.declare("user", user_keys)

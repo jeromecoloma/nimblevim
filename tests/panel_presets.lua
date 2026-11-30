@@ -126,6 +126,12 @@ for _, p in ipairs(builtin) do
     end
   end
   check(p.name .. " has a description", type(p.desc) == "string" and #p.desc > 0)
+  local d = presets.diff(p)
+  check(
+    p.name .. " applies cleanly from the defaults: nothing it switches off stays on",
+    #d.stays == 0 and #d.unknown == 0 and #d.on == #p.on and #d.off == #p.off,
+    vim.inspect(d)
+  )
 end
 
 -- The list: built-in, Defaults, then yours; yours replaces a built-in of the same name.
@@ -231,7 +237,7 @@ _, min_row = row_of("Minimal")
 check("Minimal now reads in use", min_row and min_row:match("in use%s*$"), min_row)
 _, def = row_of("Defaults")
 check("Defaults now counts 20 on", def and def:match("%s20 on%s*$"), def)
-check("the footer counts 20 pending", footer():find("R restart (20 pending)", 1, true) ~= nil, footer())
+check("the footer counts 20 pending", footer():find("20 pending: quit and start again", 1, true) ~= nil, footer())
 check("PHP keys are still set: nothing is torn down", modules.is_on("lang.php"))
 on_row("Defaults")
 panel.press("<CR>")

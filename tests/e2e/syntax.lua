@@ -28,6 +28,11 @@ t.check(
   vim.startswith(site, vim.fs.normalize(t.root)) and vim.uv.fs_stat(site) ~= nil,
   site
 )
+t.check(
+  "the parser folder is on the runtimepath",
+  vim.list_contains(vim.opt.rtp:get(), vim.fs.joinpath(vim.fn.stdpath("data"), "site")),
+  vim.o.rtp
+)
 
 local dir = vim.fn.stdpath("cache") .. "/syntax"
 vim.fn.mkdir(dir, "p")

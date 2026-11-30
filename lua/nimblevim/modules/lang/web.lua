@@ -28,8 +28,52 @@ local function tailwind_root(bufnr, on_dir)
   end
 end
 
+-- Wraps the line, or the selection, in an Emmet abbreviation, expanded by emmet-language-server.
 local function wrap()
-  require("nvim-emmet").wrap_with_abbreviation()
+  local client = vim.lsp.get_clients({ bufnr = 0, name = "emmet_language_server" })[1]
+  if not client then
+    return vim.notify("Emmet wrap needs emmet-language-server, which is not running here", vim.log.levels.WARN)
+  end
+  local buf, mode = vim.api.nvim_get_current_buf(), vim.fn.mode()
+  local from, to, lines
+  if mode == "v" then
+    vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "nx", false)
+    from, to = vim.api.nvim_buf_get_mark(buf, "<"), vim.api.nvim_buf_get_mark(buf, ">")
+    local last = vim.api.nvim_buf_get_lines(buf, to[1] - 1, to[1], false)[1]
+    local col = math.min(to[2], math.max(#last - 1, 0))
+    to[2] = #last == 0 and 0 or col + vim.str_utf_end(last, col + 1) + 1
+    lines = vim.api.nvim_buf_get_text(buf, from[1] - 1, from[2], to[1] - 1, to[2], {})
+  else
+    if mode == "V" or mode == "\22" then
+      vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "nx", false)
+      from, to = vim.api.nvim_buf_get_mark(buf, "<")[1], vim.api.nvim_buf_get_mark(buf, ">")[1]
+    else
+      from = vim.api.nvim_win_get_cursor(0)[1]
+      to = from
+    end
+    lines = vim.api.nvim_buf_get_lines(buf, from - 1, to, false)
+  end
+  vim.ui.input({ prompt = "Abbreviation: " }, function(abbreviation)
+    if not abbreviation or abbreviation == "" then
+      return
+    end
+    local params = {
+      abbreviation = abbreviation,
+      language = vim.bo[buf].filetype,
+      options = { text = vim.trim(table.concat(lines, "\n")) },
+    }
+    client:request("emmet/expandAbbreviation", params, function(err, result)
+      if err or type(result) ~= "string" or not vim.api.nvim_buf_is_valid(buf) then
+        return
+      end
+      local out = vim.split(result, "\n")
+      if type(from) == "table" then
+        vim.api.nvim_buf_set_text(buf, from[1] - 1, from[2], to[1] - 1, to[2], out)
+      else
+        vim.api.nvim_buf_set_lines(buf, from - 1, to, false, out)
+      end
+    end, buf)
+  end)
 end
 
 local function prettier()
@@ -114,7 +158,6 @@ return {
         "nvim-treesitter/nvim-treesitter",
         opts = { ensure_installed = { "css", "html", "javascript", "tsx", "typescript", "vue" } },
       },
-      { "olrtg/nvim-emmet", lazy = true },
     }
   end,
 }

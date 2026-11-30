@@ -89,7 +89,13 @@ local function run()
   local langs = queue
   queue = {}
   require("nvim-treesitter").install(langs, { summary = true }):await(function()
-    vim.schedule(attach_all)
+    vim.schedule(function()
+      -- A file opened while the install ran left "no query" for its language in Neovim's cache.
+      pcall(function()
+        vim.treesitter.query.get:clear()
+      end)
+      attach_all()
+    end)
   end)
 end
 
@@ -155,7 +161,29 @@ local function on_spec_change(fn)
   })
 end
 
+-- lazy.nvim rebuilds 'runtimepath' from the folders that exist, so on a first start the folder
+-- nvim-treesitter installs parsers and queries into (stdpath("data")/site) is left out of it for
+-- the session. Put it back where Neovim has it, after the config folder.
+local function site_on_rtp()
+  local site = vim.fs.joinpath(vim.fn.stdpath("data"), "site")
+  local rtp = vim.opt.rtp:get()
+  if vim.list_contains(rtp, site) then
+    return
+  end
+  vim.fn.mkdir(site, "p")
+  local at = 1
+  for i, dir in ipairs(rtp) do
+    if dir == vim.fn.stdpath("config") then
+      at = i + 1
+      break
+    end
+  end
+  table.insert(rtp, at, site)
+  vim.opt.rtp = rtp
+end
+
 function M.setup(opts)
+  site_on_rtp()
   vim.api.nvim_create_autocmd("FileType", {
     group = vim.api.nvim_create_augroup("nimblevim.syntax", { clear = true }),
     callback = function(ev)

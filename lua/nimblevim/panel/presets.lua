@@ -301,26 +301,22 @@ local function count(d)
   return table.concat(parts, ", ")
 end
 
-local function row(p, name_w, width)
+local function row(p)
   local c = count(M.diff(p))
-  return ui.row(width, {
-    name = p.name,
-    name_w = name_w,
-    detail = { { p.desc or "", "NimblePanelDim" } },
-    state = c,
-    state_hl = c == "in use" and "NimblePanelOn" or "NimblePanelPending",
-    item = { id = "preset:" .. p.name, name = p.name },
-    search = p.name .. " " .. (p.desc or ""),
-  })
+  return {
+    row = {
+      name = p.name,
+      detail = { { p.desc or "", "NimblePanelDim" } },
+      state = c,
+      state_hl = c == "in use" and "NimblePanelOn" or "NimblePanelPending",
+      item = { id = "preset:" .. p.name, name = p.name },
+      search = p.name .. " " .. (p.desc or ""),
+    },
+  }
 end
 
 local function list(ctx)
   local all, problems = presets(ctx)
-  local name_w = 8
-  for _, p in ipairs(all) do
-    name_w = math.max(name_w, ui.width(p.name))
-  end
-  name_w = math.min(name_w, 22)
   local lines = {}
   ui.section(lines, "Presets", nil, ctx.width)
   local user = {}
@@ -328,7 +324,7 @@ local function list(ctx)
     if p.user then
       user[#user + 1] = p
     else
-      lines[#lines + 1] = row(p, name_w, ctx.width)
+      lines[#lines + 1] = row(p)
     end
   end
   ui.section(lines, "Yours", #user == 0 and #problems == 0 and ("add your own in " .. USER_FILE) or nil, ctx.width)
@@ -336,9 +332,9 @@ local function list(ctx)
     lines[#lines + 1] = { "   " .. text, hl = "NimblePanelWarn" }
   end
   for _, p in ipairs(user) do
-    lines[#lines + 1] = row(p, name_w, ctx.width)
+    lines[#lines + 1] = row(p)
   end
-  return lines
+  return ui.rows(ctx.width, lines)
 end
 
 local function details(ctx, p)

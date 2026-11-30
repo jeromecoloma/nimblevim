@@ -320,30 +320,6 @@ local all = vim.tbl_filter(function(name)
 end, vim.tbl_keys(Config.plugins))
 t.check("every plugin loads", pcall(require("lazy").load, { plugins = all }))
 vim.cmd("enew")
-local registry = require("nimblevim.keys")
-local ours, replaced, longer = {}, {}, {}
-local function norm(lhs)
-  return vim.keycode((lhs:gsub("<[Ll][Ee][Aa][Dd][Ee][Rr]>", vim.g.mapleader)))
-end
-for _, k in ipairs(registry.list()) do
-  if k.set then
-    ours[k.mode .. norm(k.lhs)] = true
-  end
-end
-for _, k in ipairs(registry.list()) do
-  if k.set then
-    local m = vim.fn.maparg(k.lhs, k.mode, false, true)
-    if m.desc ~= k.desc then
-      replaced[#replaced + 1] = ("%s %s: %s"):format(k.mode, k.lhs, m.desc or m.rhs or "unmapped")
-    end
-    local key = norm(k.lhs)
-    for _, map in ipairs(vim.api.nvim_get_keymap(k.mode)) do
-      local other = norm(map.lhs)
-      if #other > #key and other:sub(1, #key) == key and not ours[k.mode .. other] then
-        longer[#longer + 1] = ("%s %s: %s"):format(k.mode, map.lhs, map.desc or map.rhs or "")
-      end
-    end
-  end
-end
+local replaced, longer = t.key_conflicts()
 t.check("no plugin replaced a Nimble key", #replaced == 0, table.concat(replaced, "\n"))
 t.check("no plugin key starts with a Nimble key", #longer == 0, table.concat(longer, "\n"))

@@ -29,9 +29,10 @@ return {
       now_if_live({
         "folke/noice.nvim",
         event = "VeryLazy",
-        dependencies = { "MunifTanjim/nui.nvim", "rcarriga/nvim-notify" },
+        dependencies = { "MunifTanjim/nui.nvim" },
         opts = {
           lsp = {
+            message = { view = "mini" },
             override = {
               ["vim.lsp.util.convert_input_to_markdown_lines"] = true,
               ["vim.lsp.util.stylize_markdown"] = true,
@@ -39,6 +40,9 @@ return {
             },
           },
           cmdline = { view = "cmdline" },
+          -- Notifications and messages pop up in noice's own small view, bottom right.
+          messages = { view = "mini", view_error = "mini", view_warn = "mini" },
+          notify = { view = "mini" },
           routes = {
             {
               filter = {
@@ -53,28 +57,12 @@ return {
               },
               opts = { skip = true },
             },
-            { view = "notify", filter = { event = "msg_showmode" } },
+            { view = "mini", filter = { event = "msg_showmode" } },
             { filter = { event = "notify", find = "No information available" } },
           },
           presets = { bottom_search = true, command_palette = false },
         },
       }),
-      {
-        "rcarriga/nvim-notify",
-        lazy = true,
-        opts = {
-          timeout = 500,
-          max_height = function()
-            return math.floor(vim.o.lines * 0.75)
-          end,
-          max_width = function()
-            return math.floor(vim.o.columns * 0.75)
-          end,
-          on_open = function(win)
-            vim.api.nvim_win_set_config(win, { zindex = 100 })
-          end,
-        },
-      },
     }
   end,
 }

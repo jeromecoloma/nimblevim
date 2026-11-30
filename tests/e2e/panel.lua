@@ -70,7 +70,16 @@ t.check("nothing is torn down", vim.fn.maparg(" /", "n") ~= "" and modules.runni
 local footer = table.concat(vim.tbl_map(function(c)
   return c[1]
 end, vim.api.nvim_win_get_config(panel.info().win).footer))
-t.check("the footer offers R restart (1 pending)", footer:find("R restart (1 pending)", 1, true) ~= nil, footer)
+t.check(
+  "not started with nv, the footer says 1 pending: quit and start again",
+  footer:find("1 pending: quit and start again", 1, true) ~= nil and not footer:find("R restart", 1, true),
+  footer
+)
+t.check(
+  "the message says the same",
+  message() == "Floating terminal is off after restart. quit and start again",
+  message()
+)
 t.keys("R")
 t.check("R outside nv says what to do", message():find("not started with nv", 1, true) ~= nil, message())
 

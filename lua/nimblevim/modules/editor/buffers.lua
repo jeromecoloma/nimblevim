@@ -5,10 +5,14 @@ local function buffers(fn, ...)
   end
 end
 
-local inactive_bg = {
-  bg = { attribute = "bg", highlight = "BufferlineInactive" },
-}
-local statusline_bg = { attribute = "bg", highlight = "StatusLine" }
+-- A plugin first listed after startup (this module switched on live) loads at once, because
+-- VeryLazy has already fired.
+local function now_if_live(spec)
+  if vim.v.vim_did_enter == 1 then
+    spec.lazy = false
+  end
+  return spec
+end
 
 return {
   id = "editor.buffers",
@@ -33,117 +37,16 @@ return {
   },
   plugins = function()
     return {
-      {
-        "akinsho/bufferline.nvim",
-        version = "*",
+      now_if_live({
+        "nvim-mini/mini.tabline",
         event = "VeryLazy",
         dependencies = { "nvim-tree/nvim-web-devicons" },
         opts = {
-          options = {
-            numbers = function(opts)
-              return string.format("%s", opts.raise(opts.ordinal))
-            end,
-            indicator = {
-              icon = " ",
-            },
-            show_close_icon = false,
-            tab_size = 0,
-            max_name_length = 25,
-            offsets = {
-              {
-                filetype = "NvimTree",
-                text = "  Files",
-                highlight = "StatusLine",
-                text_align = "left",
-              },
-              {
-                filetype = "neo-tree",
-                text = function()
-                  return " " .. vim.fn.fnamemodify(vim.fn.getcwd(), ":~")
-                end,
-                highlight = "StatusLineComment",
-                text_align = "left",
-              },
-            },
-            hover = {
-              enabled = true,
-              delay = 0,
-              reveal = { "close" },
-            },
-            separator_style = "slant",
-            modified_icon = "Δ",
-            custom_areas = {
-              left = function()
-                return {
-                  { text = " " },
-                }
-              end,
-              right = function()
-                return {
-                  { text = "    ", fg = "#8fff6d" },
-                }
-              end,
-            },
-            diagnostics_indicator = function(count, level)
-              local icon = level:match("error") and " " or " "
-              return icon .. count
-            end,
-          },
-          highlights = {
-            fill = {
-              bg = statusline_bg,
-            },
-            background = inactive_bg,
-            close_button = inactive_bg,
-            diagnostic = inactive_bg,
-            diagnostic_visible = inactive_bg,
-            modified = inactive_bg,
-            modified_visible = inactive_bg,
-            hint = inactive_bg,
-            hint_visible = inactive_bg,
-            info = inactive_bg,
-            info_visible = inactive_bg,
-            warning = inactive_bg,
-            warning_visible = inactive_bg,
-            error = inactive_bg,
-            error_visible = inactive_bg,
-            hint_diagnostic = inactive_bg,
-            hint_diagnostic_visible = inactive_bg,
-            info_diagnostic = inactive_bg,
-            info_diagnostic_visible = inactive_bg,
-            warning_diagnostic = inactive_bg,
-            warning_diagnostic_visible = inactive_bg,
-            error_diagnostic = inactive_bg,
-            error_diagnostic_visible = inactive_bg,
-            duplicate = inactive_bg,
-            duplicate_visible = inactive_bg,
-            separator = {
-              fg = statusline_bg,
-              bg = { attribute = "bg", highlight = "BufferlineInactive" },
-            },
-            separator_selected = {
-              fg = statusline_bg,
-            },
-            separator_visible = {
-              fg = statusline_bg,
-            },
-            trunc_marker = {
-              bg = statusline_bg,
-            },
-            tab = inactive_bg,
-            tab_separator = {
-              fg = statusline_bg,
-              bg = { attribute = "bg", highlight = "BufferlineInactive" },
-            },
-            tab_separator_selected = {
-              fg = statusline_bg,
-            },
-            tab_close = {
-              bg = "yellow",
-            },
-          },
+          format = function(buf, name)
+            return require("nimblevim.util.buffers").label(buf, name)
+          end,
         },
-      },
+      }),
       {
         "nvim-tree/nvim-web-devicons",
         lazy = true,

@@ -55,15 +55,18 @@ The same key does the same thing in every tab: Space switches or changes the row
 (details, a review) or changes it where there is nothing to open, d puts it back to its default,
 Esc and q go back from a details view or close the panel.
 
-Rows: build item rows with ui.row(width, { lead?, name, detail, state }) and headings with
+Rows: build item rows with ui.row(width, { lead?, name, detail, state }), or lay out a tab's rows
+together with ui.rows(width, lines) (each row given as { row = { ... } }), and headings with
 ui.section(lines, title, summary), so every tab has the same columns: the state sits in the
-right-hand column, in the same words ("on", "off", "off after restart", "in use", ...).
+right-hand column, as wide as the longest state, in the same words ("on", "off", "off after
+restart", "in use", ...).
 lhs is written as in vim.keymap.set: "<Space>", "<CR>", "s", "R". A tab key wins over a frame key
 with the same lhs.
 
 Frame keys: j k <Down> <Up> gg G move between items; <Tab> <S-Tab> and 1-5 switch tabs; "/" filters;
 R restarts when something waits for a restart (footer "R restart (N pending)"; with a job still
-running in a terminal it asks for a second R); q closes; <Esc> clears the filter, or closes when
+running in a terminal it asks for a second R; started without bin/nv, the footer says
+"N pending: quit and start again" instead); q closes; <Esc> clears the filter, or closes when
 there is none; editing keys (x d i p u ...) say the panel cannot be edited. The window bar shows the filter, else the message, else what is wrong with
 nimble.json.
 
@@ -94,7 +97,8 @@ unmark). The R count and the module states ("on", "on, live", "on, needed", "on 
 panel/modules.lua has grouped(): the modules under the plan's groups, in the plan's order.
 
 Highlight groups (each links to a standard group, see panel/ui.lua): NimblePanelHeading, Key, Dim,
-On, Live, Pending, Off, Warn, Message, Filter. panel/ui.lua also has row, section, pad, trunc, label, modes.
+On, Live, Pending, Off, Warn, Message, Filter. panel/ui.lua also has row, rows, columns, section, pad,
+trunc, label, key, modes.
 ]]
 local ui = require("nimblevim.panel.ui")
 
@@ -210,7 +214,7 @@ end
 local function size()
   local cols = vim.o.columns
   local rows = vim.o.lines - vim.o.cmdheight
-  local width = math.max(1, math.min(cols - 4, 110))
+  local width = math.max(1, math.min(cols - 4, 160))
   local height = math.max(2, math.min(rows - 4, 40))
   height = math.max(1, math.min(height, rows - 2))
   return width,
@@ -270,9 +274,14 @@ local function footer(width)
     hints[#hints + 1] = { "/", "filter" }
   end
   local tail = {}
-  local pending = #require("nimblevim.panel.restart").pending()
+  local r = require("nimblevim.panel.restart")
+  local pending = #r.pending()
   if pending > 0 and not keys.R then
-    tail[#tail + 1] = { "R", ("restart (%d pending)"):format(pending), "NimblePanelPending" }
+    if r.can() then
+      tail[#tail + 1] = { "R", ("restart (%d pending)"):format(pending), "NimblePanelPending" }
+    else
+      tail[#tail + 1] = { "", ("%d pending: quit and start again"):format(pending), "NimblePanelPending" }
+    end
   end
   if P.query ~= "" and P.filter_on and not keys["<Esc>"] then
     tail[#tail + 1] = { "esc", "clear filter" }
@@ -280,10 +289,11 @@ local function footer(width)
   if not keys.q then
     tail[#tail + 1] = { "q", "close" }
   end
+  -- A hint with no key ("") is a note: only its text.
   local function width_of(list)
     local w = 2
     for i, h in ipairs(list) do
-      w = w + ui.width(h[1]) + 1 + ui.width(h[2]) + (i > 1 and 3 or 0)
+      w = w + ui.width(h[1]) + (h[1] ~= "" and 1 or 0) + ui.width(h[2]) + (i > 1 and 3 or 0)
     end
     return w
   end
@@ -293,8 +303,11 @@ local function footer(width)
   vim.list_extend(hints, tail)
   local chunks = { { " ", "NimblePanelFooter" } }
   for i, h in ipairs(hints) do
-    chunks[#chunks + 1] = { h[1], "NimblePanelKey" }
-    chunks[#chunks + 1] = { " " .. h[2] .. (i < #hints and "   " or " "), h[3] or "NimblePanelFooter" }
+    if h[1] ~= "" then
+      chunks[#chunks + 1] = { h[1], "NimblePanelKey" }
+    end
+    local text = (h[1] ~= "" and " " or "") .. h[2] .. (i < #hints and "   " or " ")
+    chunks[#chunks + 1] = { text, h[3] or "NimblePanelFooter" }
   end
   local used = 0
   for i, c in ipairs(chunks) do
@@ -736,6 +749,7 @@ function M.close()
   if not p then
     return
   end
+  require("nimblevim.state").shown(false)
   pcall(vim.api.nvim_del_augroup_by_id, p.group)
   if vim.api.nvim_win_is_valid(p.win) then
     pcall(vim.api.nvim_win_close, p.win, true)
@@ -810,6 +824,7 @@ function M.open(tab, arg)
     mapped = {},
     lines = {},
   }
+  require("nimblevim.state").shown(true)
   P.frame = frame_keys()
   ctx = {
     item = current_item,

@@ -59,29 +59,57 @@ function M.pad(s, w)
   return s .. string.rep(" ", math.max(0, w - M.width(s)))
 end
 
--- The right column of every tab: a module's state, a key's, a setting's, a preset's, a check's.
-M.STATE_W = 17
+local function pieces_of(detail, w)
+  if type(detail) == "function" then
+    detail = detail(w)
+  end
+  return type(detail) == "table" and detail or { { detail or "" } }
+end
+
+-- The widths of the columns for rows shown together: the state column as wide as the longest
+-- state, the names as wide as the longest name, the detail the rest, or less when no detail needs
+-- it all. The detail is the least important: cut first, and dropped when next to nothing is left,
+-- before a name is cut.
+function M.columns(width, rows)
+  local c = { lead = 0, name = 1, state = 0 }
+  local detail_need = 0
+  for _, r in ipairs(rows) do
+    c.lead = math.max(c.lead, M.width((r.lead or { "  " })[1]))
+    c.state = math.max(c.state, M.width(r.state or ""))
+    local name = M.width(r.name or "")
+    c.name = math.max(c.name, r.name_w and math.min(name, r.name_w) or name)
+    local need = 0
+    for _, piece in ipairs(pieces_of(r.detail, math.huge)) do
+      need = need + M.width(piece[1] or "")
+    end
+    detail_need = math.max(detail_need, need)
+  end
+  c.state = math.min(c.state, math.max(0, width - 2 - c.lead - 6))
+  local room = math.max(1, width - 2 - c.lead - (c.state > 0 and c.state + 2 or 0))
+  c.name = math.min(c.name, room)
+  c.detail = room - c.name - 2
+  if c.detail < 4 then
+    c.name, c.detail = room, 0
+  end
+  c.detail = math.min(c.detail, detail_need)
+  return c
+end
 
 ---One item row, laid out the same in every tab: " " lead name "  " detail "  " state " ".
----r = { lead = { text, hl }?, name, name_hl?, name_w? (the most the name gets), detail = text or
----{ { text, hl? }, ... }, state?, state_hl?, item, search }. The detail is cut to the room left; a
----row without a state lets the detail run into the state column.
-function M.row(width, r)
+---r = { lead = { text, hl }?, name, name_hl?, name_w? (the most the name gets), detail = text,
+---{ { text, hl? }, ... } or function(w) returning those pieces for w cells, state?, state_hl?, item,
+---search }. cols: M.columns() of the rows shown with it (default: this row alone). The detail is
+---cut to the room left; a row without a state lets the detail run into the state column.
+function M.row(width, r, cols)
+  cols = cols or M.columns(width, { r })
   local lead = r.lead or { "  " }
-  local lead_w = M.width(lead[1])
   local state = r.state or ""
-  local state_w = math.min(M.STATE_W, math.max(0, width - 2 - lead_w - 6))
-  local room = math.max(1, width - 2 - lead_w - (state_w > 0 and state_w + 2 or 0))
-  local name_w = math.min(r.name_w or 30, math.max(1, math.floor(room * 0.5)))
-  if state == "" then
-    room = math.max(1, width - 2 - lead_w)
+  local name_w, detail_w = cols.name, cols.detail
+  if state == "" and detail_w > 0 then
+    detail_w = width - 2 - cols.lead - name_w - 2
   end
-  local detail_w = room - name_w - 2
-  local pieces = type(r.detail) == "table" and r.detail or { { r.detail or "" } }
-  if detail_w < 4 then
-    name_w, detail_w = room, 0
-  end
-  local line = { { " " }, { lead[1], lead[2] }, { M.pad(r.name or "", name_w), r.name_hl } }
+  local pieces = pieces_of(r.detail, detail_w)
+  local line = { { " " }, { M.pad(lead[1], cols.lead), lead[2] }, { M.pad(r.name or "", name_w), r.name_hl } }
   local used = 0
   if detail_w > 0 then
     line[#line + 1] = { "  " }
@@ -95,12 +123,30 @@ function M.row(width, r)
       end
     end
   end
-  if state ~= "" and state_w > 0 then
+  if state ~= "" and cols.state > 0 then
     line[#line + 1] = { string.rep(" ", math.max(0, detail_w - used)) .. "  " }
-    line[#line + 1] = { M.trunc(state, state_w), r.state_hl }
+    line[#line + 1] = { M.trunc(state, cols.state), r.state_hl }
   end
   line.item, line.search = r.item, r.search
   return line
+end
+
+---Lays out together the rows in lines given as { row = r } (r as for M.row), so their columns line
+---up; other lines are kept as they are.
+function M.rows(width, lines)
+  local specs = {}
+  for _, line in ipairs(lines) do
+    if type(line) == "table" and line.row then
+      specs[#specs + 1] = line.row
+    end
+  end
+  local cols = M.columns(width, specs)
+  for i, line in ipairs(lines) do
+    if type(line) == "table" and line.row then
+      lines[i] = M.row(width, line.row, cols)
+    end
+  end
+  return lines
 end
 
 ---A group heading, the same in every tab: " TITLE   summary".
@@ -209,6 +255,20 @@ function M.label(lhs)
     words[#words + 1] = word
   end
   return table.concat(words, " ")
+end
+
+-- A key's label and description as the panel shows them. An Option-key twin is declared as the
+-- character macOS types for it ("Ï"), with the chord at the end of its desc ("... (Shift+Option+F)"):
+-- its label is the chord ("Shift-Option-F") and the desc goes without it.
+function M.key(lhs, desc)
+  desc = desc or ""
+  if vim.fn.strchars(lhs) == 1 and lhs:byte(1) >= 0x80 then
+    local text, chord = desc:match("^(.-)%s*%(([^()]*Option[^()]*)%)$")
+    if chord then
+      return (vim.trim(chord):gsub("%s*%+%s*", "-")), text
+    end
+  end
+  return M.label(lhs), desc
 end
 
 local MODE = {

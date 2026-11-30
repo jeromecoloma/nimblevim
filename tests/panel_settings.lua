@@ -198,8 +198,22 @@ check(
   vim.deep_equal(restart.pending(), { "Kinds fixture, A flag: no" }),
   vim.inspect(restart.pending())
 )
-check("the message points at R", message() == "A flag is no after restart. R restarts now", message())
+check(
+  "started without nv, the message says to quit and start again",
+  message() == "A flag is no after restart. quit and start again",
+  message()
+)
+check(
+  "and so does the footer, with no R",
+  footer():find("1 pending: quit and start again", 1, true) ~= nil and not footer():find("R restart", 1, true),
+  footer()
+)
+restart.set_code(75)
+panel.press("d")
+press("A flag", "<CR>")
+check("started with nv, the message points at R", message() == "A flag is no after restart. R restarts now", message())
 check("the footer offers R", footer():find("R restart (1 pending)", 1, true) ~= nil, footer())
+restart.set_code(nil)
 line = press("A flag", "<CR>")
 check("back to how it started: nothing waits", #restart.pending() == 0 and line:match("in use$") ~= nil, line)
 

@@ -100,6 +100,37 @@ function M.wait_mason(name, ms)
   end, 200)
 end
 
+-- At run time, after the plugins have loaded: the Nimble keys a plugin has replaced, and the plugin
+-- keys that start with a Nimble key, which would make it wait. Two lists of "mode lhs: desc" lines.
+function M.key_conflicts()
+  local registry = require("nimblevim.keys")
+  local function norm(lhs)
+    return vim.keycode((lhs:gsub("<[Ll][Ee][Aa][Dd][Ee][Rr]>", vim.g.mapleader)))
+  end
+  local ours, replaced, longer = {}, {}, {}
+  for _, k in ipairs(registry.list()) do
+    if k.set then
+      ours[k.mode .. norm(k.lhs)] = true
+    end
+  end
+  for _, k in ipairs(registry.list()) do
+    if k.set then
+      local m = vim.fn.maparg(k.lhs, k.mode, false, true)
+      if m.desc ~= k.desc then
+        replaced[#replaced + 1] = ("%s %s: %s"):format(k.mode, k.lhs, m.desc or m.rhs or "unmapped")
+      end
+      local key = norm(k.lhs)
+      for _, map in ipairs(vim.api.nvim_get_keymap(k.mode)) do
+        local other = norm(map.lhs)
+        if #other > #key and other:sub(1, #key) == key and not ours[k.mode .. other] then
+          longer[#longer + 1] = ("%s %s: %s"):format(k.mode, map.lhs, map.desc or map.rhs or "")
+        end
+      end
+    end
+  end
+  return replaced, longer
+end
+
 -- Set by run.sh before the config runs: the "+" and "*" registers stay in this nvim, so yanks in a
 -- test never reach the system clipboard ('clipboard' is unnamedplus).
 local held = {}

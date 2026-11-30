@@ -10,10 +10,38 @@ export NVIM_APPNAME="${NVIM_APPNAME:-nimble}"
 export NIMBLEVIM_DEV="$root"
 export NIMBLEVIM_RESTART=75
 
-status=0
-nvim "$@" || status=$?
-while [ "$status" -eq "$NIMBLEVIM_RESTART" ]; do
+# nvim runs in the background so that a SIGTERM or SIGHUP sent to nv reaches the trap at once: it
+# goes on to nvim and nv stops restarting. nvim keeps the terminal as its input (fd 3), and stays in
+# nv's process group, so Ctrl-Z and fg stop and continue both.
+exec 3<&0
+child=""
+caught=""
+forward() {
+  caught="$1"
+  if [ -n "$child" ]; then
+    kill -s "$1" "$child" 2>/dev/null || true
+  fi
+}
+trap 'forward TERM' TERM
+trap 'forward HUP' HUP
+
+run() {
   status=0
-  NIMBLEVIM_RESUME=1 nvim || status=$?
+  "$@" <&3 3<&- &
+  child=$!
+  while :; do
+    wait "$child" && status=0 || status=$?
+    kill -0 "$child" 2>/dev/null || break
+  done
+  child=""
+}
+
+run nvim "$@"
+while [ -z "$caught" ] && [ "$status" -eq "$NIMBLEVIM_RESTART" ]; do
+  NIMBLEVIM_RESUME=1 run nvim
 done
+if [ -n "$caught" ]; then
+  trap - "$caught"
+  kill -s "$caught" $$
+fi
 exit "$status"

@@ -289,55 +289,18 @@ for _, k in ipairs(KEYMAP) do
 end
 check("every plan key is declared by exactly one owner", #bad == 0, "\n" .. table.concat(bad, "\n"))
 
--- Every key of the plan's map does something, or is Neovim's own (builtin = true). Left out: the
--- "Only when the module is on" group, built in step 4, and the panel keys of step 3.
-local LATER = {}
-for _, lhs in ipairs({
-  "rr",
-  "rR",
-  "rs",
-  "rl",
-  "rf",
-  "rc",
-  "rp",
-  "rb",
-  "rj",
-  "rx",
-  "aa",
-  "ac",
-  "as",
-  "at",
-  "af",
-  "av",
-  "ap",
-  "tn",
-  "tf",
-  "pm",
-  "pn",
-  "jp",
-  "js",
-  "jS",
-  "jc",
-}) do
-  LATER["<leader>" .. lhs] = true
-end
-LATER[",m"], LATER[",k"] = true, true
+-- Every module is built: every key anywhere does something, or is Neovim's own (builtin = true).
 local owners = { core = require("nimblevim.keys.core") }
 for _, mod in ipairs(all) do
   owners[mod.id] = mod.keys or {}
 end
 local unset = {}
-for _, k in ipairs(KEYMAP) do
-  if not LATER[k[2]] then
-    for owner, list in pairs(owners) do
-      for _, key in ipairs(list) do
-        local modes = type(key[1]) == "table" and key[1] or { key[1] }
-        if norm(key[2]) == norm(k[2]) and vim.list_contains(modes, k[1]) and key[3] == nil and not key.builtin then
-          unset[#unset + 1] = ("  %s: %s %s"):format(owner, k[1], k[2])
-        end
-      end
+for owner, list in pairs(owners) do
+  for _, key in ipairs(list) do
+    if key[3] == nil and not key.builtin then
+      unset[#unset + 1] = ("  %s: %s %s"):format(owner, vim.inspect(key[1]), key[2])
     end
   end
 end
 table.sort(unset)
-check("every key in the plan's map has an rhs or is builtin", #unset == 0, "\n" .. table.concat(unset, "\n"))
+check("every declared key has an rhs or is builtin", #unset == 0, "\n" .. table.concat(unset, "\n"))

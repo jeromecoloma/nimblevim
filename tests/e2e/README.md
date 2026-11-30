@@ -11,6 +11,8 @@ Real Nimble Vim, real plugins, headless. Needs the network the first time; `make
 - `nimble.json`: `<test>.json` beside the test if there is one, else `{}`.
 - Each test runs in its own nvim, after VimEnter. The harness fires `UIEnter` first, as a real UI does, so lazy.nvim's `VeryLazy` has run.
 - Output: the test's `ok`/`FAIL` lines, then `PASS <name>`. On failure the full nvim output (lazy's install log included) follows. Logs stay in `<root>/logs/`.
+- `all_modules.lua` starts with all 45 modules off and switches each one on from the panel; `all_on.lua` starts with all 45 on (start screen, session, panel restart, every plugin's keys, Health, startup time). On a fresh root they download every plugin and Mason tool.
+- Keep the root path short: some plugins have deep file paths, and Neovim's Lua cache fails with ENAMETOOLONG under a long root.
 - Stops at the first failing test. Timeout per test: `NIMBLE_E2E_TIMEOUT` seconds (default 300), exit code 124.
 - A test that returns without error passes; a Lua error fails it.
 
@@ -26,5 +28,6 @@ Real Nimble Vim, real plugins, headless. Needs the network the first time; `make
 - `t.wait_lazy(ms?)` - until lazy.nvim has nothing left to install or build. Returns ok, pending names.
 - `t.lazy_pending()` - those names.
 - `t.wait_mason(name, ms?)` / `t.mason_installed(name)` - a Mason package is installed and not installing.
+- `t.key_conflicts()` - after plugins have loaded: the Nimble keys a plugin replaced, and plugin keys that start with a Nimble key. Two lists of lines; `keys.lua` and `all_on.lua` expect both empty.
 - `t.done()` - pass and quit 0. Called for you when the test file returns.
 - `t.root`, `t.repo`, `t.name` - the e2e root, this checkout, the test name.
