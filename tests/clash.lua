@@ -226,6 +226,32 @@ local KEYMAP = {
   { "n", ",k" },
 }
 
+-- keys.mac-option maps its keys on a Mac only, and says so elsewhere.
+local function mac_option(mac)
+  local has = vim.fn.has
+  vim.fn.has = function(feature)
+    if feature == "mac" then
+      return mac and 1 or 0
+    end
+    return has(feature)
+  end
+  local mod = dofile(vim.fn.getcwd() .. "/lua/nimblevim/modules/keys/mac-option.lua")
+  vim.fn.has = has
+  return mod
+end
+check("on a Mac the Option keys are mapped", #mac_option(true).keys == 16 and mac_option(true).desc == nil)
+local elsewhere = mac_option(false)
+check(
+  "elsewhere they are not, and the module says so",
+  #elsewhere.keys == 0 and elsewhere.desc == "Mac only: maps nothing on this system",
+  elsewhere.desc
+)
+if vim.fn.has("mac") == 0 then
+  KEYMAP = vim.tbl_filter(function(k)
+    return not k[2]:find("[\128-\255]")
+  end, KEYMAP)
+end
+
 local modules = require("nimblevim.modules")
 local keys = require("nimblevim.keys")
 

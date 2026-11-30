@@ -174,6 +174,11 @@ function M.by_plugin(p)
   end
   g["gitsigns.nvim"] = signs
 
+  -- Diff viewer: with enhanced_diff_hl, a line deleted on the left is on the delete tint, not DiffAdd.
+  g["diffview-plus.nvim"] = {
+    DiffviewDiffAddAsDelete = { bg = p.diff_delete },
+  }
+
   -- Indent guides and the current scope
   g["indent-blankline.nvim"] = {
     IblIndent = { fg = t.indent, nocombine = true },

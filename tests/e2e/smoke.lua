@@ -29,6 +29,20 @@ t.check("nimblevim comes from this checkout", vim.fs.normalize(plugin.dir) == vi
 t.check("Nimble commands exist", vim.fn.exists(":NimbleOn") == 2 and vim.fn.exists(":NimbleKeys") == 2)
 t.check("VeryLazy has fired", vim.g.did_very_lazy == true)
 
+-- :edit of a file that does not exist yet loads nvim-lspconfig on BufNewFile, before its filetype
+-- is detected. A text file, so that no language server starts.
+local new = vim.fn.stdpath("cache") .. "/smoke-new.txt"
+vim.fn.delete(new)
+t.check("nvim-lspconfig is not loaded yet", lazy.plugins["nvim-lspconfig"]._.loaded == nil)
+t.edit(new)
+t.check(
+  "a new file gets its filetype",
+  t.wait(2000, function()
+    return vim.bo.filetype == "text"
+  end),
+  vim.bo.filetype
+)
+
 local file = vim.fn.stdpath("cache") .. "/smoke.txt"
 vim.fn.writefile({ "one" }, file)
 t.edit(file)

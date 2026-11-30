@@ -10,6 +10,9 @@ return {
       {
         "dlyongemallo/diffview-plus.nvim",
         version = "*",
+        main = "diffview",
+        -- A line deleted on the left gets DiffviewDiffAddAsDelete instead of DiffAdd.
+        opts = { enhanced_diff_hl = true },
         cmd = {
           "DiffviewOpen",
           "DiffviewToggle",

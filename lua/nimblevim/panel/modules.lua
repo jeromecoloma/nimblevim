@@ -152,6 +152,9 @@ local function row(mod, s)
     name = mod.name,
     name_hl = s == "off" and "NimblePanelDim" or nil,
     detail = function(w)
+      if #labels == 0 and mod.desc then
+        return { { mod.desc, "NimblePanelDim" } }
+      end
       return { { fit(labels, w), "NimblePanelKey" } }
     end,
     state = s,

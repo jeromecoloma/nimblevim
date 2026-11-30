@@ -64,10 +64,21 @@ local function in_normal_win(fn)
   return fn()
 end
 
+-- lazy.nvim builds no help tags for a plugin it loads from a folder (dir =), so :help nimblevim
+-- would fail. Build them when doc/tags is missing or older than the help file.
+local function helptags()
+  local doc = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h") .. "/doc"
+  local txt, tags = vim.uv.fs_stat(doc .. "/nimblevim.txt"), vim.uv.fs_stat(doc .. "/tags")
+  if txt and (not tags or tags.mtime.sec < txt.mtime.sec) then
+    pcall(vim.cmd.helptags, vim.fn.fnameescape(doc))
+  end
+end
+
 ---@param opts? nimblevim.Config
 function M.setup(opts)
   M.config = vim.tbl_deep_extend("force", defaults, opts or {})
   report_missing()
+  helptags()
 
   in_normal_win(require("nimblevim.config.options").setup)
   require("nimblevim.config.autocmds").setup()
@@ -105,7 +116,13 @@ function M.setup(opts)
       local status = k.set and "" or (k.builtin and "  (" .. by .. ")" or "  (not set)")
       lines[#lines + 1] = ("%-22s %s  %-14s %s%s"):format(k.owner, k.mode, k.lhs, k.desc, status)
     end
-    vim.print(table.concat(lines, "\n"))
+    -- In a split: as a message, ui.messages would show only the last lines, for a few seconds.
+    vim.cmd("botright new")
+    local buf = vim.api.nvim_get_current_buf()
+    vim.bo[buf].buftype, vim.bo[buf].bufhidden, vim.bo[buf].swapfile = "nofile", "wipe", false
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+    vim.bo[buf].modifiable = false
+    vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = buf, nowait = true, desc = "Close the key list" })
   end, { desc = "List Nimble Vim keys" })
 
   local function ids(lead)

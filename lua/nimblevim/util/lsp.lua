@@ -42,10 +42,28 @@ local function apply(opts)
   end
 end
 
+-- Loaded by the BufNewFile of `:edit newfile.php`, vim.lsp.enable() fires FileType in every buffer,
+-- and Neovim then skips detecting the new file's filetype. Detect it once that event is done.
+local function detect_skipped()
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    local bo = vim.bo[buf]
+    if vim.api.nvim_buf_is_loaded(buf) and bo.buftype == "" and bo.filetype == "" then
+      if vim.api.nvim_buf_get_name(buf) ~= "" then
+        vim.api.nvim_buf_call(buf, function()
+          vim.cmd("filetype detect")
+        end)
+      end
+    end
+  end
+end
+
 function M.setup(opts)
   vim.diagnostic.config({ float = { source = true } })
   apply(opts)
   M.on_spec_change("nvim-lspconfig", apply)
+  if vim.v.vim_did_enter == 1 then
+    vim.schedule(detect_skipped)
+  end
 end
 
 -- Starts the enabled servers on open buffers they were missing from, e.g. once Mason has installed one.

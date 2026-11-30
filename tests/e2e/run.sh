@@ -2,7 +2,7 @@
 # Runs e2e tests against a real Nimble Vim in an isolated root. See tests/e2e/README.md.
 set -uo pipefail
 
-repo="$(cd "$(dirname "$(realpath "$0")")/../.." && pwd)"
+repo="$(cd "$(dirname "$0")/../.." && pwd -P)"
 starter="${NIMBLEVIM_STARTER:-$repo/../nimblevim-starter}"
 root="${NIMBLE_E2E_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/nimblevim-e2e}"
 limit="${NIMBLE_E2E_TIMEOUT:-300}"
@@ -52,8 +52,10 @@ run_one() {
   marker="$logs/$name.timeout"
   rm -f "$log" "$out" "$marker"
 
+  rm -rf "$config"
   mkdir -p "$config"
-  rsync -a --delete --exclude .git "$starter/" "$config/"
+  cp -R "$starter/." "$config/"
+  rm -rf "$config/.git"
   if [ -f "${test%.lua}.json" ]; then
     cp "${test%.lua}.json" "$config/nimble.json"
   else

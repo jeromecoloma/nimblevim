@@ -1,0 +1,392 @@
+*nimblevim.txt*  A Neovim distribution with flat keys and a module panel
+
+==============================================================================
+CONTENTS                                                  *nimblevim-contents*
+
+  1. Introduction .......................................... |nimblevim-intro|
+  2. Starting Nimble Vim ................................... |nimblevim-start|
+  3. Commands ........................................... |nimblevim-commands|
+  4. The panel ............................................. |nimblevim-panel|
+  5. Modules ............................................. |nimblevim-modules|
+  6. Writing a module .............................. |nimblevim-module-format|
+  7. nimble.json ..................................... |nimblevim-nimble.json|
+  8. Settings ........................................... |nimblevim-settings|
+  9. Your own keys, options, plugins and presets ............ |nimblevim-user|
+ 10. Theme ................................................. |nimblevim-theme|
+ 11. Health ............................................... |nimblevim-health|
+
+==============================================================================
+1. INTRODUCTION                                  *nimblevim* *nimblevim-intro*
+
+Nimble Vim is a Neovim setup built on plain lazy.nvim. Its keys are flat:
+one or two keys after Space or comma, no menus to walk through. Most
+features are modules you switch on and off in a panel. The defaults are
+lean: diagnostic text beside the line is off, format on save is off, and
+indent is 2 spaces.
+
+It comes in two parts:
+
+  nimblevim          the plugin: modules, keys, panel, theme, this help.
+  nimblevim-starter  your config folder: starts lazy.nvim, loads the
+                     plugin, and holds your own files in lua/user/.
+
+The README in the nimblevim checkout has the install steps, the full key
+map and the list of modules. In Neovim, |:NimbleKeys| and the panel's Keys
+tab (`,k`) list every key.
+
+==============================================================================
+2. STARTING NIMBLE VIM                                       *nimblevim-start*
+
+                                                                *nimblevim-nv*
+Start Nimble Vim with bin/nv from the nimblevim checkout. It sets
+`NVIM_APPNAME` to "nimble" (unless you set it yourself) and points
+`NIMBLEVIM_DEV` at the checkout, then runs nvim with your arguments. When
+you restart from the panel, nv starts nvim again and reopens your files.
+
+The config folder is `~/.config/$NVIM_APPNAME`, so by default
+`~/.config/nimble`, with data in `~/.local/share/nimble`. It runs beside
+your normal Neovim config and does not touch it.
+
+                                                          *$NIMBLEVIM_DEV*
+The starter loads the plugin from the folder in `$NIMBLEVIM_DEV`. bin/nv
+sets it. If you start nvim yourself, set it to the nimblevim checkout or
+the starter stops with an error. Everything works that way except the
+panel's restart, which needs bin/nv.
+
+==============================================================================
+3. COMMANDS                                               *nimblevim-commands*
+
+:Nimble [{tab}]                                                      *:Nimble*
+        Open the panel on {tab}: modules, keys, settings, presets or
+        health. Without {tab} it opens on modules. `,m` does the same as
+        `:Nimble`, `,k` the same as `:Nimble keys`.
+
+:NimbleOn {id}                                                     *:NimbleOn*
+        Switch module {id} on now, for example `:NimbleOn tools.repl`.
+        The choice is saved to |nimblevim-nimble.json|. lazy.nvim installs
+        and loads the module's plugins and those of the modules it needs,
+        and its keys are set, without a restart. If that cannot be done
+        live, the module is still saved as on and the message says to
+        restart. Tab completes module ids.
+
+:NimbleOff {id}                                                   *:NimbleOff*
+        Mark module {id} as off. Nothing is unloaded now: the module is
+        "off after restart", and the next start leaves it out. A module
+        that another module still needs stays on, and the message names
+        that module. Tab completes module ids.
+
+:NimbleKeys                                                      *:NimbleKeys*
+        List every key Nimble Vim knows in a split: owner, mode, key and
+        what it does. `q` closes the split. A key that is not set says
+        "(not set)" (its module is off, or your key replaced it). A key
+        that Neovim or a plugin sets itself names who sets it, for
+        example "(Neovim)".
+
+:NimbleSession                                                *:NimbleSession*
+        Open the files of the last session in this folder. Nimble Vim
+        saves the open files of a folder (and of its git branch, other
+        than main or master) when you quit. The start screen offers the
+        same as "Restore session". Only exists while the module
+        editor.session is on.
+
+:Rfinder                                                            *:Rfinder*
+        Show the current file in the Finder on macOS. Elsewhere, open the
+        file's folder in the default file manager.
+
+==============================================================================
+4. THE PANEL                                                 *nimblevim-panel*
+
+The panel is one floating window with five tabs. Open it with `,m` (on
+Modules), `,k` (on Keys) or |:Nimble|. The same keys do the same thing on
+every tab: Space switches or changes the row, Enter opens it, `d` puts it
+back to its default. The footer lists the keys that work on the row under
+the cursor.
+
+Keys on every tab                                       *nimblevim-panel-keys*
+
+  j  k  Down  Up    move between rows
+  gg  G             first or last row
+  Tab  Shift-Tab    next or previous tab
+  1 .. 5            go to tab 1 to 5
+  /                 filter as you type; Enter keeps the filter, Esc
+                    clears it
+  R                 restart, when something waits for a restart
+  q                 close
+  Esc               clear the filter, or close when there is none
+
+The panel cannot be edited. Keys such as x, i, p or u say so instead of
+changing text.
+
+Modules tab                                          *nimblevim-panel-modules*
+
+Every module under its group, with its keys and its state: "on", "on,
+live" (switched on this session), "on, needed" (another module needs
+it), "on after restart" (saved as on, could not load live), "off", "off
+after restart".
+
+  Space    switch the module on or off
+  Enter    details: what it needs, installs and sets
+  s        the module's settings, when it has any
+  d        back to the module's default
+  Esc      back from the details
+
+Keys tab                                            *nimblevim-panel-keys-tab*
+
+The keys that work now, grouped by owner. Built from the same registry
+that sets the keys.
+
+  a        switch between active keys and every key; a key that does
+           nothing now (module off, or replaced by yours) is marked
+
+Settings tab                                        *nimblevim-panel-settings*
+
+The core options, then each module's settings. See |nimblevim-settings|.
+
+  Space    change the setting (the next choice, or on and off)
+  Enter    the same as Space
+  d        back to the default
+
+Presets tab                                          *nimblevim-panel-presets*
+
+Sets of modules to switch in one go: PHP / Laravel, Python, Flutter,
+Writing, Minimal and Defaults, then yours from lua/user/presets.lua. A
+preset names only what it changes from the module defaults. Every module
+it does not name goes back to its default. Settings stay as they are.
+
+  Enter    review: what the preset switches on and off
+  Enter    in the review: apply (or `y`)
+  Esc      in the review: back without applying (or `n`, `q`)
+
+Health tab                                            *nimblevim-panel-health*
+
+The same checks as |nimblevim-health|, and what to do about each.
+
+  i        install the missing tool under the cursor (through Mason)
+  u        check for plugin updates (uses the network)
+  U        update all plugins (opens :Lazy update)
+  r        check again
+
+Restart                                                    *nimblevim-restart*
+
+Switching a module on happens at once. Switching one off, and a few
+settings, wait for a restart. The footer then shows "R restart (N
+pending)". R saves the list of open files, quits, and bin/nv starts Nimble
+Vim again with the same files open. R refuses while a file has unsaved
+changes. While a program runs in a terminal it asks for a second R.
+Started without bin/nv, the footer reads "N pending: quit and start
+again" instead.
+
+While nimble.json is not valid JSON, the panel says so and saves nothing,
+so it never overwrites the file.
+
+==============================================================================
+5. MODULES                                                 *nimblevim-modules*
+
+A module is one feature: its plugins, keys, tools and settings. Each has
+an id of the form `group.name`, for example `editor.finder` or
+`lang.php`, and is on or off by default. The README lists all 45.
+
+A module can need other modules. `lang.php` needs `editor.lsp`,
+`editor.syntax` and `editor.format`, so switching it on keeps those on,
+even when nimble.json says they are off.
+
+Language modules add their servers, formatters and parsers to the plugins
+of `editor.lsp`, `editor.format` and `editor.syntax`. `editor.lsp` sets up
+Mason, which installs the tools of every module that is on.
+
+==============================================================================
+6. WRITING A MODULE                                  *nimblevim-module-format*
+
+A module is a Lua file at `lua/nimblevim/modules/{group}/{name}.lua`
+anywhere on the 'runtimepath'. Your config folder is on it, so a file
+there adds a module of your own. Its id is `{group}.{name}`, taken from
+the path. The file returns a table:
+
+  id        string, required. Must be `{group}.{name}` from the path.
+  name      string, required. What the panel shows.
+  group     string, required. The panel's heading. The built-in groups
+            are Editor, Languages, Git, Look, Tools and AI; other groups
+            come after them.
+  default   boolean, required. On or off when nimble.json does not say.
+  desc      string. One line in the module's details.
+  needs     list of module ids that must run with this one.
+  tools     list of Mason package names to install while it is on.
+  keys      list of key entries, see |nimblevim-key-entry|.
+  settings  table of settings by key, see |nimblevim-settings|.
+  plugins   function(settings) returning a list of lazy.nvim specs.
+            `settings` holds this module's settings, saved or default.
+
+A file that fails to load, or returns a table with a wrong field, is
+skipped with a warning, and the Health tab says why.
+
+Example, in your config folder at lua/nimblevim/modules/mine/hello.lua: >lua
+
+  return {
+    id = "mine.hello",
+    name = "Hello",
+    group = "Mine",
+    default = false,
+    desc = "Says hello on space H",
+    keys = {
+      { "n", "<leader>H", "<cmd>echo 'hello'<cr>", desc = "Say hello" },
+    },
+    plugins = function()
+      return {
+        { "nimblevim-hello", virtual = true, lazy = false,
+          config = function() vim.g.hello_loaded = true end },
+      }
+    end,
+  }
+<
+Then `:NimbleOn mine.hello` switches it on.
+
+A plugin spec may name a plugin other modules use too, such as
+"neovim/nvim-lspconfig" with `opts.servers`, or "stevearc/conform.nvim"
+with `opts.formatters_by_ft`. lazy.nvim merges the specs.
+
+==============================================================================
+7. NIMBLE.JSON                                         *nimblevim-nimble.json*
+
+`nimble.json` sits in the config folder. It holds only what differs from
+the defaults, and Nimble Vim writes it when you change something in the
+panel or with |:NimbleOn| and |:NimbleOff|. An empty file, or `{}`, means
+every module and setting is at its default. >json
+
+  {
+    "modules": { "tools.repl": true, "lang.dart": false },
+    "settings": {
+      "core": { "theme": "tokyonight", "indent_width": 4 },
+      "lang.php": { "php_version": "8.3" }
+    },
+    "off_after_restart": ["lang.rust"]
+  }
+<
+  modules            module id -> true or false
+  settings           module id (or "core") -> setting key -> value
+  off_after_restart  modules switched off this session; the next start
+                     moves them into "modules"
+
+You can edit it by hand while Nimble Vim is closed. If it is not valid
+JSON, Nimble Vim warns, uses the defaults, and saves nothing until you
+fix or delete it.
+
+==============================================================================
+8. SETTINGS                                               *nimblevim-settings*
+
+Settings are small choices, changed in the panel's Settings tab and saved
+in nimble.json. The built-in ones:
+
+  core            theme           "nimble" or "tokyonight"   "nimble"
+  core            indent_width    2 or 4                     2
+  editor.format   format_on_save  true or false              false
+  lang.php        php_version     "8.2" to "8.5"             "8.4"
+  ai.sidekick     tool            "ask", "claude", ...       "claude"
+
+A setting in a module's `settings` table is: >lua
+
+  php_version = {
+    label = "PHP version",           -- the panel's name for it
+    desc = "One line about it",
+    choices = { "8.2", "8.3", "8.4", "8.5" },  -- optional
+    default = "8.4",                 -- required
+    apply = function(value) end,     -- optional: puts a change into
+                                     -- effect in this session
+    live = true,                     -- optional: read each time it is
+                                     -- used, so a change works at once
+  },
+<
+A setting with neither `apply` nor `live` waits for a restart. With
+`choices`, Space steps through them; a true or false setting flips.
+
+==============================================================================
+9. YOUR OWN KEYS, OPTIONS, PLUGINS AND PRESETS                *nimblevim-user*
+
+Your own files live in the config folder, under lua/user/. Nimble Vim
+never writes to them.
+
+  lua/user/options.lua      runs after Nimble Vim's options, so it wins.
+                            Put |vim.opt| lines and autocmds here.
+  lua/user/keys.lua         returns a list of key entries. They are set
+                            last and replace Nimble Vim keys.
+  lua/user/plugins/         lazy.nvim specs, imported as "user.plugins".
+  lua/user/presets.lua      returns a list of presets for the Presets tab.
+
+                                                      *nimblevim-key-entry*
+A key entry, in lua/user/keys.lua or a module's `keys`: >lua
+
+  { "n", "<leader>xx", "<cmd>echo 'hi'<cr>", desc = "Say hi" },
+  { { "n", "x" }, "<leader>yy", function() end, desc = "Two modes" },
+<
+The first item is a mode or a list of modes, the second the key, the
+third what it runs (a string or a function). `desc` is required: the
+panel shows it. Other fields go to |vim.keymap.set()|, for example
+`silent = true`. A key that replaces a Nimble Vim key shows in the Keys
+tab as "instead of the ... key".
+
+A preset, in lua/user/presets.lua: >lua
+
+  return {
+    {
+      name = "Laravel + AI",
+      desc = "PHP and the web, with Claude Code",
+      on = { "ai.claudecode", "git.fugitive" },
+      off = { "lang.python", "lang.dart", "lang.rust" },
+    },
+  }
+<
+A preset with the name of a built-in one replaces it.
+
+==============================================================================
+10. THEME                                                    *nimblevim-theme*
+
+Two colour schemes, picked with the core setting `theme`:
+
+  nimble      the default. Nimble Vim's own scheme, on the navy #101a29.
+              `:colorscheme nimble` loads it.
+  tokyonight  tokyonight (moon) with Nimble Vim's tweaks. Downloaded the
+              first time you choose it.
+
+The change shows at once, without a restart.
+
+                                                    *nimblevim-theme-palette*
+`require("nimblevim.theme.palette")` returns the Nimble colours by role,
+for example `bg`, `bg_deep`, `bg_raised`, `line`, `fg`, `muted`, `leaf`,
+`func`, `keyword`, `type`, `number`, `error`, and tones mixed from them.
+`p.mix(a, b, amount)` mixes two colours; amount 1 is `a`, 0 is `b`.
+
+                                                        *nimblevim-theme-add*
+`require("nimblevim.theme").add(fn)` adds highlight groups to the Nimble
+scheme. `fn` takes the palette and returns groups; a string value links to
+that group. They are set now when the scheme is loaded, and again on every
+`:colorscheme nimble`. Under tokyonight they are not set. >lua
+
+  require("nimblevim.theme").add(function(p)
+    return {
+      Comment = { fg = p.muted },
+      CursorLine = { bg = p.bg_raised },
+      NeoTreeNormal = "Normal",
+    }
+  end)
+<
+Put this in lua/user/options.lua. For tokyonight, set groups from a
+|ColorScheme| autocmd there instead.
+
+==============================================================================
+11. HEALTH                                                  *nimblevim-health*
+
+`:checkhealth nimblevim` and the panel's Health tab run the same checks:
+
+  - Neovim is 0.11.0 or newer.
+  - nimble.json reads, and names no unknown module.
+  - Every module file loads.
+  - No two keys collide.
+  - Modules saved as off that still run because another module needs
+    them.
+  - The Mason tools of every running module: installed, installing,
+    missing or failed.
+  - The programs Nimble Vim runs from your PATH, for the modules that are
+    on: git, a C compiler, make, rg, curl, unzip, and more per module.
+  - Plugin updates (checked only when you ask, it uses the network).
+  - Plugins with no upstream commit for over a year.
+
+ vim:tw=78:ts=8:noet:ft=help:norl:

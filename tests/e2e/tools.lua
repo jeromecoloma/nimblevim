@@ -142,6 +142,14 @@ local function php_project()
   vim.fn.mkdir(root .. "/tests/Unit", "p")
   vim.fn.writefile({ "<?php", "", "namespace App;", "", "class Hello", "{", "}" }, root .. "/src/Hello.php")
   vim.fn.writefile({ "<?php" }, root .. "/tests/Pest.php")
+  -- As pest --init writes it. Without one, Pest 5 cannot start where php.ini turns assertions off,
+  -- as Debian's and Ubuntu's do.
+  vim.fn.writefile({
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<phpunit bootstrap="vendor/autoload.php" colors="true">',
+    '  <testsuites><testsuite name="Unit"><directory>tests</directory></testsuite></testsuites>',
+    "</phpunit>",
+  }, root .. "/phpunit.xml")
   vim.fn.writefile({
     "<?php",
     "",
@@ -197,9 +205,22 @@ local function side_by_side()
   end)
 end
 
+local function diff_windows()
+  local wins = vim.tbl_filter(function(w)
+    return vim.wo[w].diff
+  end, vim.api.nvim_tabpage_list_wins(0))
+  table.sort(wins, function(a, b)
+    return vim.api.nvim_win_get_position(a)[2] < vim.api.nvim_win_get_position(b)[2]
+  end)
+  return wins
+end
+
 checks["git.diffview"] = function(p)
   local file = git_repo()
   vim.cmd.cd(repo)
+  -- "four" deleted in the working tree, for the diff's left side.
+  local before = vim.fn.readfile(file)
+  vim.fn.writefile({ "one", "TWO", "three" }, file)
   t.edit(file)
   for _, name in ipairs({ "DiffviewOpen", "DiffviewClose", "DiffviewFileHistory", "DiffviewToggleFiles" }) do
     t.check(p .. ":" .. name .. " exists", command(name))
@@ -217,7 +238,27 @@ checks["git.diffview"] = function(p)
     files and text(vim.api.nvim_win_get_buf(files))
   )
   t.check(p .. "and shows the change side by side", side_by_side())
+  local left = diff_windows()[1]
+  local deleted = left and vim.api.nvim_win_call(left, function()
+    return vim.fn.diff_hlID(4, 1)
+  end)
+  t.check(
+    p .. "the deleted line is a diff line on the left",
+    deleted == vim.fn.hlID("DiffAdd"),
+    deleted and vim.fn.synIDattr(deleted, "name")
+  )
+  local winhl = left and vim.wo[left].winhighlight or ""
+  t.check(
+    p .. "the left side draws it as a deletion",
+    winhl:find("DiffAdd:DiffviewDiffAddAsDelete", 1, true) ~= nil,
+    winhl
+  )
+  local bg = vim.api.nvim_get_hl(0, { name = "DiffviewDiffAddAsDelete", link = false }).bg
+  local tint = require("nimblevim.theme.palette").diff_delete
+  t.check(p .. "on the delete tint", bg and ("#%06x"):format(bg) == tint:lower(), bg and ("#%06x"):format(bg))
   vim.cmd("DiffviewClose")
+  vim.fn.writefile(before, file)
+  vim.cmd.checktime()
   t.check(p .. ":DiffviewClose closes it", #vim.api.nvim_list_tabpages() == 1)
   t.edit(file)
   vim.cmd("DiffviewFileHistory %")

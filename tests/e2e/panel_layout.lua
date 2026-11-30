@@ -68,11 +68,15 @@ end
 
 local mac = modules.get("keys.mac-option")
 local _, option = find("Option-key shortcuts (Mac)", true)
-t.check(
-  "the Option keys row names chords",
-  option and option:find("Shift-Option-F", 1, true) and not option:find("Ï", 1, true),
-  option
-)
+if vim.fn.has("mac") == 1 then
+  t.check(
+    "the Option keys row names chords",
+    option and option:find("Shift-Option-F", 1, true) and not option:find("Ï", 1, true),
+    option
+  )
+else
+  t.check("off a Mac the Option keys row says it maps nothing", option and option:find("Mac only", 1, true), option)
+end
 local _, term = find("Floating terminal", true)
 t.check("the terminal row lists Ctrl-/ once", term and select(2, term:gsub("Ctrl%-/", "")) == 1, term)
 
@@ -85,7 +89,7 @@ t.check(
   table.concat(lines(), "\n")
 )
 t.check("an off module is left out", find(" PYTHON REPL", true) == nil)
-if mac and modules.running(mac.id) then
+if mac and modules.running(mac.id) and vim.fn.has("mac") == 1 then
   local _, grep = find("^   Shift%-Option%-F ")
   t.check("Shift-Option-F, with its desc", grep and grep:match("Search text in files$") ~= nil, grep)
   local _, go1 = find("^   Option%-1 ")

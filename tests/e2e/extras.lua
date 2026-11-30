@@ -198,7 +198,16 @@ for i, lhs in ipairs({ "<leader>nl", "<leader>nh", "<leader>na" }) do
   vim.cmd.wincmd("p")
 end
 
--- keys.mac-option: the Option twins run what their partners run.
+-- keys.mac-option: the Option twins run what their partners run. Off a Mac it maps nothing.
+if vim.fn.has("mac") == 0 then
+  local typed =
+    vim.iter({ "Ï", "∏", "¨", "€", "¡", "™", "£", "¢", "∞", "§", "¶", "•", "ª", "º", "”", "’" })
+  local mapped = typed:find(function(ch)
+    return vim.fn.maparg(ch, "n") ~= "" or vim.fn.maparg(ch, "i") ~= ""
+  end)
+  t.check("off a Mac no Option character is mapped", mapped == nil, mapped)
+  return
+end
 vim.cmd("silent! %bwipeout!")
 local one = sample("one.txt", { "1" })
 local two = sample("two.txt", { "2" })

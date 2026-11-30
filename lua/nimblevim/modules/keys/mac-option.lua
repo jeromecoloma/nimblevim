@@ -18,12 +18,16 @@ local function buffers(fn, ...)
   return twin("editor.buffers", "nimblevim.util.buffers", fn, ...)
 end
 
+-- Elsewhere no key types these characters, and some are typed as text ("£", "§"): nothing is mapped.
+local mac = vim.fn.has("mac") == 1
+
 return {
   id = "keys.mac-option",
   name = "Option-key shortcuts (Mac)",
   group = "Editor",
   default = true,
-  keys = {
+  desc = not mac and "Mac only: maps nothing on this system" or nil,
+  keys = mac and {
     { "n", "Ï", find("grep"), desc = "Search text in files (Shift+Option+F)" },
     { "n", "∏", find("buffers"), desc = "List open buffers (Shift+Option+P)" },
     { "n", "¨", find("recent"), desc = "Recent files (Shift+Option+U)" },
@@ -40,5 +44,5 @@ return {
     { { "n", "x", "i" }, "º", buffers("last"), desc = "Go to the last buffer (Option+0)" },
     { "n", "”", buffers("prev"), desc = "Previous buffer (Shift+Option+[)" },
     { "n", "’", buffers("next"), desc = "Next buffer (Shift+Option+])" },
-  },
+  } or {},
 }

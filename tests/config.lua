@@ -27,7 +27,11 @@ local o = vim.o
 check("indent is 2 spaces", o.shiftwidth == 2 and o.tabstop == 2 and o.softtabstop == 2 and o.expandtab)
 check("wrap off", o.wrap == false)
 check("spell off", o.spell == false)
-check("system clipboard", o.clipboard == "unnamedplus")
+if vim.fn.has("clipboard") == 1 then
+  check("system clipboard", o.clipboard == "unnamedplus")
+else
+  check("no clipboard tool: yanks stay in Neovim, with no error", o.clipboard == "")
+end
 check("relative numbers", o.number and o.relativenumber)
 check("hidden command line", o.cmdheight == 0)
 check("persistent undo", o.undofile and o.undodir == vim.fn.stdpath("state") .. "/undo//", o.undodir)
@@ -51,6 +55,8 @@ check(
   vim.inspect(vim.fn.readdir(vim.fn.stdpath("state")))
 )
 
+-- On Linux tempname() is under /tmp, which the default 'backupskip' leaves out.
+vim.o.backupskip = ""
 local file = tmp .. "/file.txt"
 vim.cmd.edit(file)
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { "one" })

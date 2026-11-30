@@ -7,6 +7,8 @@ local state = require("nimblevim.state")
 
 local M = {}
 
+local mac = vim.fn.has("mac") == 1
+
 M.min_nvim = "0.11.0"
 
 -- The module that sets up Mason, which installs every running module's tools.
@@ -34,7 +36,7 @@ M.programs = {
   {
     name = "C compiler",
     any = { "cc", "clang", "gcc" },
-    install = vim.fn.has("mac") == 1 and "one with xcode-select --install" or "gcc or clang",
+    install = mac and "one with xcode-select --install" or "gcc or clang",
     why = "builds the syntax parsers",
     by = { "editor.syntax" },
   },
@@ -43,6 +45,7 @@ M.programs = {
   {
     name = "fd",
     any = { "fd", "fdfind" },
+    install = not mac and "fd (fd-find on Debian and Ubuntu)" or nil,
     optional = true,
     why = "lists files faster; rg is used without it",
     by = { "editor.finder" },
@@ -61,7 +64,12 @@ M.programs = {
     why = "Mason installs language servers with it",
     by = { "lang.php", "lang.web", "lang.python", "lang.markdown", "lang.data" },
   },
-  { name = "php", why = "runs Pint, phpactor and Pest", by = { "lang.php", "tools.php-refactor", "tools.test" } },
+  {
+    name = "php",
+    install = not mac and "PHP with its XML extension (php-cli and php-xml on Debian and Ubuntu)" or nil,
+    why = "runs Pint, phpactor and Pest",
+    by = { "lang.php", "tools.php-refactor", "tools.test" },
+  },
   {
     name = "composer",
     why = "Mason installs Pint with it, and it builds phpactor",
@@ -69,7 +77,7 @@ M.programs = {
   },
   {
     name = "python3",
-    install = "Python 3",
+    install = mac and "Python 3" or "Python 3 with venv (python3 and python3-venv on Debian and Ubuntu)",
     why = "Mason installs ruff with it, and it runs the REPL",
     by = { "lang.python", "tools.repl" },
   },
@@ -124,6 +132,22 @@ M.programs = {
   },
 }
 
+if not mac then
+  -- Inside tmux, Neovim copies through tmux when there is nothing else.
+  local any = { "wl-copy", "xclip", "xsel" }
+  if vim.env.TMUX then
+    any[#any + 1] = "tmux"
+  end
+  table.insert(M.programs, 2, {
+    name = "clipboard tool",
+    any = any,
+    install = "wl-clipboard (Wayland) or xclip (X11)",
+    optional = true,
+    why = "yanks reach the system clipboard; without one they stay in Nimble Vim",
+    by = { "core" },
+  })
+end
+
 local listeners = {}
 
 -- fn() runs, scheduled, whenever a background result arrives. Returns a function that stops it.
@@ -171,7 +195,41 @@ end
 -- Tools ---------------------------------------------------------------------------------------
 
 local failed = {} -- tool name -> why Mason could not install it, this session
+local broken = {} -- tool name -> why it does not run, or false when it ran, this session
 local watched
+
+-- Tools Mason can install that may still not run, such as a build for a newer glibc than this
+-- machine has, and the command in Mason's bin folder that shows whether they run.
+M.runs = { ["tree-sitter-cli"] = { "tree-sitter", "--version" } }
+
+-- The first line of what a command printed when it failed, or nil when it ran.
+function M.cmd_error(argv)
+  local ok, res = pcall(function()
+    return vim.system(argv, { text = true }):wait(5000)
+  end)
+  if not ok then
+    return tostring(res)
+  elseif res.code ~= 0 then
+    local text = vim.trim((res.stderr or "") .. "\n" .. (res.stdout or ""))
+    return text:match("[^\n]+") or ("exit status " .. res.code)
+  end
+end
+
+-- Why an installed tool does not run, or nil when it runs or there is no command to try.
+function M.run_error(tool)
+  local cmd = M.runs[tool]
+  if not cmd then
+    return nil
+  end
+  if broken[tool] == nil then
+    local exe = vim.fs.joinpath(M.mason_dir(), "bin", cmd[1])
+    if vim.fn.executable(exe) ~= 1 then
+      return nil
+    end
+    broken[tool] = M.cmd_error({ exe, unpack(cmd, 2) }) or false
+  end
+  return broken[tool] or nil
+end
 
 local function registry()
   local reg = package.loaded["mason-registry"]
@@ -179,7 +237,7 @@ local function registry()
     watched = reg
     reg:on("package:install:handle", changed)
     reg:on("package:install:success", function(pkg)
-      failed[pkg.name] = nil
+      failed[pkg.name], broken[pkg.name] = nil, nil
       changed()
     end)
     reg:on("package:install:failed", function(pkg, result)
@@ -229,7 +287,12 @@ function M.tools()
   for _, tool in ipairs(order) do
     local s = M.tool_state(tool)
     local row = { id = "tool:" .. tool, kind = "tool", tool = tool, status = s, name = tool, text = names(by[tool]) }
-    if s == "installed" then
+    local why = s == "installed" and M.run_error(tool)
+    if why then
+      row.status, row.level = "does not run", "error"
+      row.todo = "installed, but it does not run: " .. why
+      row.advice = row.todo
+    elseif s == "installed" then
       row.level = "ok"
     elseif s == "installing" then
       row.level = "busy"
@@ -258,7 +321,7 @@ function M.install(name)
   if not modules.running(M.installer) then
     return false, M.name_of(M.installer) .. " is off: switch it on to install tools"
   end
-  failed[name] = nil
+  failed[name], broken[name] = nil, nil
   if not package.loaded["mason-registry"] then
     pcall(function()
       require("lazy").load({ plugins = { "mason.nvim" } })

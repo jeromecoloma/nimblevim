@@ -42,6 +42,21 @@ function M.get(key)
   return saved
 end
 
+-- Without a clipboard tool (Linux with no xclip or wl-copy) every yank would end in an error.
+-- has("clipboard") would answer, but it loads the provider at start, and then the REPL restart
+-- (tools.repl) hangs Neovim. So the tools Neovim looks for are checked here.
+local function clipboard_tool()
+  if vim.fn.has("mac") == 1 or vim.g.clipboard ~= nil or vim.env.TMUX then
+    return true
+  end
+  for _, exe in ipairs({ "wl-copy", "xclip", "xsel", "lemonade", "doitclient", "win32yank.exe", "termux-clipboard-set" }) do
+    if vim.fn.executable(exe) == 1 then
+      return true
+    end
+  end
+  return false
+end
+
 function M.setup()
   local opt = vim.opt
   local state = vim.fn.stdpath("state")
@@ -77,7 +92,9 @@ function M.setup()
   opt.splitright = true
   opt.scrolloff = 8
   opt.sidescrolloff = 8
-  opt.clipboard = "unnamedplus"
+  if clipboard_tool() then
+    opt.clipboard = "unnamedplus"
+  end
   opt.confirm = true
   opt.undofile = true
   opt.undodir = state .. "/undo//"
@@ -101,12 +118,21 @@ function M.setup()
 
   vim.filetype.add({ pattern = { ["%.env.*"] = "conf" } })
 
+  local mac = vim.fn.has("mac") == 1
   vim.api.nvim_create_user_command("Rfinder", function()
     local path = vim.api.nvim_buf_get_name(0)
-    if path ~= "" then
-      vim.system({ "open", "-R", path })
+    if path == "" then
+      return
     end
-  end, { desc = "Reveal the current file in Finder" })
+    if mac then
+      vim.system({ "open", "-R", path })
+    else
+      local _, err = vim.ui.open(vim.fs.dirname(path))
+      if err then
+        vim.notify("Nimble Vim: " .. err, vim.log.levels.WARN)
+      end
+    end
+  end, { desc = mac and "Reveal the current file in Finder" or "Open the current file's folder" })
 end
 
 return M

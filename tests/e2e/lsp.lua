@@ -45,8 +45,11 @@ vim.fn.writefile({
 
 local buf = t.edit(dir .. "/main.lua")
 t.check("Mason installed lua-language-server from tools", t.wait_mason("lua-language-server"))
+-- A restarted server's old client stays listed, stopped, until its process has exited.
 local function client()
-  return vim.lsp.get_clients({ bufnr = buf, name = "lua_ls" })[1]
+  return vim.iter(vim.lsp.get_clients({ bufnr = buf, name = "lua_ls" })):find(function(c)
+    return not c:is_stopped()
+  end)
 end
 t.check(
   "lua_ls attaches",

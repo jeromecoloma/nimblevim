@@ -1,51 +1,397 @@
 # Nimble Vim
 
-A Neovim distribution built on lazy.nvim: flat shortcuts, lean defaults, and a panel to switch modules on and off.
+Nimble Vim is a Neovim setup with flat shortcuts: one or two keys after Space or comma, no menus to walk through. Diagnostic text beside the line is off, format on save is off, and indent is 2 spaces. Most features are modules that you switch on and off in a panel (`,m`). It is built on plain lazy.nvim, with no LazyVim underneath.
 
-Status: step 5, the Nimble theme and the start-screen leaf. All 45 modules load real plugins (or Neovim's own features), switch on from the panel without a restart and list their keys in the Keys tab. The panel (`,m`) switches modules on and off, lists every key, changes settings, applies presets, shows what needs fixing, and restarts Nimble Vim into the same files. Nimble Vim has its own colour scheme, built on the logo's navy, and keeps tokyonight (with your tweaks) one setting away.
+It comes in two folders: this plugin (`nimblevim`) and a starter config (`nimblevim-starter`) that loads it and holds your own settings.
 
-## Run it from this checkout
+## Requirements
 
-Nimble Vim runs beside your normal Neovim config. It uses its own config and data folders (`~/.config/nimble`, `~/.local/share/nimble`).
+- Neovim 0.11.0 or newer. Nimble Vim is developed on 0.11.6.
+- macOS, or Linux with glibc 2.39 or newer: Ubuntu 24.04 or Debian 13, or later. Older releases, such as Debian 12, are not supported: the tree-sitter program that Mason installs does not run there, so no syntax parsers are built (Health shows it as "does not run"), and their PHP is too old for Pint.
 
-1. Link the starter as the `nimble` config: `ln -s /path/to/nimblevim-starter ~/.config/nimble`
-2. Start it: `bin/nv`
+Needed by modules that are on by default:
 
-`bin/nv` sets `NVIM_APPNAME=nimble` and points `NIMBLEVIM_DEV` at this checkout.
+| Program | Used for | Module |
+| --- | --- | --- |
+| git | downloads and updates plugins | always |
+| a C compiler (cc, clang or gcc) | builds the syntax parsers | `editor.syntax` |
+| make | builds the finder's fast sorting | `editor.finder` |
+| rg (ripgrep) | searches text in files | `editor.finder` |
+| curl, unzip | Mason, which installs language tools inside Nimble Vim, downloads and unpacks them with these | `editor.lsp` |
 
-## Layout
+Needed only for the module that uses it. Without it, that language or tool does not work, and the rest of Nimble Vim does:
 
-- `lua/nimblevim/config/` - editor options and autocmds.
-- `lua/nimblevim/keys/` - the key registry (declare, apply, clash check) and the core keys no module owns.
-- `lua/nimblevim/modules/` - the loader, and one file per module at `<group>/<name>.lua`.
-- `lua/nimblevim/state.lua` - reads and writes `nimble.json`, which stores only what differs from the defaults.
-- `lua/nimblevim/panel/` - the panel: the frame (`init.lua`) and one file per tab. `health.lua` holds the checks the Health tab and `:checkhealth` share; `presets.lua` the built-in presets.
-- `lua/nimblevim/util/` - code shared by modules (finder pickers, LSP setup, Mason installs, tree-sitter).
-- `lua/nimblevim/theme/` - the colours: `palette.lua` (the Nimble colours by role), `nimble.lua` (the scheme's groups), `plugins.lua` (each plugin's groups), `tokyonight.lua` (tokyonight with your tweaks), `leaf.lua` (the start screen's text-art leaf). `colors/nimble.lua` and `lua/lualine/themes/nimble.lua` load them.
+| Program | Used for | Modules |
+| --- | --- | --- |
+| node, npm | language servers for PHP, the web, Python, Markdown and data files; Copilot | `lang.php`, `lang.web`, `lang.python`, `lang.markdown`, `lang.data`, `ai.copilot` |
+| php 8.3 or newer (on Linux with its XML extension) | Pint (PHP formatter), phpactor (PHP refactoring) and Pest (PHP tests) | `lang.php`, `tools.php-refactor`, `tools.test` |
+| composer | installs Pint, builds phpactor | `lang.php`, `tools.php-refactor` |
+| python3 (on Linux with venv) | installs ruff, runs the REPL | `lang.python`, `tools.repl` |
+
+Optional. Nimble Vim works without them:
+
+| Program | Used for | Module |
+| --- | --- | --- |
+| fd | lists files faster; rg is used without it | `editor.finder` |
+| ipython | the REPL uses it when it is there | `tools.repl` |
+| flutter or dart | the Dart language server and Flutter commands; without it Dart files get highlighting only | `lang.dart` |
+| rust-analyzer, rustfmt, cargo (from rustup) | the Rust language server and formatter | `lang.rust` |
+| claude (Claude Code) | the AI tool Sidekick (an AI terminal beside your code) opens by default, and what Claude Code integration talks to | `ai.sidekick`, `ai.claudecode` |
+| tmux | keeps Sidekick's AI sessions running | `ai.sidekick` |
+| wl-clipboard or xclip (Linux only) | yanks reach the system clipboard; without one they stay inside Nimble Vim. macOS has `pbcopy` | always |
+
+The AI modules also need an account with their service: `ai.copilot` a GitHub Copilot subscription (sign in with `:Copilot setup`), `ai.sidekick` and `ai.claudecode` the AI tool you use.
+
+Mason installs the language servers and formatters itself, Intelephense (the PHP language server) among them. A Nerd Font in your terminal shows the icons in the file tree, tabs and status line; without one they show as boxes.
+
+Health (`,m` then `5`, or `:checkhealth nimblevim`) lists what is missing for the modules you have on.
+
+## Install
+
+Nimble Vim runs beside your normal Neovim config. It uses its own folders: `~/.config/nimble` for the config, `~/.local/share/nimble` for plugins and tools. Nothing in `~/.config/nvim` changes.
+
+Replace `<your-git-host>` below with the address you got the two repositories from.
+
+### 1. Install the programs
+
+Leave out any program in the second table under [Requirements](#requirements) whose language you do not use.
+
+macOS, with the Xcode command line tools (git, a C compiler, make; `xcode-select` says so when they are already installed) and [Homebrew](https://brew.sh):
+
+    xcode-select --install
+    brew install neovim ripgrep fd node php composer python
+
+Ubuntu 24.04 or Debian 13, or later (`fd-find` installs fd as `fdfind`, which Nimble Vim finds):
+
+    sudo apt update
+    sudo apt install git build-essential curl unzip ripgrep fd-find \
+      nodejs npm php-cli php-xml composer python3 python3-venv
+
+Debian and Ubuntu ship a Neovim older than 0.11. Install the Neovim project's own build instead. The first line picks the build for your machine (`x86_64` or `arm64`):
+
+    arch=$(uname -m | sed s/aarch64/arm64/)
+    curl -LO https://github.com/neovim/neovim/releases/download/v0.11.6/nvim-linux-$arch.tar.gz
+    sudo tar -C /opt -xzf nvim-linux-$arch.tar.gz
+    sudo ln -sf /opt/nvim-linux-$arch/bin/nvim /usr/local/bin/nvim
+    nvim --version
+
+The last line should print `NVIM v0.11.6`.
+
+### 2. Clone both repositories side by side
+
+    mkdir -p ~/src && cd ~/src
+    git clone <your-git-host>/nimblevim.git
+    git clone <your-git-host>/nimblevim-starter.git
+
+### 3. Link the starter as the `nimble` config
+
+    mkdir -p ~/.config
+    ln -s ~/src/nimblevim-starter ~/.config/nimble
+
+### 4. Start it
+
+    ~/src/nimblevim/bin/nv
+
+The first start downloads everything (see [First start](#first-start)). `:q` quits.
+
+`bin/nv` starts Neovim with the `nimble` config and points it at this checkout. It takes the same arguments as `nvim`, for example `bin/nv README.md`. To type `nv` from anywhere, link it into `~/.local/bin`:
+
+    mkdir -p ~/.local/bin
+    ln -s ~/src/nimblevim/bin/nv ~/.local/bin/nv
+
+Then log out and back in, and type `nv`. Debian and Ubuntu put `~/.local/bin` on your PATH when you log in, once the folder exists; a new terminal window is not enough. If `nv` is still not found (macOS does not do this), or to skip logging out, add `export PATH="$HOME/.local/bin:$PATH"` to your shell's startup file (`~/.bashrc` for bash, `~/.zshrc` for zsh) and open a new terminal.
+
+### Use it as your main config
+
+To start Nimble Vim as plain `nvim`, from `~/.config/nvim`:
+
+1. If you have a `~/.config/nvim`, move it and its data out of the way first:
+
+       mv ~/.config/nvim ~/.config/nvim.bak
+       mv ~/.local/share/nvim ~/.local/share/nvim.bak
+
+2. Link the starter there, and tell your shell where the nimblevim checkout is (`~/.zshrc` instead of `~/.bashrc` for zsh):
+
+       ln -s ~/src/nimblevim-starter ~/.config/nvim
+       echo 'export NIMBLEVIM_DEV=~/src/nimblevim' >> ~/.bashrc
+
+3. Open a new terminal and run `nvim`.
+
+Plugins and tools then go to `~/.local/share/nvim`, so the first start downloads them again. Your modules and settings stay shared with `~/.config/nimble`, as both links point at the same starter.
+
+Started as plain `nvim`, everything works except the panel's restart: `R` cannot restart Nimble Vim and reopen your files, and the footer says "quit and start again" instead. To get `R` back, make `nvim` start it through `bin/nv` (again `~/.zshrc` for zsh), then open a new terminal:
+
+    echo "alias nvim='NVIM_APPNAME=nvim ~/src/nimblevim/bin/nv'" >> ~/.bashrc
+
+`bin/nv` itself still runs the real `nvim`.
+
+## First start
+
+The first start needs the network. In order:
+
+1. The starter clones lazy.nvim, on the commit its `lazy-lock.json` pins.
+2. lazy.nvim opens its window and installs the plugins of the modules that are on (about 50 with the defaults), on the versions in `lazy-lock.json`. Press `q` to close the window when it is done.
+3. The start screen appears. In the background, Mason installs the language servers and formatters of every module that is on (22 with the defaults), and the syntax parsers are built.
+
+On a fast connection the plugins took under a minute and the tools about a minute more, on macOS and on Debian alike. Everything together takes about 1 GB in `~/.local/share/nimble`. Later starts use what is there and need no network.
+
+If you have an Intelephense licence file, the first PHP file you open after Intelephense is installed shows "Your Intelephense licence key has been activated." Press Enter. It does not come back. Intelephense reads the licence from `~/intelephense/licence.txt` or `~/.config/intelephense/global/licence.txt`; to keep it elsewhere, see `lua/user/plugins/init.lua` in the starter.
+
+## The panel
+
+`,m` (or `:Nimble`) opens the panel on Modules, `,k` on Keys, and `:Nimble <tab>` on any tab. Tab and Shift-Tab, or `1` to `5`, switch tabs. `/` filters as you type. `q` closes.
+
+The same keys do the same thing on every tab. Space switches or changes the row, Enter opens it (on Settings it changes it too), `d` puts it back to its default, and Esc goes back from a details view.
+
+- **Modules** (`1`): every module by group, with its keys and its state: "on", "on, live" (switched on this session), "on, needed" (another module needs it), "on after restart", "off", "off after restart". Enter shows what it needs, installs and sets. `s` opens its settings.
+- **Keys** (`2`): the keys that work now, by owner. `a` shows every key Nimble Vim knows, marked when it does nothing (module off, or replaced by yours).
+- **Settings** (`3`): colour theme, indent width, PHP version, format on save, Sidekick's AI tool. Saved in `nimble.json` and put to use at once where the setting allows.
+- **Presets** (`4`): PHP / Laravel, Python, Flutter, Writing, Minimal and Defaults, plus yours from `lua/user/presets.lua`. Enter shows what a preset changes before you apply it.
+- **Health** (`5`): missing tools (`i` installs), programs on your PATH, plugin updates (`u` checks, `U` updates), plugins with no upstream commit for a year, and problems with `nimble.json`, module files or keys.
+
+Switching a module on happens now. Switching one off waits for a restart. The footer then shows `R restart (N pending)`: `R` saves the list of open files, quits, and `bin/nv` starts Nimble Vim again with them open. `R` refuses while a file has unsaved changes, and asks for a second `R` while a program runs in a terminal.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `:Nimble [tab]` | Open the panel, on `modules` (default), `keys`, `settings`, `presets` or `health` |
+| `:NimbleOn <id>` | Switch a module on now, and save it |
+| `:NimbleOff <id>` | Switch a module off at the next start |
+| `:NimbleKeys` | List every key in a split: owner, mode, key, what it does. `q` closes it |
+| `:NimbleSession` | Open the files of the last session in this folder (while `editor.session` is on) |
+| `:Rfinder` | Show the current file in Finder on macOS; elsewhere open its folder |
+
+`:NimbleOn` saves the module as on in `nimble.json`, lets lazy.nvim install and load its plugins (and those of the modules it needs), and sets its keys, without a restart. If that cannot be done live, the module stays saved as on and the message says to restart.
+
+`:NimbleOff` only marks the module "off after restart". Nothing is unloaded; the next start leaves it out. A module that another module still needs stays on, and the message names that module.
+
+## Keys
+
+Space is the leader: `space f` means Space, then `f`. The Module column says which module sets the key; `core` keys belong to no module and are always there. A key whose module is off does nothing. Keys marked "Neovim's own" are Neovim's defaults, listed so you can find them.
+
+The `Option` keys are for a US Mac keyboard and are set on macOS only (see [Troubleshooting](#troubleshooting)). `,k` shows the same list in Neovim, filtered to what works now.
+
+### Panel
+
+| Key | Mode | What it does | Module |
+| --- | --- | --- | --- |
+| `,m` | normal | Open the panel | `core` |
+| `,k` | normal | Open the panel on Keys | `core` |
+
+### Find
+
+| Key | Mode | What it does | Module |
+| --- | --- | --- | --- |
+| `Ctrl-p` | normal | Find a file | `editor.finder` |
+| `space F` | normal | Find a file, including ignored ones | `editor.finder` |
+| `space g` | normal | Search text in files | `editor.finder` |
+| `Shift-Option-F` | normal | Search text in files | `keys.mac-option` |
+| `space b` | normal | List open buffers | `editor.finder` |
+| `Shift-Option-P` | normal | List open buffers | `keys.mac-option` |
+| `space h` | normal | Recent files | `editor.finder` |
+| `Shift-Option-U` | normal | Recent files | `keys.mac-option` |
+| `space s` | normal | Symbols in this file | `editor.finder` |
+| `,f` | normal | Functions in this file | `editor.finder` |
+| `Shift-Option-2` | normal | Functions in this file | `keys.mac-option` |
+| `space e` or `,e` | normal | File tree | `editor.tree` |
+| `space o` | normal | Outline sidebar | `editor.outline` |
+| `s` | normal | Jump anywhere on screen, forward | `editor.jump` |
+| `S` | normal | Jump anywhere on screen, back | `editor.jump` |
+
+### Buffers
+
+| Key | Mode | What it does | Module |
+| --- | --- | --- | --- |
+| `space 1` `space 2` `space 3` `space 4` `space 5` `space 6` `space 7` `space 8` `space 9` | normal | Go to buffer 1 to 9 | `editor.buffers` |
+| `Option-1` `Option-2` `Option-3` `Option-4` `Option-5` `Option-6` `Option-7` `Option-8` `Option-9` | normal, visual, insert | Go to buffer 1 to 9 | `keys.mac-option` |
+| `space 0` | normal | Go to the last buffer | `editor.buffers` |
+| `Option-0` | normal, visual, insert | Go to the last buffer | `keys.mac-option` |
+| `[b` | normal | Previous buffer | `editor.buffers` |
+| `Shift-Option-[` | normal | Previous buffer | `keys.mac-option` |
+| `]b` | normal | Next buffer | `editor.buffers` |
+| `Shift-Option-]` | normal | Next buffer | `keys.mac-option` |
+| `space q` | normal | Close this buffer | `editor.buffers` |
+| `space Q` | normal | Close all buffers | `editor.buffers` |
+
+### Code
+
+| Key | Mode | What it does | Module |
+| --- | --- | --- | --- |
+| `gd` | normal | Go to definition | `editor.lsp` |
+| `grr` | normal | References (Neovim's own) | `core` |
+| `gri` | normal | Implementations (Neovim's own) | `core` |
+| `gra` | normal, visual | Code action (Neovim's own) | `core` |
+| `space rn` | normal | Rename | `editor.lsp` |
+| `grn` | normal | Rename (Neovim's own) | `core` |
+| `grt` | normal | Type definition (Neovim's own) | `core` |
+| `K` | normal | Hover docs (Neovim's own) | `core` |
+| `space d` | normal | Show the diagnostic in a popup | `core` |
+| `[d` | normal | Previous diagnostic (Neovim's own) | `core` |
+| `]d` | normal | Next diagnostic (Neovim's own) | `core` |
+| `space f` | normal, visual | Format | `editor.format` |
+| `space lr` | normal | Restart the language server | `editor.lsp` |
+| `gf` | normal | Go to file, or to the Laravel view, route, component or config under the cursor (set by blade-nav, in Laravel projects) | `lang.php` |
+| `gi` | normal | Insert where you last stopped (Neovim's own) | `core` |
+| `ga` | normal | Show the character code (Neovim's own) | `core` |
+| `gJ` | normal | Join lines without spaces (Neovim's own) | `core` |
+
+### Git
+
+| Key | Mode | What it does | Module |
+| --- | --- | --- | --- |
+| `]h` | normal | Next change | `git.signs` |
+| `[h` | normal | Previous change | `git.signs` |
+| `gp` | normal | Preview the change | `git.signs` |
+| `gb` | normal | Blame this line | `git.signs` |
+
+### Editing
+
+| Key | Mode | What it does | Module |
+| --- | --- | --- | --- |
+| `;;` | insert | Add `;` at the end of the line | `core` |
+| `,,` | insert | Add `,` at the end of the line | `core` |
+| `,v` | normal | Duplicate the line | `core` |
+| `,v` | visual | Duplicate the selection | `core` |
+| `,,a` | normal | Select all | `core` |
+| `,,y` | normal | Copy the whole file | `core` |
+| `,2` | normal | Indent this file with 2 spaces | `core` |
+| `,4` | normal | Indent this file with 4 spaces | `core` |
+| `Ctrl-/ Ctrl-/` or `Ctrl-_ Ctrl-_` | normal, visual | Comment the line | `editor.editing` |
+| `Ctrl-/ s` or `Ctrl-_ s` | normal | Comment the sentence | `editor.editing` |
+| `Ctrl-/ f` or `Ctrl-_ f` | normal | Comment the function | `editor.editing` |
+| `gS` | normal | Split or join code | `editor.editing` |
+| `space >` | normal | Swap a parameter right | `editor.syntax` |
+| `space <` | normal | Swap a parameter left | `editor.syntax` |
+| `Ctrl-e` | normal, visual | Wrap with an Emmet abbreviation | `lang.web` |
+| `Ctrl-n` | normal, visual | Multi-cursor on the word or selection (Esc to finish) | `editor.multicursor` |
+| `Ctrl-f` | visual | Replace the selection everywhere | `core` |
+| `space y` | normal, visual | Copy through the terminal, for SSH | `editor.remote-copy` |
+| `space yy` | normal | Copy the line through the terminal, for SSH | `editor.remote-copy` |
+| `space cp` | normal | Copy this file's path | `core` |
+| `space x` | normal | Open the file in its default app | `core` |
+| `H` | normal | Toggle search highlight | `core` |
+
+Some terminals send `Ctrl-/` as `Ctrl-_`, so both work.
+
+### Text objects and selection
+
+Use these after an operator (`d`, `c`, `y`) or in visual mode: `daf` deletes a function, `vii` selects an indent level.
+
+| Key | Mode | What it does | Module |
+| --- | --- | --- | --- |
+| `ii` | operator, visual | Inside indent level | `ui.indent` |
+| `ai` | operator, visual | Around indent level | `ui.indent` |
+| `io` | operator, visual | Inside if-block | `editor.syntax` |
+| `ao` | operator, visual | Around if-block | `editor.syntax` |
+| `if` | operator, visual | Inside function | `editor.syntax` |
+| `af` | operator, visual | Around function | `editor.syntax` |
+| `ic` | operator, visual | Inside class | `editor.syntax` |
+| `ac` | operator, visual | Around class | `editor.syntax` |
+| `im` | operator, visual | Inside method | `editor.syntax` |
+| `am` | operator, visual | Around method | `editor.syntax` |
+| `an` | operator, visual | Method name | `editor.syntax` |
+| `ia` | operator, visual | Inside parameter | `editor.syntax` |
+| `aa` | operator, visual | Around parameter | `editor.syntax` |
+| `il` | operator, visual | Inside loop | `editor.syntax` |
+| `al` | operator, visual | Around loop | `editor.syntax` |
+| `a/` | operator, visual | Around comment | `editor.syntax` |
+| `it` | operator, visual | Inside an HTML tag (Neovim's own) | `core` |
+| `at` | operator, visual | Around an HTML tag (Neovim's own) | `core` |
+| `ix` | operator, visual | Inside HTML attribute | `editor.syntax` |
+| `ax` | operator, visual | Around HTML attribute | `editor.syntax` |
+| `]f` | normal, visual, operator | Next function | `editor.syntax` |
+| `[f` | normal, visual, operator | Previous function | `editor.syntax` |
+| `]m` | normal, visual, operator | Next method | `editor.syntax` |
+| `[m` | normal, visual, operator | Previous method | `editor.syntax` |
+| `]]` | normal, visual, operator | Next class | `editor.syntax` |
+| `[[` | normal, visual, operator | Previous class | `editor.syntax` |
+| `v` | visual | Grow the selection to the next syntax node | `editor.syntax` |
+| `V` | visual | Shrink the selection back | `editor.syntax` |
+
+### Terminal and messages
+
+| Key | Mode | What it does | Module |
+| --- | --- | --- | --- |
+| `space /` | normal | Open the floating terminal | `editor.terminal` |
+| `Ctrl-/` or `Ctrl-_` | terminal | Hide the floating terminal, from inside it | `editor.terminal` |
+| `space nl` | normal | Last message | `ui.messages` |
+| `space nh` | normal | Message history | `ui.messages` |
+| `space na` | normal | All messages | `ui.messages` |
+| `space nd` | normal | Dismiss messages | `ui.messages` |
+
+### Tools
+
+`tools.repl` and `tools.test` are off by default.
+
+| Key | Mode | What it does | Module |
+| --- | --- | --- | --- |
+| `space pm` | normal | PHP refactor menu | `tools.php-refactor` |
+| `space pn` | normal | PHP new class | `tools.php-refactor` |
+| `space jp` | normal | Jump to the parent tag | `tools.tag-jump` |
+| `space js` | normal | Jump to the previous sibling tag | `tools.tag-jump` |
+| `space jS` | normal | Jump to the next sibling tag | `tools.tag-jump` |
+| `space jc` | normal | Jump to the child tag | `tools.tag-jump` |
+| `space rr` | normal | REPL: show or hide | `tools.repl` |
+| `space rR` | normal | REPL: restart | `tools.repl` |
+| `space rs` | normal | REPL: start | `tools.repl` |
+| `space rl` | normal | REPL: send the line | `tools.repl` |
+| `space rf` | normal | REPL: send the file | `tools.repl` |
+| `space rc` | normal | REPL: send a motion | `tools.repl` |
+| `space rc` | visual | REPL: send the selection | `tools.repl` |
+| `space rp` | normal | REPL: send the paragraph | `tools.repl` |
+| `space rb` | normal | REPL: send the block | `tools.repl` |
+| `space rj` | normal | REPL: send the block and move on | `tools.repl` |
+| `space rx` | normal | REPL: clear | `tools.repl` |
+| `space tn` | normal | Run the nearest test | `tools.test` |
+| `space tf` | normal | Run this file's tests | `tools.test` |
+
+### AI
+
+All AI modules are off by default. On Linux the Copilot `Option` keys are `Alt`.
+
+| Key | Mode | What it does | Module |
+| --- | --- | --- | --- |
+| `space aa` | normal | AI assistant: show or hide | `ai.sidekick` |
+| `space ac` | normal | AI assistant: Claude | `ai.sidekick` |
+| `space as` | normal | AI assistant: pick a tool | `ai.sidekick` |
+| `space at` | normal, visual | AI assistant: send this | `ai.sidekick` |
+| `space af` | normal | AI assistant: send the file | `ai.sidekick` |
+| `space av` | visual | AI assistant: send the selection | `ai.sidekick` |
+| `space ap` | normal, visual | AI assistant: pick a prompt | `ai.sidekick` |
+| `Ctrl-e` | insert | Copilot: accept the suggestion | `ai.copilot` |
+| `Ctrl-]` | insert | Copilot: dismiss the suggestion | `ai.copilot` |
+| `Option-]` | insert | Copilot: next suggestion | `ai.copilot` |
+| `Option-[` | insert | Copilot: previous suggestion | `ai.copilot` |
+| `Option-\` | insert | Copilot: ask for a suggestion | `ai.copilot` |
+| `Option-right` | insert | Copilot: accept one word | `ai.copilot` |
+| `Option-Ctrl-right` | insert | Copilot: accept one line | `ai.copilot` |
+
+`ai.claudecode` has no keys: use `:ClaudeCode` and its other commands.
 
 ## Modules
 
-On: on by default. Off: switch it on in the panel (`,m`, Space) or with `:NimbleOn <id>`.
+On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:NimbleOn <id>`. The panel lists modules by name (`tools.repl` is "Python REPL"); its `/` filter finds them by id too.
 
 | Module | Default | What it does | Main plugins |
 | --- | --- | --- | --- |
 | `editor.finder` | on | Find files, text, buffers, recent files, symbols, functions | telescope, live-grep-args, fzf-native |
-| `editor.tree` | on | File tree; Enter asks which window when there are several | neo-tree (window picker built in) |
-| `editor.syntax` | on | Highlighting, indent, text objects, jumps, grow / shrink selection, parameter swap | nvim-treesitter (main), nvim-treesitter-textobjects |
-| `editor.lsp` | on | Language servers, and Mason installs every on module's tools | nvim-lspconfig, mason.nvim |
-| `editor.format` | on | Format on `space f`, and on save when the setting is on (off by default) | conform.nvim |
+| `editor.tree` | on | File tree; Enter asks which window when there are several | neo-tree |
+| `editor.syntax` | on | Highlighting, indent, text objects, jumps, grow and shrink the selection, swap parameters | nvim-treesitter, nvim-treesitter-textobjects |
+| `editor.lsp` | on | Language servers; Mason installs every running module's tools | nvim-lspconfig, mason.nvim |
+| `editor.format` | on | Format on `space f`, and on save when that setting is on (off by default) | conform.nvim |
 | `editor.completion` | on | Completion menu and snippets | nvim-cmp, LuaSnip |
-| `editor.editing` | on | Comment, surround, pairs, split / join | ts-comments, nvim-surround, nvim-autopairs, treesj |
-| `editor.jump` | on | Jump anywhere on screen (`s`, `S`) | leap.nvim (on Codeberg) |
-| `editor.multicursor` | on | Multi-cursor on the word or selection (`Ctrl-n`, Esc to finish) | multicursor.nvim |
-| `editor.buffers` | on | Buffer tabs, go to buffer N, next / previous, close buffers | mini.tabline, cybu, mini.bufremove |
-| `editor.session` | on | Saves the open files of a folder on quit; the start screen (`s`) or `:NimbleSession` brings them back | Neovim's own `:mksession` |
-| `editor.terminal` | on | Floating terminal (`space /`, `Ctrl-/` inside to hide) | vim-floaterm |
-| `editor.outline` | on | Outline sidebar (`space o`) | outline.nvim |
-| `editor.remote-copy` | on | Copy through the terminal for SSH (`space y`, `space yy`) | Neovim's own OSC 52 |
-| `keys.mac-option` | on | Option-key twins of the finder and buffer keys (US Mac layout) | none |
+| `editor.editing` | on | Comment, surround, pairs, split and join | ts-comments, nvim-surround, nvim-autopairs, treesj |
+| `editor.jump` | on | Jump anywhere on screen (`s`, `S`) | leap.nvim |
+| `editor.multicursor` | on | Multi-cursor on the word or selection | multicursor.nvim |
+| `editor.buffers` | on | Buffer tabs, go to buffer N, next and previous, close buffers | mini.tabline, cybu, mini.bufremove |
+| `editor.session` | on | Saves the open files of a folder when you quit; the start screen or `:NimbleSession` brings them back | Neovim's own `:mksession` |
+| `editor.terminal` | on | Floating terminal | vim-floaterm |
+| `editor.outline` | on | Outline sidebar | outline.nvim |
+| `editor.remote-copy` | on | Copy through the terminal, for SSH | Neovim's own OSC 52 |
+| `keys.mac-option` | on | Option-key twins of the finder and buffer keys, for a US Mac layout; sets nothing on Linux | none |
 | `lang.php` | on | Intelephense (PHP 8.4), Pint, blade-formatter, Blade parsers, Laravel `gf` | blade-nav |
-| `lang.web` | on | vtsls with Vue, vue_ls, Tailwind, CSS, HTML, Emmet wrap on `Ctrl-e`, prettier | emmet-language-server (no plugin) |
+| `lang.web` | on | vtsls with Vue, vue_ls, Tailwind, CSS, HTML, Emmet wrap on `Ctrl-e`, prettier | none |
 | `lang.python` | on | pyright, the ruff server, ruff format | none |
 | `lang.dart` | on | Dart server and Flutter commands from the Flutter SDK; highlighting only without it | flutter-tools.nvim |
 | `lang.rust` | on | rust-analyzer and rustfmt from your Rust toolchain | none |
@@ -55,92 +401,148 @@ On: on by default. Off: switch it on in the panel (`,m`, Space) or with `:Nimble
 | `lang.lua` | on | lua_ls set up for Neovim, stylua | none |
 | `git.signs` | on | Change markers, preview, blame | gitsigns |
 | `git.fugitive` | off | Git commands (`:Git`, `:G`) | vim-fugitive |
-| `git.diffview` | off | Diff viewer (`:DiffviewOpen`, `:DiffviewFileHistory`) | diffview-plus.nvim (maintained fork of diffview.nvim) |
+| `git.diffview` | off | Diff viewer (`:DiffviewOpen`, `:DiffviewFileHistory`) | diffview-plus.nvim |
 | `ui.statusline` | on | Status line | lualine |
 | `ui.dashboard` | on | Start screen when Nimble Vim starts with no file | alpha-nvim |
-| `ui.indent` | on | Indent guides and scope, `ii` / `ai` | indent-blankline, mini.indentscope |
-| `ui.messages` | on | Message popups and history (`space nl` `nh` `na` `nd`) | noice |
+| `ui.indent` | on | Indent guides and scope, `ii` and `ai` | indent-blankline, mini.indentscope |
+| `ui.messages` | on | Message popups and history | noice |
 | `ui.breadcrumbs` | on | Breadcrumb bar at the top of each window | dropbar.nvim |
 | `ui.scrollbar` | on | Scrollbar on the right of each window | nvim-scrollbar |
 | `ui.colorizer` | on | Colour previews, Tailwind classes too | nvim-colorizer.lua |
 | `ui.rainbow` | on | Rainbow brackets | rainbow-delimiters.nvim |
 | `ui.illuminate` | on | Highlights the word under the cursor where the language server finds it | vim-illuminate |
-| `tools.repl` | off | Python REPL in a float (`space rr` `rR` `rs` `rl` `rf` `rc` `rp` `rb` `rj` `rx`) | iron.nvim |
-| `tools.test` | off | Run the nearest test or the file's tests with Pest (`space tn`, `space tf`) | neotest, neotest-pest |
-| `tools.php-refactor` | on | PHP refactor menu and new class (`space pm`, `space pn`) | phpactor (built with Composer) |
+| `tools.repl` | off | Python REPL in a float | iron.nvim |
+| `tools.test` | off | Run the nearest test or the file's tests with Pest | neotest, neotest-pest |
+| `tools.php-refactor` | on | PHP refactor menu and new class | phpactor (built with Composer) |
 | `tools.diagnostics-list` | off | Diagnostics list (`:Trouble diagnostics`) | trouble.nvim |
 | `tools.markdown-render` | on | Renders Markdown in the buffer | render-markdown.nvim |
-| `tools.tag-jump` | on | Jump to the parent, sibling or child tag (`space jp` `js` `jS` `jc`) | Neovim's own tree-sitter |
-| `ai.sidekick` | off | AI tool in a terminal: Claude, Codex and others (`space aa` `ac` `as` `at` `af` `av` `ap`) | sidekick.nvim |
-| `ai.copilot` | off | Copilot suggestions while typing (`Ctrl-e` accepts) | copilot.vim |
-| `ai.claudecode` | off | Claude Code connects to this Neovim (`:ClaudeCode` and its commands, no keys) | claudecode.nvim |
+| `tools.tag-jump` | on | Jump to the parent, sibling or child tag | Neovim's own tree-sitter |
+| `ai.sidekick` | off | AI tool in a terminal: Claude, Codex and others | sidekick.nvim |
+| `ai.copilot` | off | Copilot suggestions while typing | copilot.vim |
+| `ai.claudecode` | off | Claude Code connects to this Neovim (`:ClaudeCode` and its commands) | claudecode.nvim |
 
-Language modules add their servers, formatters and parsers to the plugins `editor.lsp`, `editor.format` and `editor.syntax` own, through lazy.nvim's spec merging. Switched on live, they reach those plugins without a restart. A module switched on live shows the start screen (`ui.dashboard`) only from the next start.
+Some modules need others and keep them on: every `lang.*` module needs `editor.lsp` and `editor.syntax`, `lang.php` also `editor.format`, `tools.php-refactor` needs `lang.php`, and `editor.editing`, `tools.markdown-render`, `tools.tag-jump` and `tools.test` need `editor.syntax`.
 
-### What needs an outside program or an account
+A module switched on live shows the start screen (`ui.dashboard`) only from the next start. To write a module of your own, see `:help nimblevim-module-format`.
 
-Mason installs the language servers and formatters itself. These come from you; Health (`,m` then `5`) says which are missing.
+## Settings and nimble.json
 
-- Always: git, a C compiler, make, rg (fd optional), curl, unzip.
-- Node.js and npm: the language servers of PHP, web, Python, Markdown and data files; Copilot.
-- PHP and Composer: Pint, the phpactor build (`tools.php-refactor`) and Pest (`tools.test`, in a project with Pest).
-- Python 3: ruff and the REPL (IPython is used when it is there).
-- The Flutter SDK (or the Dart SDK): Dart's server and the Flutter commands.
-- The Rust toolchain from rustup: rust-analyzer, rustfmt, cargo.
-- `ai.copilot`: a GitHub Copilot subscription; sign in with `:Copilot setup`.
-- `ai.sidekick`: the AI tools you pick (Claude Code by default), each with its own account; tmux is optional.
-- `ai.claudecode`: Claude Code (`claude`) and its account.
+| Setting | Choices | Default | Where it applies |
+| --- | --- | --- | --- |
+| Colour theme | nimble, tokyonight | nimble | at once |
+| Indent width | 2, 4 | 2 | at once; a file type or `.editorconfig` may set its own |
+| Format on save (`editor.format`) | yes, no | no | at once |
+| PHP version (`lang.php`) | 8.2, 8.3, 8.4, 8.5 | 8.4 | at once, for Intelephense |
+| AI tool (`ai.sidekick`) | ask, claude, codex, gemini, copilot, opencode, cursor, aider, crush, grok, qwen, amazon_q, pi | claude | at once |
 
-## Panel
+Change them in the panel's Settings tab. They are saved in `nimble.json` in the config folder, with your module choices. That file holds only what differs from the defaults, so `{}` means everything is at its default:
 
-`,m` (or `:Nimble`) opens the panel on Modules, `,k` on Keys, `:Nimble <tab>` on any tab. Tab / Shift-Tab or 1-5 switch tabs, `/` filters as you type, `q` closes. The same keys do the same thing on every tab: Space switches or changes the row, Enter opens it (on Settings it changes it too), `d` puts it back to its default, Esc goes back from a details view.
+    {
+      "modules": { "tools.repl": true, "lang.dart": false },
+      "settings": {
+        "core": { "theme": "tokyonight", "indent_width": 4 },
+        "lang.php": { "php_version": "8.3" }
+      }
+    }
 
-- **Modules** - every module by group, its keys and its state: "on", "on, live" (switched on this session), "off", "off after restart". Enter shows what it needs, installs and sets.
-- **Keys** - the keys that work now, by owner; `a` shows every key the registry knows, marked when it does nothing (module off, replaced by yours).
-- **Settings** - colour theme, indent width, PHP version, format on save; saved in `nimble.json` and put to use at once where the setting allows.
-- **Presets** - PHP / Laravel, Python, Flutter, Writing, Minimal and Defaults, plus yours from `lua/user/presets.lua`. Enter shows what a preset changes before it is applied.
-- **Health** - missing tools (`i` installs), programs on your PATH, plugin updates (`u` checks), plugins gone quiet upstream, and problems with `nimble.json`, module files or keys. Also `:checkhealth nimblevim`.
+You can edit it by hand while Nimble Vim is closed. `:help nimblevim-nimble.json` has the full format.
 
-Switching on happens now; switching off waits for a restart. The footer then shows `R restart (N pending)`: R saves the open files, quits, and `bin/nv` starts Nimble Vim again into them. R refuses while a file has unsaved changes, and asks for a second R while a program runs in a terminal. Started without `bin/nv`, the footer reads `N pending: quit and start again` instead. While `nimble.json` is not valid JSON the panel says so and saves nothing, so the file is never overwritten.
-
-## Theme
+## Themes
 
 Two colour schemes, one setting:
 
-- **nimble** (the default) - Nimble Vim's own scheme, plain Lua in this repo: the logo's navy (#101a29), green strings, blue functions, purple keywords, cyan types, yellow numbers. Editor, status line, tabs, finder, file tree, panel and start screen share one family of colours. It also loads in plain Neovim: `:colorscheme nimble` with this checkout on the runtimepath.
-- **tokyonight** - tokyonight (moon) with your tweaks. It is downloaded the first time you choose it.
+- **nimble** (the default): Nimble Vim's own scheme on a navy background (#101a29), with green strings, blue functions, purple keywords, cyan types and yellow numbers. It also loads in plain Neovim with this checkout on the runtimepath: `:colorscheme nimble`.
+- **tokyonight**: tokyonight (moon) with Nimble Vim's tweaks. It is downloaded the first time you choose it.
 
-Switch from the panel: `,m`, Settings, "Colour theme", Enter. The change shows at once, nothing waits for a restart. Or in `nimble.json`:
+Switch in the panel (`,m`, Settings, "Colour theme", Space) or in `nimble.json` (`"core": { "theme": "tokyonight" }`). The change shows at once.
 
-    { "settings": { "core": { "theme": "tokyonight" } } }
-
-Your own highlight changes go in `lua/user/options.lua` in the starter. For the Nimble scheme, `add` takes a function of the palette and returns groups (a string is a link); they are set now and again on every `:colorscheme nimble`:
+To change Nimble's colours, add groups from `lua/user/options.lua` in the starter. `add` takes a function of the palette and returns groups; a string is a link. They are set now and again on every `:colorscheme nimble`:
 
     require("nimblevim.theme").add(function(p)
       return {
-        Comment = { fg = p.muted },       -- no italics
+        Comment = { fg = p.muted },
         CursorLine = { bg = p.bg_raised },
-        NeoTreeNormal = "Normal",          -- the tree on the editor navy
+        NeoTreeNormal = "Normal",
       }
     end)
 
-`require("nimblevim.theme.palette")` lists every colour by role; `p.mix(a, b, amount)` mixes two. For tokyonight, change its options in `lua/nimblevim/theme/tokyonight.lua`, or set groups from a `ColorScheme` autocmd in `lua/user/options.lua`.
+`require("nimblevim.theme.palette")` lists every colour by role; `p.mix(a, b, amount)` mixes two. Under tokyonight these groups are not set: use a `ColorScheme` autocmd in `lua/user/options.lua` instead.
 
-## Start screen
+## Your own keys, options, plugins and presets
 
-With no file to open, Nimble Vim starts on the logo's leaf in text art, the name under it, and buttons for finding files, recent files, a new file, the terminal, the last session and quitting. The leaf is drawn in Unicode block elements (half and quarter blocks), in two sizes: the biggest that fits the window is used (the blank lines between the buttons go first when that makes room), and only the name when the window is very small.
+Your own things go in the starter, under `lua/user/`. Nimble Vim reads these files and never writes them, so an update does not touch them.
 
-## Switching modules
+- `lua/user/options.lua`: options and autocmds. It runs after Nimble Vim's options, so it wins. Example: `vim.opt.relativenumber = false`.
+- `lua/user/keys.lua`: returns a list of keys, in the same shape as a module's keys. They are set last and replace Nimble Vim keys. The Keys tab marks a replaced key. Example: `{ "n", "<leader>xx", "<cmd>echo 'hi'<cr>", desc = "Say hi" }`. `desc` is required.
+- `lua/user/plugins/`: your own plugins, as lazy.nvim specs.
+- `lua/user/presets.lua`: your own presets for the Presets tab, each with `name`, `desc`, `on` and `off` lists. A preset with the name of a built-in one replaces it.
 
-`:NimbleOn <id>` switches a module on now: it is saved to `nimble.json`, lazy.nvim installs and loads its plugins (and those of the modules it needs), and its keys are set, all without a restart. If that cannot be done live, the module is still saved as on and the message says to restart.
+Each file has an example in a comment. `:help nimblevim-user` has the details.
 
-`:NimbleOff <id>` only marks the module "off after restart". Nothing is unloaded; the next start turns it off for good. A module another on module needs stays on, and the message names what needs it.
+## Updating
 
-Your own options and keys go in `lua/user/options.lua` and `lua/user/keys.lua` in the starter, your presets in `lua/user/presets.lua`. They run last, so they win. `:NimbleKeys` lists every key.
+The nimblevim checkout holds nothing of yours, so a pull updates it:
 
-## Test
+    git -C ~/src/nimblevim pull
 
-    make test        # unit tests: offline, fast, no plugins needed
-    make test-e2e    # e2e tests: real plugins, headless, needs the network the first time
+The starter clone holds your changes. Nimble Vim saves your modules and settings in its `nimble.json`, and lazy.nvim writes plugin versions to its `lazy-lock.json`. The first start already changes `lazy-lock.json` when it leaves out a plugin your machine has no use for, such as flutter-tools.nvim without Flutter. Once the starter changes one of these files too, a plain `git pull` stops with "Your local changes to the following files would be overwritten by merge". Commit your changes first, then pull:
 
-The e2e tests run on the lazy.nvim commit the starter's `lazy-lock.json` pins (the starter clones lazy.nvim and checks that commit out). They run Nimble Vim in its own root (`${XDG_CACHE_HOME:-~/.cache}/nimblevim-e2e`, or `NIMBLE_E2E_ROOT`), so your own `~/.local/share/nimble` is not touched. One test: `tests/e2e/run.sh tests/e2e/keys.lua`. `tests/e2e/php.lua` runs on a copy of the small project in `tests/e2e/fixtures/laravel`; to run it on a real Laravel project, read only, set `NIMBLE_E2E_LARAVEL=/path/to/www`. See `tests/e2e/README.md`.
+    cd ~/src/nimblevim-starter
+    git add -A
+    git commit -m "My Nimble Vim settings"
+    git pull --no-rebase
+
+If git says there is nothing to commit, go on with the pull. The first time you commit, git may ask who you are. Tell it, then commit again:
+
+    git config --global user.name "Your Name"
+    git config --global user.email "you@example.com"
+
+If the pull reports a conflict in `lazy-lock.json`, take the starter's plugin versions and finish the merge:
+
+    git checkout --theirs lazy-lock.json
+    git commit -am "Take the starter's plugin versions"
+
+A conflict in `nimble.json` or in `lua/user/` is between your change and the starter's: edit the file to keep what you want, then run `git commit -am "Merge the starter"`. To keep your changes in a repository of your own, see "Make it your own" in the starter's README.
+
+Then restart Nimble Vim and run `:Lazy restore`, which moves the plugins to the versions in the starter's `lazy-lock.json`.
+
+`:Lazy update` (or `U` in the Health tab) moves the plugins to their newest versions instead, and writes those versions to `lazy-lock.json` in your starter folder. Mason's tools update from `:Mason` (`U` updates all).
+
+## Troubleshooting
+
+**No network on the first start.** The starter cannot clone lazy.nvim and stops with "Failed to clone lazy.nvim". If lazy.nvim is there but the plugins cannot be downloaded, lazy.nvim's window marks each one "clone failed", and Neovim shows an error for each plugin it could not load ("Plugin neo-tree.nvim is not installed") with "Press ENTER or type command to continue". Press Enter until the errors stop (about ten times), then `q` closes lazy.nvim's window. Nimble Vim runs without those plugins; `:messages` says how many. When you are online, run `:Lazy install`, or simply start again.
+
+**A program is missing.** Open Health (`,m` then `5`) or run `:checkhealth nimblevim`. It lists the programs the modules you have on need, and the language tools Mason could not install. Install the program, then restart. On a missing tool, `i` in the Health tab tries again; `:MasonLog` says why it failed.
+
+**Option keys type characters instead.** The `Option` keys need the terminal to send Option as a normal key, not as Meta. In Terminal.app, turn off "Use Option as Meta key" (Settings, Profiles, Keyboard). In iTerm2, set the Option keys to "Normal" (Settings, Profiles, Keys). Copilot's `Option` keys work the other way round: they need Option sent as Meta. The twins assume a US layout. On another layout some of these characters are ordinary typing (for example `£`), so switch `keys.mac-option` off.
+
+**nimble.json is broken.** If it is not valid JSON, Nimble Vim warns, uses every default, and saves nothing until you fix it, so it never overwrites your file. The panel shows the problem at the top. Fix the file, or delete it to go back to the defaults.
+
+**Restart does not restart.** The panel's `R` needs Nimble Vim started with `bin/nv`. See [Use it as your main config](#use-it-as-your-main-config) for why and how to fix it.
+
+**Health warns about plugins that have gone quiet.** Health and `:checkhealth nimblevim` warn about a plugin with no upstream commit for a year. The warnings for nvim-cmp's sources and noice.nvim end in "kept:" and say why Nimble Vim keeps them; there is nothing for you to do. The Flutter SDK, the Rust tools and a clipboard tool show as missing but optional until you install them.
+
+**A module file or key is wrong.** Health lists module files that did not load and why, and keys that collide.
+
+## Running the tests
+
+From the nimblevim checkout:
+
+    make test          # unit tests: offline, fast, no plugins needed
+    make test-e2e      # real plugins, headless; needs the network the first time
+    make test-linux    # installs and tests on a clean Debian machine in Docker
+
+The e2e tests run in their own folder (`${XDG_CACHE_HOME:-~/.cache}/nimblevim-e2e`, or `NIMBLE_E2E_ROOT`), so your own `~/.local/share/nimble` is not touched. They expect the starter beside this checkout (`../nimblevim-starter`), or in `NIMBLEVIM_STARTER`. One test: `tests/e2e/run.sh tests/e2e/keys.lua`. See `tests/e2e/README.md`.
+
+## Developing
+
+- `lua/nimblevim/init.lua`: `setup()`, the commands, and loading `lua/user/`.
+- `lua/nimblevim/config/`: editor options, the core settings, autocmds.
+- `lua/nimblevim/keys/`: the key registry (declare, apply, clash check) and the core keys no module owns.
+- `lua/nimblevim/modules/`: the loader (`init.lua`), live switch-on (`live.lua`), and one file per module at `<group>/<name>.lua`.
+- `lua/nimblevim/state.lua`: reads and writes `nimble.json`.
+- `lua/nimblevim/panel/`: the panel frame (`init.lua`) and one file per tab. `health.lua` beside it holds the checks the Health tab and `:checkhealth` share; `presets.lua` the built-in presets.
+- `lua/nimblevim/util/`: code modules share (finder pickers, LSP setup, Mason installs, tree-sitter).
+- `lua/nimblevim/theme/`: `palette.lua` (colours by role), `nimble.lua` (the scheme's groups), `plugins.lua` (each plugin's groups), `tokyonight.lua`, `leaf.lua` (the start screen's text-art leaf). `colors/nimble.lua` and `lua/lualine/themes/nimble.lua` load them.
+- `doc/nimblevim.txt`: the help file. `tests/docs.lua` checks that this README and the help file name the same commands, modules and keys as the code (add a key to a module and `make test` fails until the key table here lists it), and that `tests/linux/Dockerfile` installs exactly the Debian packages and the Neovim version the install steps name.
+- Language modules add their servers, formatters and parsers to the plugins `editor.lsp`, `editor.format` and `editor.syntax` own, through lazy.nvim's spec merging, so a language switched on live reaches them without a restart.

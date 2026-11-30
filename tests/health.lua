@@ -77,6 +77,19 @@ check(
 )
 check("an off module's tools are not listed", not find(rows, "tool:offtool"))
 
+vim.fn.mkdir(dir .. "/mason/bin", "p")
+vim.fn.writefile({ "#!/bin/sh", "echo 'version GLIBC_2.39 not found' >&2", "exit 1" }, dir .. "/mason/bin/goodtool")
+vim.fn.setfperm(dir .. "/mason/bin/goodtool", "rwxr-xr-x")
+local runs = health.runs
+health.runs = { goodtool = { "goodtool", "--version" } }
+good = find(health.tools(), "tool:goodtool")
+check(
+  "an installed tool that does not run is an error, with what it printed",
+  good.status == "does not run" and good.level == "error" and good.todo:find("GLIBC_2.39", 1, true),
+  vim.inspect(good)
+)
+health.runs = runs
+
 -- Programs, declared as data.
 
 health.programs = {

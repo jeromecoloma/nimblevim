@@ -182,12 +182,17 @@ check(
   plain_row:match("Plain keys%s+space zp  space zq  space zs%s+off$") ~= nil,
   plain_row
 )
+local mac = vim.fn.has("mac") == 1
 local _, option = row_of("Option-key shortcuts (Mac)")
-check(
-  "Option keys are named by their chord, not the character macOS types",
-  option:find("Shift-Option-F  Shift-Option-P", 1, true) ~= nil and not option:find("Ï", 1, true),
-  option
-)
+if mac then
+  check(
+    "Option keys are named by their chord, not the character macOS types",
+    option:find("Shift-Option-F  Shift-Option-P", 1, true) ~= nil and not option:find("Ï", 1, true),
+    option
+  )
+else
+  check("off a Mac the Option keys row says it maps nothing", option:find("Mac only: maps nothing", 1, true), option)
+end
 local _, terminal = row_of("Floating terminal")
 check(
   "a <C-_> twin is folded into its Ctrl-/ key",
@@ -460,13 +465,17 @@ local _, zp = key_row("space zp", "Plain fixture key")
 check("a key of a module switched on live is active", zp and zp:match("Plain fixture key$") ~= nil, zp)
 check("a key with no desc, which the registry skipped, is not listed", key_row("space zr", "") == nil)
 local _, grep = key_row("Shift-Option-F", "Search text in files")
-check(
-  "an Option key is named by its chord, without the chord again in its desc",
-  grep and grep:match("Search text in files$") ~= nil,
-  grep
-)
 local _, go1 = key_row("Option-1", "Go to buffer 1")
-check("Option-1", go1 and go1:match("normal, visual, insert%s+Go to buffer 1$") ~= nil, go1)
+if mac then
+  check(
+    "an Option key is named by its chord, without the chord again in its desc",
+    grep and grep:match("Search text in files$") ~= nil,
+    grep
+  )
+  check("Option-1", go1 and go1:match("normal, visual, insert%s+Go to buffer 1$") ~= nil, go1)
+else
+  check("off a Mac no Option key is listed", grep == nil and go1 == nil and find("Option") == nil)
+end
 check("no key is shown as the character macOS types", find("Ï") == nil and find("¡") == nil)
 local _, hide = key_row("Ctrl-/", "Hide the floating terminal")
 check("the terminal's Ctrl-/ key is listed once", hide and hide:match("terminal%s+Hide the floating terminal$"), hide)

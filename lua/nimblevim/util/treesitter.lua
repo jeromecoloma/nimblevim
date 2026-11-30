@@ -10,11 +10,20 @@ local WAIT_MS = 10 * 60 * 1000
 local warned = {}
 
 local function warn(msg)
-  if not warned[msg] then
-    warned[msg] = true
+  if warned[msg] then
+    return
+  end
+  warned[msg] = true
+  local function show()
     vim.schedule(function()
       vim.notify("Nimble Vim: " .. msg, vim.log.levels.WARN)
     end)
+  end
+  -- During a start, before ui.messages loads on VeryLazy, a message would wait at a Press ENTER prompt.
+  if vim.g.did_very_lazy or #vim.api.nvim_list_uis() == 0 then
+    show()
+  else
+    vim.api.nvim_create_autocmd("User", { pattern = "VeryLazy", once = true, callback = show })
   end
 end
 
@@ -85,9 +94,7 @@ end
 local queue = {}
 local timer ---@type uv.uv_timer_t?
 
-local function run()
-  local langs = queue
-  queue = {}
+local function install(langs)
   require("nvim-treesitter").install(langs, { summary = true }):await(function()
     vim.schedule(function()
       -- A file opened while the install ran left "no query" for its language in Neovim's cache.
@@ -97,6 +104,29 @@ local function run()
       attach_all()
     end)
   end)
+end
+
+local CANNOT_RUN =
+  "syntax parsers were not built: the tree-sitter command does not run here. :checkhealth nimblevim says why."
+
+-- Tries the tree-sitter command first (a build for a newer glibc fails there), without waiting for it.
+local function run()
+  local langs = queue
+  queue = {}
+  local ok = pcall(
+    vim.system,
+    { "tree-sitter", "--version" },
+    {},
+    vim.schedule_wrap(function(res)
+      if res.code ~= 0 then
+        return warn(CANNOT_RUN)
+      end
+      install(langs)
+    end)
+  )
+  if not ok then
+    warn(CANNOT_RUN)
+  end
 end
 
 local NO_CLI = "syntax parsers were not installed: the tree-sitter command is missing."
