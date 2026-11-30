@@ -1,0 +1,29 @@
+# e2e tests
+
+Real Nimble Vim, real plugins, headless. Needs the network the first time; `make test` stays offline and does not run these.
+
+    make test-e2e                                   # every tests/e2e/*.lua
+    NIMBLE_E2E_ROOT=/some/dir tests/e2e/run.sh tests/e2e/smoke.lua
+
+- Root: `$NIMBLE_E2E_ROOT`, else `${XDG_CACHE_HOME:-$HOME/.cache}/nimblevim-e2e`. Config, data, state and cache all live under it and are kept between runs, so plugins and Mason tools download once. Give each parallel builder its own root.
+- Config: a fresh copy of the starter (`../nimblevim-starter`, or `$NIMBLEVIM_STARTER`) at `<root>/config/nimble` for every test. `NIMBLEVIM_DEV` points at this checkout.
+- `nimble.json`: `<test>.json` beside the test if there is one, else `{}`.
+- Each test runs in its own nvim, after VimEnter. The harness fires `UIEnter` first, as a real UI does, so lazy.nvim's `VeryLazy` has run.
+- Output: the test's `ok`/`FAIL` lines, then `PASS <name>`. On failure the full nvim output (lazy's install log included) follows. Logs stay in `<root>/logs/`.
+- Stops at the first failing test. Timeout per test: `NIMBLE_E2E_TIMEOUT` seconds (default 300), exit code 124.
+- A test that returns without error passes; a Lua error fails it.
+
+## helper
+
+    local t = require("e2e.helper")
+
+- `t.check(name, ok, detail)` - `ok` line, or `FAIL` and exit 1.
+- `t.fail(name, detail)` - fail now.
+- `t.wait(ms, predicate, interval?)` - `vim.wait`; errors in the predicate count as false. Returns true or false.
+- `t.edit(path)` - `:edit`, returns the buffer.
+- `t.keys(str)` - typed keys with mappings and termcodes (`"<leader>f"`, `"<Esc>"`), run now.
+- `t.wait_lazy(ms?)` - until lazy.nvim has nothing left to install or build. Returns ok, pending names.
+- `t.lazy_pending()` - those names.
+- `t.wait_mason(name, ms?)` / `t.mason_installed(name)` - a Mason package is installed and not installing.
+- `t.done()` - pass and quit 0. Called for you when the test file returns.
+- `t.root`, `t.repo`, `t.name` - the e2e root, this checkout, the test name.

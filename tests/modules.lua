@@ -110,6 +110,21 @@ check(
 )
 check("an unknown need is a warning", noted("fixture.needy needs unknown module fixture.missing"), vim.inspect(notes))
 
+use({ modules = { ["fixture.base"] = false } })
+notes = {}
+check("a module saved as off is not is_on", not modules.is_on("fixture.base"))
+check("but it is running when an on module needs it", modules.running("fixture.base"))
+check("running() of an off module is false", not modules.running("fixture.off"))
+modules.spec()
+check(
+  "building the plugin list warns that it stays on",
+  noted("fixture.base is off in nimble.json but stays on: fixture.on needs it"),
+  vim.inspect(notes)
+)
+
+use({ modules = { ["lang.php"] = false } })
+check("lang.php saved as off stays off with the default modules", not modules.running("lang.php"))
+
 use({ modules = { ["fixture.cycle-a"] = true } })
 notes = {}
 local cycle_ok, cycle = pcall(modules.enabled)
@@ -243,6 +258,27 @@ check(
 )
 use({ modules = { ["fixture.off"] = true } })
 package.loaded["nimblevim.plugins"] = nil
-check("nimblevim.plugins returns spec()", vim.deep_equal(require("nimblevim.plugins"), modules.spec()))
+-- Specs may build new functions on each call, so two functions count as equal.
+local function same(a, b)
+  if type(a) == "function" and type(b) == "function" then
+    return true
+  elseif type(a) ~= "table" or type(b) ~= "table" then
+    return a == b
+  end
+  for k, v in pairs(a) do
+    if not same(v, b[k]) then
+      return false
+    end
+  end
+  for k in pairs(b) do
+    if a[k] == nil then
+      return false
+    end
+  end
+  return true
+end
+plugins = require("nimblevim.plugins")
+check("nimblevim.plugins starts with the theme", same(plugins[1], require("nimblevim.theme").spec()))
+check("nimblevim.plugins returns spec() after it", same({ unpack(plugins, 2) }, modules.spec()))
 
 vim.fn.delete(dir, "rf")

@@ -1,0 +1,240 @@
+-- The keys of the small default modules: jump, multi-cursor, outline, copy over SSH, floating
+-- terminal, indent text objects, messages and the Option-key twins. Default modules, nimble.json {}.
+local t = require("e2e.helper")
+
+local ok, pending = t.wait_lazy(300000)
+t.check("lazy.nvim has nothing left to install", ok, pending)
+vim.o.swapfile = false
+-- Intelephense asks through a prompt once it has activated a licence, and headless nvim cannot answer.
+vim.lsp.handlers["window/showMessageRequest"] = function()
+  return vim.NIL
+end
+
+local dir = vim.fn.stdpath("cache") .. "/extras"
+vim.fn.delete(dir, "rf")
+vim.fn.mkdir(dir, "p")
+
+local function sample(name, text, row, col)
+  local path = dir .. "/" .. name
+  vim.fn.writefile(text, path)
+  local buf = t.edit(path)
+  vim.api.nvim_win_set_cursor(0, { row or 1, col or 0 })
+  return buf
+end
+local function lines()
+  return vim.api.nvim_buf_get_lines(0, 0, -1, false)
+end
+local function cursor()
+  return vim.api.nvim_win_get_cursor(0)
+end
+local function windows(ft)
+  return vim.tbl_filter(function(win)
+    return vim.bo[vim.api.nvim_win_get_buf(win)].filetype == ft
+  end, vim.api.nvim_list_wins())
+end
+
+-- editor.jump: s and S with leap. Two characters, then the label if there is more than one match.
+sample("jump.txt", { "alpha beta", "gamma delta zeta" })
+t.keys("sze")
+t.check("s jumps forward to a pair of characters", vim.deep_equal(cursor(), { 2, 12 }), vim.inspect(cursor()))
+t.keys("Sbe")
+t.check("S jumps back to a pair of characters", vim.deep_equal(cursor(), { 1, 6 }), vim.inspect(cursor()))
+
+-- editor.multicursor: <C-n> adds a cursor on the next match. Typing at every cursor and the Esc
+-- layer run on SafeState, which a headless test does not reach; not checked here.
+sample("multi.txt", { "foo x", "foo y", "foo z" })
+local mc = require("multicursor-nvim")
+t.keys("<C-n>")
+t.check("<C-n> adds a cursor on the next match", mc.numCursors() == 2, mc.numCursors())
+t.check("and moves there", vim.deep_equal(cursor(), { 2, 0 }), vim.inspect(cursor()))
+t.keys("<C-n>")
+t.check("<C-n> again adds another", mc.numCursors() == 3, mc.numCursors())
+mc.clearCursors()
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+t.keys("vll<C-n>")
+t.check("<C-n> on a selection adds a cursor", mc.numCursors() == 2, mc.numCursors())
+mc.clearCursors()
+t.keys("<Esc>")
+
+-- editor.outline: <leader>o in a Markdown file, which outline.nvim reads without a server.
+sample("outline.md", { "# Title", "", "## Part one", "", "## Part two" })
+t.keys("<leader>o")
+t.check(
+  "<leader>o opens the outline",
+  t.wait(5000, function()
+    return #windows("Outline") == 1
+  end)
+)
+t.check(
+  "the outline lists the headings",
+  t.wait(5000, function()
+    local win = windows("Outline")[1]
+    return win
+      and table.concat(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false)):find("Part two")
+  end)
+)
+vim.cmd.wincmd("p")
+t.keys("<leader>o")
+t.check("<leader>o again closes it", #windows("Outline") == 0)
+
+-- editor.remote-copy: <leader>y and <leader>yy send OSC 52 through Neovim's own module.
+local sent = {}
+local osc52 = require("vim.ui.clipboard.osc52")
+local copy = osc52.copy
+osc52.copy = function(reg)
+  return function(text)
+    sent[#sent + 1] = { reg = reg, text = table.concat(text, "\n") }
+  end
+end
+sample("copy.txt", { "one two", "three", "four" })
+t.keys("<leader>yiw")
+t.check("<leader>y takes a motion", sent[1] and sent[1].text == "one" and sent[1].reg == "+", vim.inspect(sent))
+t.keys("j<leader>yy")
+t.check("<leader>yy copies the line", sent[2] and sent[2].text == "three", vim.inspect(sent))
+t.keys("gg2<leader>yy")
+t.check("a count copies that many lines", sent[3] and sent[3].text == "one two\nthree", vim.inspect(sent))
+t.keys("jvj<leader>y")
+t.check("<leader>y copies a selection", sent[4] and sent[4].text == "three\nf", vim.inspect(sent))
+t.check("the unnamed register is left alone", vim.fn.getreg('"') ~= "three\nf")
+osc52.copy = copy
+
+-- editor.terminal: <leader>/ opens floaterm, Ctrl-/ inside hides it.
+t.keys("<leader>/")
+t.check(
+  "<leader>/ opens the floating terminal",
+  t.wait(5000, function()
+    return #windows("floaterm") == 1
+  end)
+)
+local term = vim.api.nvim_get_current_buf()
+t.check("it is a terminal", vim.bo[term].buftype == "terminal")
+for _, lhs in ipairs({ "<C-/>", "<C-_>" }) do
+  t.check(lhs .. " is mapped in the terminal", vim.fn.maparg(lhs, "t") ~= "")
+end
+-- Terminal mode cannot be entered from a headless test, so its rhs is typed from Normal mode.
+t.keys(vim.fn.maparg("<C-_>", "t"))
+t.check(
+  "the Ctrl-/ rhs hides it",
+  t.wait(5000, function()
+    return #windows("floaterm") == 0
+  end)
+)
+t.check("the terminal is kept for next time", vim.api.nvim_buf_is_valid(term))
+vim.cmd("FloatermKill!")
+
+-- ui.indent: ii and ai select an indent level, with mini.indentscope.
+sample("indent.lua", { "local function f()", "  if x then", "    a()", "    b()", "  end", "end" }, 3, 4)
+t.keys("yii")
+t.check("ii is the indent level", vim.fn.getreg('"') == "    a()\n    b()\n", vim.inspect(vim.fn.getreg('"')))
+vim.api.nvim_win_set_cursor(0, { 3, 4 })
+t.keys("yai")
+t.check(
+  "ai adds the lines around it",
+  vim.fn.getreg('"') == "  if x then\n    a()\n    b()\n  end\n",
+  vim.inspect(vim.fn.getreg('"'))
+)
+vim.api.nvim_win_set_cursor(0, { 3, 4 })
+t.keys("dii")
+t.check("dii deletes the level", vim.deep_equal(lines(), { "local function f()", "  if x then", "  end", "end" }))
+t.check("indent guides are on", package.loaded["ibl"] ~= nil)
+
+-- ui.messages: noice keeps the messages; <leader>nl, nh, na open them, <leader>nd dismisses.
+t.check("noice is running", require("noice.config").is_running())
+local function shown(text)
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    local buf = vim.api.nvim_win_get_buf(win)
+    if text and table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n"):find(text, 1, true) then
+      return win
+    end
+  end
+end
+local function close_noice()
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    if vim.api.nvim_win_is_valid(win) and vim.bo[vim.api.nvim_win_get_buf(win)].filetype == "noice" then
+      pcall(vim.api.nvim_win_close, win, true)
+    end
+  end
+end
+vim.notify("nimble message 1")
+t.check(
+  "a message shows in a popup",
+  t.wait(3000, function()
+    return shown("nimble message 1") ~= nil
+  end)
+)
+t.keys("<leader>nd")
+t.check(
+  "<leader>nd dismisses it",
+  t.wait(3000, function()
+    return shown("nimble message 1") == nil
+  end)
+)
+for i, lhs in ipairs({ "<leader>nl", "<leader>nh", "<leader>na" }) do
+  local text = "nimble message " .. (i + 1)
+  vim.notify(text)
+  t.keys("<leader>nd")
+  t.wait(3000, function()
+    return shown(text) == nil
+  end)
+  t.keys(lhs)
+  t.check(
+    lhs .. " shows the message again",
+    t.wait(3000, function()
+      return shown(text) ~= nil
+    end)
+  )
+  close_noice()
+  vim.cmd.wincmd("p")
+end
+
+-- keys.mac-option: the Option twins run what their partners run.
+vim.cmd("silent! %bwipeout!")
+local one = sample("one.txt", { "1" })
+local two = sample("two.txt", { "2" })
+vim.cmd.redrawtabline()
+t.keys("¡")
+t.check("Option+1 goes to buffer 1", vim.api.nvim_get_current_buf() == one, vim.api.nvim_buf_get_name(0))
+t.keys("º")
+t.check("Option+0 goes to the last buffer", vim.api.nvim_get_current_buf() == two, vim.api.nvim_buf_get_name(0))
+t.keys("¡i™<Esc>")
+t.check("Option+2 works in Insert mode too", vim.api.nvim_get_current_buf() == two, vim.api.nvim_buf_get_name(0))
+t.keys("”")
+t.check("Shift+Option+[ goes to the previous buffer", vim.api.nvim_get_current_buf() == one)
+t.keys("’")
+t.check("Shift+Option+] goes to the next buffer", vim.api.nvim_get_current_buf() == two)
+local function picker_title()
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.bo[buf].filetype == "TelescopePrompt" then
+      local p = require("telescope.actions.state").get_current_picker(buf)
+      return p and p.prompt_title, buf
+    end
+  end
+end
+-- The functions list reads the PHP parser, which lang.php installs; Lua's comes with lang.lua in step 4.
+vim.fn.writefile({ "<?php", "", "function hello()", "{", "}" }, dir .. "/hello.php")
+t.check(
+  "the PHP parser is installed",
+  t.wait(300000, function()
+    local have = require("nvim-treesitter").get_installed("parsers")
+    return vim.list_contains(have, "php") and vim.list_contains(have, "php_only")
+  end, 500)
+)
+for _, case in ipairs({
+  { "∏", "Shift+Option+P lists the buffers", "Buffers" },
+  { "¨", "Shift+Option+U lists recent files", "History" },
+  { "€", "Shift+Option+2 lists the functions", "Functions", "hello.php" },
+  { "Ï", "Shift+Option+F searches text", "Live Grep (Args)" },
+}) do
+  t.edit(dir .. "/" .. (case[4] or "one.txt"))
+  -- Pressed again while a server that has just attached has no symbols to give yet.
+  local opened = t.wait(30000, function()
+    t.keys(case[1])
+    return t.wait(2000, function()
+      return picker_title() == case[3]
+    end)
+  end, 100)
+  t.check(case[2], opened, picker_title())
+  t.keys("<Ignore>")
+  local _, prompt = picker_title()
+  require("telescope.actions").close(prompt)
+end

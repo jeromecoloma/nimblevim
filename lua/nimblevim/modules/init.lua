@@ -148,9 +148,13 @@ function M.settings(id)
   return mod and merged(mod, state.read()) or {}
 end
 
-local function enabled(data)
+-- With report, a module saved as off that an on module still needs gets one warning.
+local function enabled(data, report)
   local list, done, visiting = {}, {}, {}
-  local function visit(mod)
+  local function visit(mod, by)
+    if report and by and stored(data, "modules")[mod.id] == false and not done[mod.id] then
+      warn(("%s is off in nimble.json but stays on: %s needs it"):format(mod.id, by))
+    end
     if done[mod.id] then
       return
     end
@@ -161,7 +165,7 @@ local function enabled(data)
     visiting[mod.id] = true
     for _, need in ipairs(mod.needs or {}) do
       if by_id[need] then
-        visit(by_id[need])
+        visit(by_id[need], mod.id)
       else
         warn(("%s needs unknown module %s"):format(mod.id, need))
       end
@@ -183,6 +187,14 @@ function M.enabled()
   return enabled(state.read())
 end
 
+-- True when the module is in this session's plugin list: on, or pulled in by an on module's needs.
+-- is_on() is only the saved choice.
+function M.running(id)
+  return vim.iter(M.enabled()):any(function(mod)
+    return mod.id == id
+  end)
+end
+
 local function is_plugin(s)
   return type(s) == "string" or (type(s) == "table" and (type(s[1]) == "string" or s.dir ~= nil or s.url ~= nil))
 end
@@ -191,7 +203,7 @@ end
 function M.spec()
   local data = state.read()
   local out = {}
-  for _, mod in ipairs(enabled(data)) do
+  for _, mod in ipairs(enabled(data, true)) do
     if mod.plugins then
       local ok, specs = pcall(mod.plugins, merged(mod, data))
       if ok and is_plugin(specs) then

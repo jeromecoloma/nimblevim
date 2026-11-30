@@ -26,9 +26,34 @@ local function user_file(name)
   return result
 end
 
+-- lazy.nvim has tried to install what is missing by the time this runs. Without the network it only
+-- lists each plugin, so say once what happened and what to do.
+local function report_missing()
+  local Config = package.loaded["lazy.core.config"]
+  if not (Config and Config.plugins) then
+    return
+  end
+  local missing = 0
+  for _, plugin in pairs(Config.plugins) do
+    if not plugin._.installed and plugin._.cond ~= false then
+      missing = missing + 1
+    end
+  end
+  if missing > 0 then
+    vim.notify(
+      ("Nimble Vim: %d plugin%s could not be downloaded (no network?). Run :Lazy install when you are online."):format(
+        missing,
+        missing == 1 and "" or "s"
+      ),
+      vim.log.levels.WARN
+    )
+  end
+end
+
 ---@param opts? nimblevim.Config
 function M.setup(opts)
   M.config = vim.tbl_deep_extend("force", defaults, opts or {})
+  report_missing()
 
   require("nimblevim.config.options").setup()
   require("nimblevim.config.autocmds").setup()

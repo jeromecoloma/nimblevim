@@ -1,0 +1,159 @@
+
+snippet test "it()"
+	it('${0}', function () {
+		// Arrange
+
+		// Act
+
+		// Assert
+
+	});
+
+snippet #[Validate] "#[Validate]"
+	#[Validate('${1:required}$0')]
+
+snippet #[Title] "#[Title]"
+	#[Title('$0')]
+
+snippet #[On] "#[On]"
+	#[On('$0')]
+
+snippet prof "protected method"
+	protected function ${0}
+
+snippet pubf "public method"
+	public function ${0}
+
+snippet pubsf "public static method"
+	public static function ${0}
+
+snippet __construct "__construct ()"
+	public function __construct() 
+	{
+		$0
+	}
+
+snippet mount "public function mount"
+	public function mount()
+	{
+		${0}
+	}
+
+snippet index "public function index"
+	public function index()
+	{
+		${0}
+	}
+
+snippet belongsTo "function ():BelongsTo"
+	public function $1(): BelongsTo
+	{
+		return \$this->belongsTo($0::class);
+	}
+
+snippet getFilters "protected function getFilters"
+	protected function getFilters(): ?array
+	{
+		return [
+			${0}
+		];
+	}
+
+snippet getTablePage "protected function getTablePage"
+	protected function getTablePage(): string
+	{
+		return ${0};
+	}
+
+snippet getNavigationBadge "public static function getNavigationBadge"
+	public static function getNavigationBadge(): ?string
+	{
+		return '${0}';
+	}
+
+snippet getNavigationBadgeColor "public static function getNavigationBadgeColor"
+	public static function getNavigationBadgeColor(): string|array|null
+	{
+		return ${0:parent::getNavigationBadgeColor()};
+	}
+
+snippet getGlobalSearchResultDetails "public static function getGlobalSearchResultDetails"
+	public static function getGlobalSearchResultDetails(Model \$record): array
+	{
+		return ${1:[
+			${0}
+		]};
+	}
+
+snippet color "->color() Filament Table Column"
+	->color(function (\$state) {
+		return \$state->getColor();
+	})
+
+snippet canAccessPanel "public function canAccessPanel"
+	public function canAccessPanel(Panel \$panel): bool
+	{
+		${0}
+	}
+
+snippet mutateFormDataBeforeSave "protected function mutateFormDataBeforeSave"
+	protected function mutateFormDataBeforeSave(array \$data): array
+	{
+		\$data['$1'] = $2;
+	 
+		return $0\$data;
+	}
+
+snippet $pollingInterval "$pollingInterval"
+	protected static ?string \$pollingInterval = '${0:1s}';
+
+snippet $columnSpan "$columnSpan"
+	protected int | string | array \$columnSpan = '${0:full}';
+
+snippet $navigationGroup "$navigationGroup"
+	protected static ?string \$navigationGroup = '${0}';
+
+snippet $recordTitleAttribute "$recordTitleAttribute"
+	protected static ?string \$recordTitleAttribute = '${0}';
+
+snippet $fillable "$fillable"
+	protected \$fillable = [
+		'$0'
+	];
+
+# snippet pubsf "public static method"
+# 	public static function ${1}(${2}): $3
+# 	{
+# 		${0}
+# 	}
+
+# snippet pubf "public method"
+# 	public function ${1}(${2}): $3
+# 	{
+# 		${0}
+# 	}
+
+# snippet prof "protected method"
+# 	protected function ${1}(${2}): $3
+# 	{
+# 		${0}
+# 	}
+
+# snippet prif "private method"
+# 	private function ${1}(${2}): $3
+# 	{
+# 		${0}
+# 	}
+
+# snippet testt "test method (prefix)"
+# 	public function test_${1}()
+# 	{
+# 		${0}
+# 	}
+
+# snippet testa "test method (annotation)"
+# 	/** @test */
+# 	public function ${1}()
+# 	{
+# 		${0}
+# 	}

@@ -1,0 +1,4 @@
+#!/usr/bin/env php
+<?php
+
+// Marks this folder as a Laravel project for blade-nav. Nothing runs it.

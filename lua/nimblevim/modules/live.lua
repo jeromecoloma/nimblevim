@@ -41,9 +41,22 @@ local function add(ids)
   for _, id in ipairs(ids) do
     wanted[id] = true
   end
+  -- A plugin named by several modules carries the tag of the last one merged, so each fragment is looked at.
+  local function is_wanted(plugin)
+    if wanted[plugin.nimblevim_module] then
+      return true
+    end
+    for _, fid in ipairs(plugin._.frags or {}) do
+      local frag = Config.spec.meta.fragments:get(fid)
+      if frag and wanted[frag.spec.nimblevim_module] then
+        return true
+      end
+    end
+    return false
+  end
   local start = {}
   for _, plugin in pairs(Config.plugins) do
-    if wanted[plugin.nimblevim_module] and not plugin._.loaded then
+    if not plugin._.loaded and is_wanted(plugin) then
       start[#start + 1] = plugin
     end
   end

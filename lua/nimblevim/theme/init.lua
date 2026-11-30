@@ -1,0 +1,190 @@
+-- The interim colour scheme: tokyonight with the user's tweaks, until the Nimble theme is built.
+local M = {}
+
+M.colorscheme = "tokyonight"
+
+local function on_colors(colors)
+  colors.gitSigns = {
+    add = colors.teal,
+    change = colors.purple,
+    delete = colors.red,
+  }
+end
+
+local function on_highlights(hl, c)
+  local util = require("tokyonight.util")
+  local prompt = "#2d3149"
+  local darkest = util.darken(c.bg_dark, 0.85, "#000000")
+
+  hl.BufferlineInactive = {
+    bg = c.bg_dark,
+  }
+  hl.BufferlineActiveSeparator = {
+    bg = c.bg,
+    fg = darkest,
+  }
+  hl.BufferlineInactiveSeparator = {
+    bg = c.bg_dark,
+    fg = darkest,
+  }
+
+  hl.NeoTreeFileNameOpened = {
+    fg = c.orange,
+  }
+
+  hl.GitSignsCurrentLineBlame = {
+    fg = c.fg_gutter,
+  }
+
+  -- Tabs
+  hl.TabActive = {
+    bg = c.bg,
+  }
+  hl.TabActiveSeparator = {
+    bg = c.bg,
+    fg = darkest,
+  }
+  hl.TabInactive = {
+    bg = c.bg_dark,
+  }
+  hl.TabInactiveSeparator = {
+    bg = c.bg_dark,
+    fg = darkest,
+  }
+
+  hl.SidebarTabActive = {
+    bg = c.bg_dark,
+  }
+  hl.SidebarTabActiveSeparator = {
+    bg = c.bg_dark,
+    fg = darkest,
+  }
+  hl.SidebarTabInactive = {
+    bg = util.darken(c.bg_dark, 0.75, "#000000"),
+    fg = c.comment,
+  }
+  hl.SidebarTabInactiveSeparator = {
+    bg = util.darken(c.bg_dark, 0.75, "#000000"),
+    fg = darkest,
+  }
+
+  hl.StatusLine = {
+    bg = darkest,
+    fg = c.fg_dark,
+  }
+  hl.StatusLineComment = {
+    bg = darkest,
+    fg = c.comment,
+  }
+
+  hl.LineNrAbove = {
+    fg = c.fg_gutter,
+  }
+  hl.LineNr = {
+    fg = util.lighten(c.fg_gutter, 0.7),
+  }
+  hl.LineNrBelow = {
+    fg = c.fg_gutter,
+  }
+
+  hl.MsgArea = {
+    bg = darkest,
+  }
+
+  -- Spelling
+  hl.SpellBad = {
+    undercurl = true,
+    sp = "#7F3A43",
+  }
+
+  -- Telescope
+  hl.TelescopeNormal = {
+    bg = c.bg_dark,
+    fg = c.fg_dark,
+  }
+  hl.TelescopeBorder = {
+    bg = c.bg_dark,
+    fg = c.bg_dark,
+  }
+  hl.TelescopePromptNormal = {
+    bg = prompt,
+  }
+  hl.TelescopePromptBorder = {
+    bg = prompt,
+    fg = prompt,
+  }
+  hl.TelescopePromptTitle = {
+    bg = c.bg,
+    fg = c.fg_dark,
+  }
+  hl.TelescopePreviewTitle = {
+    bg = c.bg_dark,
+    fg = c.bg_dark,
+  }
+  hl.TelescopeResultsTitle = {
+    bg = c.bg_dark,
+    fg = c.bg_dark,
+  }
+
+  -- Indent
+  hl.IblIndent = {
+    fg = c.bg_highlight,
+  }
+  hl.IblScope = {
+    fg = util.lighten(c.bg_highlight, 0.95),
+  }
+
+  -- Floaterm
+  hl.Floaterm = {
+    bg = prompt,
+  }
+  hl.FloatermBorder = {
+    bg = prompt,
+    fg = prompt,
+  }
+
+  -- Copilot
+  hl.CopilotSuggestion = {
+    fg = c.comment,
+  }
+
+  -- NvimTree
+  hl.NvimTreeIndentMarker = {
+    fg = c.bg_highlight,
+  }
+  hl.NvimTreeOpenedFile = {
+    fg = c.fg,
+    bold = true,
+  }
+  hl.NvimTreeNormal = {
+    bg = darkest,
+  }
+  hl.NvimTreeNormalNC = {
+    bg = darkest,
+  }
+  hl.NvimTreeWinSeparator = {
+    fg = darkest,
+    bg = darkest,
+  }
+end
+
+-- A fresh spec on every call: lazy.nvim re-reads the plugin list when a module is switched on.
+-- Its priority is above nimblevim's, so it loads first and lua/user/options.lua can still pick another scheme.
+function M.spec()
+  return {
+    "folke/tokyonight.nvim",
+    lazy = false,
+    priority = 20000,
+    opts = {
+      style = "moon",
+      on_colors = on_colors,
+      on_highlights = on_highlights,
+    },
+    config = function(_, opts)
+      require("tokyonight").setup(opts)
+      vim.cmd.colorscheme(M.colorscheme)
+    end,
+  }
+end
+
+return M

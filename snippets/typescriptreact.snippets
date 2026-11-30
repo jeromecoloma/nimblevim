@@ -1,0 +1,27 @@
+snippet sfc "React Single File Component"
+
+    const ${1:${TM_FILENAME_BASE}} = () => {
+        return (
+            <div>${0:${TM_FILENAME_BASE}}</div>
+        );
+    };
+    export default ${1:${TM_FILENAME_BASE}};
+
+snippet rfc "Typescript React component"
+    export default function ${1:${TM_FILENAME_BASE}}() {
+        return (
+            <div>
+                $0
+            </div>
+        );
+    };
+
+snippet rafce "React Arrow Function Export Component"
+    import React from 'react';
+
+    const ${1:${TM_FILENAME_BASE}} = () => {
+        return (
+            <div>${1:${TM_FILENAME_BASE}}</div>
+        );
+    };
+    export default ${1:${TM_FILENAME_BASE}};

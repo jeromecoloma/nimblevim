@@ -1,0 +1,80 @@
+
+snippet @vite "@vite()"
+	@vite(${0:'$1'})
+
+snippet @foreach "@foreach()"
+	@foreach($1)
+		$0
+	@endforeach
+
+snippet <x-app-layout "<x-app-layout/>"
+	<x-app-layout>
+		$0
+	</x-app-layout>
+
+snippet <x-input-error "<x-input-error>"
+	<x-input-error :messages="${3:\$errors->get(${2:'$0'})}" />
+
+snippet <x-primary-button "<x-primary-button>"
+	<x-primary-button>{{ $0 }}</x-primary-button>
+
+snippet <x-nav-link "<x-nav-link>"
+	<x-nav-link :href="${1:route('$2')}" :active="request()->routeIs(${3})" wire:navigate>
+		${0}
+	</x-nav-link>
+
+snippet <x-responsive-nav-link "<x-responsive-nav-link>"
+	<x-responsive-nav-link :href="${1:route('$2')}" :active="request()->routeIs(${3})" wire:navigate>
+		$0
+	</x-responsive-nav-link>
+
+snippet wire:model "wire:model"
+	wire:model="$0"
+
+snippet wire:key "wire:key"
+	wire:key="${0:{{ $1 }}}"
+
+snippet :active ":active"
+	:active="request()->routeIs($0)"
+
+snippet wire:nav "wire:navigate"
+	wire:navigate
+
+snippet wire:loading "wire:loading"
+	wire:loading
+
+snippet wire:loading.flex "wire:loading.flex"
+	wire:loading.flex
+
+
+snippet #[Validate] "#[Validate]"
+	#[Validate('${1:required}$0')]
+
+snippet #[Title] "#[Title]"
+	#[Title('$0')]
+
+snippet #[On] "#[On]"
+	#[On('$0')]
+
+snippet ::se "<!-- [start::end] -->"
+	<!-- [$1] ::start -->
+	<!-- [$1] ::end -->
+
+snippet ::start "<!-- [start] -->"
+	<!-- [$0] ::start -->
+
+snippet ::end "<!-- [end] -->"
+	<!-- [$0] ::end -->
+
+snippet pubf "public method"
+	public function $1(): void
+	{
+		$0
+	}
+
+snippet mount "public function mount"
+	public function mount()
+	{
+		${0}
+	}
+

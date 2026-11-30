@@ -1,0 +1,6 @@
+{
+  "modules": {
+    "editor.lsp": false,
+    "ui.messages": false
+  }
+}

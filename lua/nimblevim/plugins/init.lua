@@ -2,4 +2,4 @@
 -- switch-offs are finished here first and a module switched off last session is not loaded.
 local modules = require("nimblevim.modules")
 modules.finish_pending()
-return modules.spec()
+return { require("nimblevim.theme").spec(), unpack(modules.spec()) }

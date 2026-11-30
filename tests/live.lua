@@ -54,6 +54,12 @@ if not session then
 
   local user = dir .. "/config/nimble/lua/user"
   vim.fn.mkdir(user, "p")
+  -- Nimble Vim's own modules start off, so nothing is cloned from the network.
+  local off = {}
+  for _, path in ipairs(vim.fn.glob(root .. "/lua/nimblevim/modules/*/*.lua", true, true)) do
+    off[vim.fn.fnamemodify(path, ":h:t") .. "." .. vim.fn.fnamemodify(path, ":t:r")] = false
+  end
+  vim.fn.writefile({ vim.json.encode({ modules = off }) }, dir .. "/config/nimble/nimble.json")
   vim.fn.writefile({
     'return { { "n", "<leader>zu", "<cmd>let g:nimblevim_user_zu = 1<cr>", desc = "User zu" } }',
   }, user .. "/keys.lua")
@@ -101,6 +107,12 @@ end
 
 vim.opt.rtp:prepend(vim.env.LAZY_PATH)
 vim.g.mapleader = " "
+-- The real colour scheme would be cloned from the network.
+package.loaded["nimblevim.theme"] = {
+  spec = function()
+    return {}
+  end,
+}
 require("lazy").setup({
   spec = {
     { dir = root, name = "nimblevim", lazy = false, priority = 10000, opts = {}, import = "nimblevim.plugins" },
@@ -114,13 +126,23 @@ local Config = require("lazy.core.config")
 local modules = require("nimblevim.modules")
 local state = require("nimblevim.state")
 
+-- nimble.json without the stored switch-offs of Nimble Vim's own modules.
 local function on_disk()
   local f = io.open(state.path(), "r")
   local text = f and f:read("*a") or ""
   if f then
     f:close()
   end
-  return text, vim.trim(text) == "" and {} or vim.json.decode(text)
+  local data = vim.trim(text) == "" and {} or vim.json.decode(text)
+  for id, value in pairs(data.modules or {}) do
+    if not vim.startswith(id, "demo.") and value == false then
+      data.modules[id] = nil
+    end
+  end
+  if data.modules and vim.tbl_isempty(data.modules) then
+    data.modules = nil
+  end
+  return text, data
 end
 local function demo_key()
   return vim.fn.maparg(" zl", "n", false, true).desc
