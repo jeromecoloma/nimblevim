@@ -39,7 +39,7 @@ p.faint = mix(p.muted, p.bg, 0.4) -- not text: list chars, non-text, fold filler
 -- More syntax.
 p.constant = mix(p.number, p.error, 0.5) -- constants, builtins, escapes
 p.param = mix(p.constant, p.fg, 0.5) -- parameters
-p.property = mix(p.func, p.fg, 0.45) -- fields and properties
+p.property = mix(p.leaf, p.type, 0.5) -- fields and properties: teal
 p.operator = mix(p.fg, p.muted, 0.55) -- operators and punctuation
 
 -- Diagnostics.
@@ -65,7 +65,7 @@ p.diff_text = mix(p.git_change, p.bg, 0.3)
 
 -- Backgrounds that text sits on.
 p.selection = mix(p.func, p.bg, 0.2)
-p.search = mix(p.number, p.bg, 0.22)
+p.search = mix(p.number, p.bg, 0.4)
 p.cursor_line = mix(p.line, p.bg, 0.35)
 
 -- p.mix(a, b, amount) for a shade of your own; kept out of pairs(p), which holds only colours.

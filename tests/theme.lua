@@ -173,7 +173,7 @@ at_least(
   { "selection", "cursor_line", "line", "diff_add", "diff_change", "diff_delete" },
   "text on highlights"
 )
-at_least(4.5, { "fg" }, { "search" }, "text on search")
+at_least(4.5, { "fg_bright" }, { "search" }, "text on search")
 at_least(4.5, { "fg", "func", "leaf", "type", "number" }, { "diff_text" }, "text on changed text")
 at_least(4.5, { "bg_deep" }, { "number", "constant", "error" }, "dark text on current search, substitute, todo")
 local order = {}

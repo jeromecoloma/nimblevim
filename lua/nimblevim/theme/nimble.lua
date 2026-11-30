@@ -41,7 +41,7 @@ function M.groups(p)
     VertSplit = "WinSeparator",
     Visual = { bg = p.selection },
     VisualNOS = "Visual",
-    Search = { fg = p.fg, bg = p.search },
+    Search = { fg = p.fg_bright, bg = p.search },
     CurSearch = { fg = p.bg_deep, bg = p.number, bold = true },
     IncSearch = { fg = p.bg_deep, bg = p.constant },
     Substitute = { fg = p.bg_deep, bg = p.error },
