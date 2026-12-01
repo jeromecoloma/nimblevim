@@ -11,10 +11,25 @@ local function editing(win)
 end
 
 -- 'cursorline' on in the current window, off in the other editing windows of the tab page. A
--- 'cursorline' switched off for all windows (lua/user/options.lua) is left alone.
+-- 'cursorline' switched off for all windows (lua/user/options.lua) is left alone. A plugin's
+-- buffer that takes over a split just made (fugitive's :Git) gives the band back to the window
+-- before it, which the split took it from for a moment.
 function M.follow()
   local cur = vim.api.nvim_get_current_win()
-  if not vim.go.cursorline or not editing(cur) then
+  if not vim.go.cursorline then
+    return
+  end
+  if not editing(cur) then
+    local prev = vim.fn.win_getid(vim.fn.winnr("#"))
+    if prev == 0 or prev == cur or not editing(prev) then
+      return
+    end
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if editing(win) and vim.wo[win].cursorline then
+        return
+      end
+    end
+    vim.api.nvim_set_option_value("cursorline", true, { scope = "local", win = prev })
     return
   end
   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
