@@ -63,6 +63,16 @@ return {
               },
               opts = { skip = true },
             },
+            -- "recording @q" shows in the top bar while ui.statusline is on.
+            {
+              filter = {
+                event = "msg_showmode",
+                cond = function()
+                  return require("nimblevim.ui.bar").show.status
+                end,
+              },
+              opts = { skip = true },
+            },
             { view = "mini", filter = { event = "msg_showmode" } },
             { filter = { event = "notify", find = "No information available" } },
           },

@@ -181,7 +181,10 @@ function M.setup()
   opt.redrawtime = 10000
   opt.exrc = true
   opt.secure = true
-  opt.laststatus = 3
+  -- One bar at the top (ui/bar.lua sets 'tabline'), no status line at the bottom. A window with
+  -- another below it still gets a status line: a blank band.
+  opt.laststatus = 0
+  opt.statusline = " "
 
   require("nimblevim.theme").setup()
   require("nimblevim.ui.band").setup()

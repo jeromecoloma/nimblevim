@@ -3,10 +3,8 @@
 -- and ui.messages off, so the status line parts that read them must cope.
 
 -- What a screen shows, read by the test and by the second nvim alike.
-local function statusline()
-  local win = vim.api.nvim_get_current_win()
-  local stl = vim.wo[win].statusline ~= "" and vim.wo[win].statusline or vim.go.statusline
-  return vim.api.nvim_eval_statusline(stl, { winid = win }).str
+local function topbar()
+  return vim.o.tabline ~= "" and vim.api.nvim_eval_statusline(vim.o.tabline, { use_tabline = true }).str or ""
 end
 
 local function winbar()
@@ -69,7 +67,7 @@ if vim.env.LOOK_PROBE_OUT then
   local file = vim.api.nvim_buf_get_name(buf) ~= ""
   if file then
     vim.wait(5000, function()
-      return statusline():find("probe.lua", 1, true)
+      return topbar():find("probe.lua", 1, true)
         and winbar():find("probe.lua", 1, true)
         and has_group(buf, "ff0000")
         and has_group(buf, "^rainbow")
@@ -94,7 +92,7 @@ if vim.env.LOOK_PROBE_OUT then
       sizes = sizes,
       leaf = leaf,
       colors = vim.g.colors_name,
-      statusline = statusline(),
+      bar = topbar(),
       winbar = winbar(),
       colour = file and has_group(buf, "ff0000"),
       rainbow = file and has_group(buf, "^rainbow"),
@@ -129,7 +127,6 @@ local LOOK = {
   "ui.illuminate",
 }
 local PLUGINS = {
-  ["ui.statusline"] = "lualine.nvim",
   ["ui.dashboard"] = "alpha-nvim",
   ["ui.breadcrumbs"] = "dropbar.nvim",
   ["ui.scrollbar"] = "nvim-scrollbar",
@@ -171,18 +168,26 @@ local function on(id)
     vim.list_contains(messages, "Nimble Vim: " .. id .. " is on"),
     vim.inspect(messages)
   )
-  t.check(PLUGINS[id] .. " is loaded", (Config.plugins[PLUGINS[id]] or { _ = {} })._.loaded ~= nil)
+  if PLUGINS[id] then
+    t.check(PLUGINS[id] .. " is loaded", (Config.plugins[PLUGINS[id]] or { _ = {} })._.loaded ~= nil)
+  end
 end
 
+t.check(
+  "with ui.statusline off the top bar shows the files and no mode",
+  topbar():find("probe.lua", 1, true) and not topbar():find("NORMAL", 1, true),
+  topbar()
+)
 on("ui.statusline")
 t.check(
-  "the status line shows the mode and the file",
+  "the top bar shows the mode and the file",
   t.wait(3000, function()
-    local s = statusline()
+    local s = topbar()
     return s:find("NORMAL", 1, true) and s:find("probe.lua", 1, true)
   end),
-  statusline()
+  topbar()
 )
+t.check("no plugin draws a status line", vim.o.laststatus == 0 and vim.go.statusline == " ", vim.go.statusline)
 
 on("ui.breadcrumbs")
 t.check(
@@ -336,7 +341,7 @@ t.check(
   plain.alpha:find("Find files", 1, true) and plain.alpha:find("Recent files", 1, true),
   plain.alpha
 )
-t.check("the status line stays on", plain.laststatus == 3, vim.inspect(plain))
+t.check("no status line at the bottom", plain.laststatus == 0, vim.inspect(plain))
 
 -- The leaf: two sizes of block characters a terminal font has, the biggest that fits drawn.
 local art = require("nimblevim.theme.leaf")
@@ -397,8 +402,8 @@ t.check(
 local opened = start({ "probe.lua" })
 t.check("with a file there is no start screen", opened.alpha == vim.NIL, vim.inspect(opened))
 t.check(
-  "the status line shows the mode and the file from startup",
-  opened.statusline:find("NORMAL", 1, true) and opened.statusline:find("probe.lua", 1, true),
+  "the top bar shows the mode and the file from startup",
+  opened.bar:find("NORMAL", 1, true) and opened.bar:find("probe.lua", 1, true),
   vim.inspect(opened)
 )
 t.check("the winbar shows breadcrumbs from startup", opened.winbar:find("probe.lua", 1, true), opened.winbar)

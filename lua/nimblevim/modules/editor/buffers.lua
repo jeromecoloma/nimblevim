@@ -5,15 +5,6 @@ local function buffers(fn, ...)
   end
 end
 
--- A plugin first listed after startup (this module switched on live) loads at once, because
--- VeryLazy has already fired.
-local function now_if_live(spec)
-  if vim.v.vim_did_enter == 1 then
-    spec.lazy = false
-  end
-  return spec
-end
-
 return {
   id = "editor.buffers",
   name = "Buffer tabs and switching",
@@ -37,16 +28,6 @@ return {
   },
   plugins = function()
     return {
-      now_if_live({
-        "nvim-mini/mini.tabline",
-        event = "VeryLazy",
-        dependencies = { "nvim-tree/nvim-web-devicons" },
-        opts = {
-          format = function(buf, name)
-            return require("nimblevim.util.buffers").label(buf, name)
-          end,
-        },
-      }),
       {
         "nvim-tree/nvim-web-devicons",
         lazy = true,

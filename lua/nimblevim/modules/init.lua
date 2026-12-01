@@ -333,6 +333,8 @@ function M.enable(id)
     keys.apply(m.id)
   end
   keys.apply("user")
+  -- For core parts that show what a module owns, such as the top bar.
+  vim.api.nvim_exec_autocmds("User", { pattern = "NimbleModuleOn", data = { id = id }, modeline = false })
   return result(true, true, id .. " is on")
 end
 

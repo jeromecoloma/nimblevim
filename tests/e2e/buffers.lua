@@ -24,20 +24,20 @@ local function listed()
 end
 
 local function tabline()
-  return vim.api.nvim_eval_statusline(vim.o.tabline, { use_tabline = true }).str
+  return t.bar().text
 end
-t.check("the tab line is always shown", vim.o.showtabline == 2, vim.o.showtabline)
+t.check("the top bar is always shown", vim.o.showtabline == 2, vim.o.showtabline)
 local shown = tabline()
-local a, b, c = shown:find("¹", 1, true), shown:find("²", 1, true), shown:find("³", 1, true)
-t.check(
-  "the tab line numbers the buffers in order",
-  a and b and c and a < b and b < c and shown:find("one.txt", a, true) and shown:find("three.txt", c, true),
-  shown
-)
+local a, b, c =
+  shown:find("   1  one.txt   ", 1, true),
+  shown:find("   2  two.txt   ", 1, true),
+  shown:find("   3  three.txt   ", 1, true)
+t.check("the top bar numbers the buffers in order", a and b and c and a < b and b < c, shown)
+t.check("the current one is drawn as current", t.bar().at(c + 2) == "NimbleBarTabNumberCurrent", t.bar().at(c + 2))
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { "changed" })
-t.check("a changed buffer is marked", tabline():find("three.txt Δ", 1, true) ~= nil, tabline())
+t.check("a changed buffer is marked", tabline():find("three.txt ●", 1, true) ~= nil, tabline())
 vim.cmd("silent write")
-t.check("and unmarked once written", tabline():find("Δ", 1, true) == nil, tabline())
+t.check("and unmarked once written", tabline():find("●", 1, true) == nil, tabline())
 t.check("three buffers are open", listed() == 3, listed())
 
 t.keys("<leader>2")
@@ -66,7 +66,7 @@ t.check("<leader>q closes the buffer", not vim.api.nvim_buf_is_valid(two) or not
 t.check("<leader>q keeps the windows", #vim.api.nvim_tabpage_list_wins(0) == wins, #vim.api.nvim_tabpage_list_wins(0))
 t.check("two buffers are left", listed() == 2, listed())
 shown = tabline()
-t.check("the tab line numbers them again", shown:find("²", 1, true) < shown:find("three.txt", 1, true), shown)
+t.check("the top bar numbers them again", shown:find("   2  three.txt   ", 1, true) ~= nil, shown)
 t.keys("<leader>2")
 t.check("<leader>2 follows the new numbers", current() == "three", current())
 

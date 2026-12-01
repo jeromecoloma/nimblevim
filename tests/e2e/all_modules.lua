@@ -143,12 +143,12 @@ local WORKS = {
   ["editor.terminal"] = cmd("FloatermToggle"),
   ["editor.outline"] = cmd("Outline"),
   ["editor.buffers"] = function()
-    return vim.o.showtabline > 0 and vim.o.tabline ~= ""
+    return require("nimblevim.ui.bar").show.tabs and t.bar().text:find("   1  ", 1, true) ~= nil
   end,
   ["git.fugitive"] = cmd("Git"),
   ["git.diffview"] = cmd("DiffviewOpen"),
   ["ui.statusline"] = function()
-    return package.loaded["lualine"] ~= nil and vim.o.statusline:find("lualine", 1, true) ~= nil
+    return require("nimblevim.ui.bar").show.status and t.bar().text:find("NORMAL", 1, true) ~= nil
   end,
   ["ui.dashboard"] = cmd("Alpha"),
   ["ui.messages"] = function()

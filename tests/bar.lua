@@ -1,0 +1,389 @@
+-- Run with: make test
+-- The top bar (lua/nimblevim/ui/bar.lua) in every state of the BarStates drawing, and the width
+-- rules, on the pure layout function under nvim --clean.
+local root = vim.fn.getcwd()
+vim.opt.rtp:prepend(root)
+
+local function check(name, ok, detail)
+  if not ok then
+    io.stderr:write("FAIL " .. name .. (detail and (": " .. tostring(detail)) or "") .. "\n")
+    os.exit(1)
+  end
+  io.stdout:write("ok   " .. name .. "\n")
+end
+
+local bar = require("nimblevim.ui.bar")
+local p = require("nimblevim.theme.palette")
+vim.cmd.colorscheme("nimble")
+
+-- The cells of a layout: { char, group } per screen column, 1-based.
+local function cells(chunks)
+  local out = {}
+  for _, c in ipairs(chunks) do
+    for _, ch in ipairs(vim.fn.split(c[1], "\\zs")) do
+      out[#out + 1] = { ch = ch, group = c[2], buf = c.buf }
+    end
+  end
+  return out
+end
+
+local function text(chunks)
+  return bar.text(chunks)
+end
+
+-- The group of the cells first..last when they share one, else nil.
+local function group(chunks, first, last)
+  local all = cells(chunks)
+  local g = all[first] and all[first].group
+  for i = first, last or first do
+    if not all[i] or all[i].group ~= g then
+      return nil
+    end
+  end
+  return g
+end
+
+local function hex(name, attr)
+  local v = vim.api.nvim_get_hl(0, { name = name, link = false })[attr]
+  return v and ("#%06x"):format(v) or nil
+end
+
+local function tabs(names, current)
+  local out = {}
+  for i, name in ipairs(names) do
+    out[i] = { name = name, current = i == (current or 1), buf = 100 + i }
+  end
+  return out
+end
+
+local THREE = { "CartService.php", "web.php", "Product.php" }
+
+local function state(over)
+  local s = {
+    mode = "n",
+    recording = "",
+    tabs = tabs(THREE),
+    numbered = true,
+    errors = 0,
+    warnings = 0,
+    branch = "main",
+    changes = { added = 2, changed = 1, removed = 1 },
+    position = "26:9",
+  }
+  for k, v in pairs(over or {}) do
+    s[k] = v
+  end
+  return s
+end
+
+local LEFT = "  NORMAL     1  CartService.php      2  web.php      3  Product.php   "
+local RIGHT = "   main   +2 ~1 -1   26:9   "
+local function spaces(n)
+  return (" "):rep(n)
+end
+
+-- 1. Normal: the Edit drawing's row 1.
+local normal = bar.layout(state(), 150)
+check("normal: 150 cells", vim.api.nvim_strwidth(text(normal)) == 150, #text(normal))
+check("normal: text as drawn", text(normal) == LEFT .. spaces(52) .. RIGHT, "[" .. text(normal) .. "]")
+check("normal: the mode block is cols 1-10", group(normal, 1, 10) == "NimbleBarModeNormal")
+check("normal: the current tab is cols 11-34 on the editor background", group(normal, 11, 13) == "NimbleBarTabCurrent")
+check("normal: its number is leaf and bold", group(normal, 14) == "NimbleBarTabNumberCurrent")
+check("normal: its name is bright and bold", group(normal, 17, 31) == "NimbleBarTabCurrent" and group(normal, 32, 34))
+check(
+  "normal: the other tabs are muted",
+  group(normal, 35, 50) == "NimbleBarTab" and group(normal, 51, 70) == "NimbleBarTab"
+)
+check("normal: the fill is the bar", group(normal, 71, 125) == "NimbleBar")
+check(
+  "normal: the branch is at col 126",
+  text(normal):sub(126, 129) == "main" and group(normal, 126, 129) == "NimbleBarBranch"
+)
+check(
+  "normal: the counts are added, changed, removed",
+  group(normal, 133, 134) == "NimbleBarAdd"
+    and group(normal, 136, 137) == "NimbleBarChange"
+    and group(normal, 139, 140) == "NimbleBarDelete"
+)
+check(
+  "normal: the position ends 3 cells from the edge",
+  text(normal):sub(144, 147) == "26:9" and group(normal, 144, 147) == "NimbleBarPos"
+)
+check("normal: clicking a tab knows its buffer", cells(normal)[20].buf == 101 and cells(normal)[40].buf == 102)
+
+-- The groups have the drawn colours.
+check(
+  "NORMAL is #141b27 on leaf, bold",
+  hex("NimbleBarModeNormal", "bg") == p.leaf and hex("NimbleBarModeNormal", "fg") == p.bg_deep
+)
+check(
+  "the current tab sits on the editor background",
+  hex("NimbleBarTabCurrent", "bg") == p.bg and hex("NimbleBarTabCurrent", "fg") == p.fg_bright
+)
+check("its number is leaf", hex("NimbleBarTabNumberCurrent", "fg") == p.leaf)
+check("the bar is #141b27", hex("NimbleBar", "bg") == p.bg_deep and hex("NimbleBarTab", "fg") == p.muted)
+check(
+  "the counts are leaf, number, error",
+  hex("NimbleBarAdd", "fg") == p.leaf
+    and hex("NimbleBarChange", "fg") == p.number
+    and hex("NimbleBarDelete", "fg") == p.error
+)
+check("the position is text", hex("NimbleBarPos", "fg") == p.fg)
+
+-- 2. Insert.
+local insert = bar.layout(state({ mode = "i", position = "27:46" }), 150)
+check(
+  "insert: INSERT on func",
+  text(insert):sub(1, 10) == "  INSERT  " and group(insert, 1, 10) == "NimbleBarModeInsert"
+)
+check("insert: the position", vim.endswith(text(insert), "   27:46   ") and #text(insert) == 150)
+check("INSERT is func", hex("NimbleBarModeInsert", "bg") == p.func)
+
+-- 3. Visual: the position becomes the size of the selection.
+local visual = bar.layout(state({ mode = "V", position = bar.selection("V", 12, 5, 15, 5) }), 150)
+check(
+  "visual: VISUAL on keyword",
+  text(visual):sub(1, 10) == "  VISUAL  " and hex("NimbleBarModeVisual", "bg") == p.keyword
+)
+check(
+  "visual: 4 lines in place of the position",
+  vim.endswith(text(visual), "   main   +2 ~1 -1   4 lines   "),
+  text(visual)
+)
+check(
+  "a linewise selection counts lines",
+  bar.selection("V", 15, 1, 12, 9) == "4 lines" and bar.selection("V", 3, 1, 3, 1) == "1 line"
+)
+check("a charwise one over lines counts lines", bar.selection("v", 3, 1, 5, 2) == "3 lines")
+check(
+  "a charwise one on one line counts characters",
+  bar.selection("v", 3, 9, 3, 2) == "8 chars" and bar.selection("v", 3, 2, 3, 2) == "1 char"
+)
+check("a block is rows by columns", bar.selection("\22", 2, 4, 5, 9) == "4x6")
+check("select mode counts the same way", bar.selection("S", 1, 1, 2, 1) == "2 lines" and bar.mode("s") == "SELECT")
+
+-- 4. Recording into register q: after the mode block, before the tabs.
+local rec = bar.layout(state({ recording = "q" }), 150)
+check("recording: after the mode block", text(rec):sub(11, 28) == "   recording @q   ", text(rec))
+check(
+  "recording: in the error colour",
+  group(rec, 11, 28) == "NimbleBarRecording" and hex("NimbleBarRecording", "fg") == p.error
+)
+check("recording: the tabs follow", text(rec):sub(29, 52) == "   1  CartService.php   ")
+check("recording: still 150 cells, right group kept", #text(rec) == 150 and vim.endswith(text(rec), RIGHT))
+
+-- 5. Unsaved changes: a yellow dot after the name, inside the tab.
+local three = tabs(THREE)
+three[1].modified = true
+local unsaved = bar.layout(state({ tabs = three }), 150)
+check(
+  "unsaved: the dot follows the name",
+  text(unsaved):find("   1  CartService.php ●   ", 1, true) == 11,
+  text(unsaved)
+)
+local dot = vim.fn.strchars(LEFT:sub(1, 31)) + 2
+check(
+  "unsaved: the dot is number-coloured on the tab",
+  group(unsaved, dot) == "NimbleBarModifiedCurrent",
+  group(unsaved, dot)
+)
+check(
+  "and bold like the name",
+  hex("NimbleBarModifiedCurrent", "fg") == p.number
+    and vim.api.nvim_get_hl(0, { name = "NimbleBarModifiedCurrent" }).bold
+)
+three = tabs(THREE)
+three[2].modified = true
+check(
+  "an unsaved file that is not current gets the dot too",
+  text(bar.layout(state({ tabs = three }), 150)):find("2  web.php ●", 1, true)
+)
+
+-- 6. Errors and warnings in this file, before the branch.
+local diag = bar.layout(state({ errors = 2, warnings = 1 }), 150)
+local DIAG = "   2 errors  1 warning   main   +2 ~1 -1   26:9   "
+check("diagnostics: before the branch", vim.endswith(text(diag), DIAG), text(diag))
+local at = 150 - #DIAG + 4
+check(
+  "diagnostics: errors red, warnings number",
+  group(diag, at, at + 7) == "NimbleBarError" and group(diag, at + 10, at + 18) == "NimbleBarWarn"
+)
+check("diagnostics: colours", hex("NimbleBarError", "fg") == p.error and hex("NimbleBarWarn", "fg") == p.number)
+check(
+  "one error alone is singular",
+  vim.endswith(text(bar.layout(state({ errors = 1 }), 150)), "   1 error   main   +2 ~1 -1   26:9   ")
+)
+check(
+  "warnings alone",
+  vim.endswith(text(bar.layout(state({ warnings = 3 }), 150)), "   3 warnings   main   +2 ~1 -1   26:9   ")
+)
+
+-- 7. Eight open files: the three that do not fit collapse into +3.
+local EIGHT = {
+  "CartService.php",
+  "web.php",
+  "Product.php",
+  "Money.php",
+  "cart.ts",
+  "OrderService.php",
+  "Checkout.vue",
+  "routes.php",
+}
+local eight = bar.layout(state({ tabs = tabs(EIGHT) }), 150)
+local shown = LEFT .. "   4  Money.php      5  cart.ts      +3   "
+check("eight files: tabs 1-5 then +3", vim.startswith(text(eight), shown), text(eight))
+check(
+  "eight files: +3 is text colour",
+  group(eight, #shown - 4, #shown - 3) == "NimbleBarMore" and hex("NimbleBarMore", "fg") == p.fg
+)
+check("eight files: the right group stays", vim.endswith(text(eight), RIGHT) and #text(eight) == 150)
+local late = bar.layout(state({ tabs = tabs(EIGHT, 8) }), 150)
+check(
+  "the current file stays in view when it is past the fit",
+  text(late):find("8  routes.php", 1, true) and text(late):find("+", 1, true),
+  text(late)
+)
+check(
+  "the run that holds it starts as far left as fits",
+  not text(late):find("   1  ", 1, true) and text(late):find("+", 1, true) > text(late):find("routes.php", 1, true)
+)
+
+-- 8. 80 columns: the branch and change counts go first, the position stays.
+local narrow = bar.layout(state(), 80)
+check(
+  "80 columns: mode, three tabs and the position, exactly",
+  text(narrow) == LEFT .. "   26:9   ",
+  "[" .. text(narrow) .. "]"
+)
+local narrow_diag = bar.layout(state({ errors = 2 }), 80)
+check(
+  "80 columns: diagnostics go after the branch and counts",
+  text(narrow_diag) == LEFT .. "   26:9   ",
+  text(narrow_diag)
+)
+local mid = bar.layout(state(), 87)
+check("the counts go before the branch", text(mid) == LEFT .. "   main   26:9   ", text(mid))
+local tight = bar.layout(state(), 60)
+check(
+  "then the tabs fold into +N",
+  text(tight):find("1  CartService.php", 1, true)
+    and text(tight):find("+2", 1, true)
+    and vim.endswith(text(tight), "26:9   "),
+  text(tight)
+)
+check("still exactly the width", vim.api.nvim_strwidth(text(tight)) == 60)
+local tiny = bar.layout(state(), 34)
+check(
+  "then only the current tab, its name cut",
+  vim.api.nvim_strwidth(text(tiny)) == 34 and text(tiny):find("…", 1, true) and vim.endswith(text(tiny), "26:9   "),
+  text(tiny)
+)
+check(
+  "narrower than the mode and the position: cut at the edge",
+  vim.api.nvim_strwidth(text(bar.layout(state(), 12))) == 12
+)
+
+-- The modes drawn in other screens and the ones not drawn.
+check("COMMAND (Cmdline) on number", bar.mode("c") == "COMMAND" and hex("NimbleBarModeCommand", "bg") == p.number)
+local cmd = bar.layout(state({ mode = "c" }), 150)
+check(
+  "the COMMAND block is 11 cells and pushes the tabs",
+  text(cmd):sub(1, 11) == "  COMMAND  " and text(cmd):sub(12, 14) == "   "
+)
+check(
+  "REPLACE on error",
+  select(2, bar.mode("Rv")) == "NimbleBarModeReplace" and hex("NimbleBarModeReplace", "bg") == p.error
+)
+check("TERMINAL on type", bar.mode("t") == "TERMINAL" and hex("NimbleBarModeTerminal", "bg") == p.type)
+check("operator pending and terminal-normal are NORMAL", bar.mode("no") == "NORMAL" and bar.mode("nt") == "NORMAL")
+
+-- Parts that are off or empty.
+local quiet = bar.layout(state({ branch = nil, changes = { added = 0, changed = 0, removed = 0 } }), 150)
+check("no branch and no changes: only the position on the right", vim.endswith(text(quiet), "   26:9   "), text(quiet))
+local some = bar.layout(state({ changes = { added = 3, changed = 0, removed = 0 } }), 150)
+check("only the counts that are not zero", vim.endswith(text(some), "   main   +3   26:9   "), text(some))
+local no_status = bar.layout({ tabs = tabs(THREE), numbered = true }, 150)
+check(
+  "ui.statusline off: tabs only",
+  vim.startswith(text(no_status), "   1  CartService.php   ") and vim.trim(text(no_status)):find("Product.php$")
+)
+local no_tabs = bar.layout(state({ tabs = { { name = "CartService.php", current = true } }, numbered = false }), 150)
+check(
+  "editor.buffers off: the current file without a number",
+  text(no_tabs):sub(11, 31) == "   CartService.php   ",
+  text(no_tabs)
+)
+check(
+  "no files: mode, fill, right group",
+  text(bar.layout(state({ tabs = {} }), 150)) == "  NORMAL  " .. spaces(112) .. RIGHT
+)
+local pct = bar.layout(state({ tabs = tabs({ "100%.txt" }) }), 150)
+check("render-safe names: layout keeps the % as text", text(pct):find("100%.txt", 1, true))
+
+-- render(): the 'tabline' string in a real editor (nvim --clean, so util/buffers and no modules).
+bar.show.status, bar.show.tabs = true, true
+local dir = vim.fn.tempname()
+vim.fn.mkdir(dir .. "/a", "p")
+vim.fn.mkdir(dir .. "/b", "p")
+vim.cmd.edit(dir .. "/a/same.txt")
+vim.cmd.edit(dir .. "/b/same.txt")
+vim.cmd.edit(vim.fn.fnameescape(dir .. "/50%.txt"))
+vim.o.columns = 150
+local function eval()
+  return vim.api.nvim_eval_statusline(bar.render(), { use_tabline = true, highlights = true, maxwidth = 150 })
+end
+local res = eval()
+check("render: as wide as the screen", res.width == 150, res.width)
+check(
+  "render: files with one name show their folder",
+  res.str:find("1  a/same.txt", 1, true) and res.str:find("2  b/same.txt", 1, true),
+  res.str
+)
+check("render: a % in a name is shown as is", res.str:find("3  50%.txt", 1, true), res.str)
+check(
+  "render: NORMAL and the position",
+  vim.startswith(res.str, "  NORMAL  ") and vim.endswith(res.str, "   1:1   "),
+  res.str
+)
+check("render: highlights start with the mode block", res.highlights[1].group == "NimbleBarModeNormal")
+check(
+  "render: click labels name the buffer",
+  bar.render():find("%%" .. vim.fn.bufnr(dir .. "/a/same.txt") .. "@v:lua.NimbleBarClick@") ~= nil
+)
+_G.NimbleBarClick(vim.fn.bufnr(dir .. "/a/same.txt"))
+check("clicking a tab shows that file", vim.api.nvim_get_current_buf() == vim.fn.bufnr(dir .. "/a/same.txt"))
+eval()
+vim.cmd("enew")
+vim.bo.buflisted = false
+check("a buffer that is not a file keeps the last file current", eval().str:find("1  a/same.txt", 1, true) ~= nil)
+local cur = vim.iter(eval().highlights):find(function(h)
+  return h.group == "NimbleBarTabNumberCurrent"
+end)
+check("and draws it as the current tab", cur and eval().str:sub(cur.start + 1, cur.start + 1) == "1", vim.inspect(cur))
+vim.cmd("buffer " .. vim.fn.bufnr(dir .. "/b/same.txt"))
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "one", "two", "three", "four" })
+vim.cmd("normal! ggVjj")
+check(
+  "render: VISUAL with the line count",
+  vim.startswith(eval().str, "  VISUAL  ") and vim.endswith(eval().str, "   3 lines   "),
+  eval().str
+)
+vim.cmd("normal! \27")
+check("render: the unsaved dot", eval().str:find("b/same.txt ●", 1, true) ~= nil, eval().str)
+vim.diagnostic.set(vim.api.nvim_create_namespace("bar_test"), 0, {
+  { lnum = 0, col = 0, message = "x", severity = vim.diagnostic.severity.ERROR },
+  { lnum = 1, col = 0, message = "y", severity = vim.diagnostic.severity.WARN },
+})
+check("render: this file's errors and warnings", eval().str:find("1 error  1 warning", 1, true) ~= nil, eval().str)
+vim.b.gitsigns_head = "main"
+vim.b.gitsigns_status_dict = { added = 2, changed = 1, removed = 0 }
+check("render: gitsigns' branch and counts", eval().str:find("main   +2 ~1   ", 1, true) ~= nil, eval().str)
+bar.show.status = false
+check("render: ui.statusline off shows no mode", not eval().str:find("NORMAL", 1, true))
+bar.show.tabs = false
+check("render: editor.buffers off shows only this file", vim.trim(eval().str) == "same.txt ●", eval().str)
+bar.show.status, bar.show.tabs = true, true
+
+-- Under another scheme the bar groups follow their links.
+vim.cmd.colorscheme("default")
+check("under another scheme the mode block keeps a colour", hex("NimbleBarModeNormal", "bg") ~= nil)

@@ -42,7 +42,7 @@ Optional. Nimble Vim works without them:
 
 The AI modules also need an account with their service: `ai.copilot` a GitHub Copilot subscription (sign in with `:Copilot setup`), `ai.sidekick` and `ai.claudecode` the AI tool you use.
 
-Mason installs the language servers and formatters itself, Intelephense (the PHP language server) among them. A Nerd Font in your terminal shows the icons in the file tree, tabs and status line; without one they show as boxes.
+Mason installs the language servers and formatters itself, Intelephense (the PHP language server) among them. A Nerd Font in your terminal shows the icons in the file tree; without one they show as boxes.
 
 Health (`,m` then `5`, or `:checkhealth nimblevim`) lists what is missing for the modules you have on.
 
@@ -426,7 +426,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `editor.editing` | on | Comment, surround, pairs, split and join | ts-comments, nvim-surround, nvim-autopairs, treesj |
 | `editor.jump` | on | Jump anywhere on screen (`s`, `S`) | leap.nvim |
 | `editor.multicursor` | on | Multi-cursor on the word, the selection or a pattern, with a menu of its keys | multicursors.nvim (Nimble Vim's fork), hydra.nvim |
-| `editor.buffers` | on | Buffer tabs, go to buffer N, next and previous, close buffers | mini.tabline, cybu, mini.bufremove |
+| `editor.buffers` | on | Numbered files in the top bar, go to buffer N, next and previous, close buffers | cybu, mini.bufremove |
 | `editor.session` | on | Saves the open files of a folder when you quit; the start screen or `:NimbleSession` brings them back | Neovim's own `:mksession` |
 | `editor.terminal` | on | Floating terminal | vim-floaterm |
 | `editor.outline` | on | Outline sidebar | outline.nvim |
@@ -444,7 +444,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `git.signs` | on | Change markers, preview, blame | gitsigns |
 | `git.fugitive` | off | Git commands (`:Git`, `:G`) | vim-fugitive |
 | `git.diffview` | off | Diff viewer (`:DiffviewOpen`, `:DiffviewFileHistory`) | diffview-plus.nvim |
-| `ui.statusline` | on | Status line | lualine |
+| `ui.statusline` | on | Status line: the mode, a macro being recorded, errors and warnings, branch, changes and position in the top bar; there is no bottom status line | none |
 | `ui.dashboard` | on | Start screen when Nimble Vim starts with no file | alpha-nvim |
 | `ui.indent` | on | Indent guides and scope, `ii` and `ai` | indent-blankline, mini.indentscope |
 | `ui.messages` | on | Message popups and history | noice |
@@ -585,6 +585,6 @@ The e2e tests run in their own folder (`${XDG_CACHE_HOME:-~/.cache}/nimblevim-e2
 - `lua/nimblevim/state.lua`: reads and writes `nimble.json`.
 - `lua/nimblevim/panel/`: the panel frame (`init.lua`) and one file per tab. `health.lua` beside it holds the checks the Health tab and `:checkhealth` share; `presets.lua` the built-in presets.
 - `lua/nimblevim/util/`: code modules share (finder pickers, LSP setup, Mason installs, tree-sitter).
-- `lua/nimblevim/theme/`: `palette.lua` (colours by role), `nimble.lua` (the scheme's groups), `plugins.lua` (each plugin's groups), `tokyonight.lua`, `leaf.lua` (the start screen's text-art leaf). `colors/nimble.lua` and `lua/lualine/themes/nimble.lua` load them.
+- `lua/nimblevim/theme/`: `palette.lua` (colours by role), `nimble.lua` (the scheme's groups), `plugins.lua` (each plugin's groups), `tokyonight.lua`, `leaf.lua` (the start screen's text-art leaf). `colors/nimble.lua` loads them.
 - `doc/nimblevim.txt`: the help file. `tests/docs.lua` checks that this README and the help file name the same commands, modules and keys as the code (add a key to a module and `make test` fails until the key table here lists it), and that `tests/linux/Dockerfile` installs exactly the Debian packages and the Neovim version the install steps name.
 - Language modules add their servers, formatters and parsers to the plugins `editor.lsp`, `editor.format` and `editor.syntax` own, through lazy.nvim's spec merging, so a language switched on live reaches them without a restart.
