@@ -241,7 +241,7 @@ function M.render(ctx)
     lines[#lines + 1] = {
       { label_cell(r.label), dim and "NimblePanelOff" or "NimblePanelKey" },
       { r.desc, dim and "NimblePanelOff" or nil },
-      right = { { tag(r), STATUS_HL[r.status] or "NimblePanelDim" } },
+      right = { { tag(r), STATUS_HL[r.status] or "NimblePanelDim", r.status == "" and "NimblePanelSelPlain" or nil } },
       item = item_of(r),
       search = table.concat({ r.label, r.lhs, r.desc, owner_name(r.owner) }, " "),
     }

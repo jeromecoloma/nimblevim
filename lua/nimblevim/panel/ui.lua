@@ -15,6 +15,7 @@ M.groups = {
   NimblePanelTabActive = "PmenuSel",
   NimblePanelCursorLine = "Visual",
   NimblePanelSel = "NimbleKeyTitle",
+  NimblePanelSelPlain = "NormalFloat",
   NimblePanelSelKey = "Special",
   NimblePanelHeading = "Title",
   NimblePanelField = "Normal",
