@@ -245,15 +245,20 @@ require("noice").cmd = noice_cmd
 -- The search count beside the line goes when H switches the highlight off, and Esc still clears a
 -- later count once H has switched it back on.
 local function count_shown()
-  local marks = vim.api.nvim_buf_get_extmarks(0, require("noice.config").ns, 0, -1, { details = true })
-  return vim.iter(marks):any(function(mark)
-    return mark[4].virt_text ~= nil
-  end)
+  return require("nimblevim.ui.search_count").text() ~= nil
 end
 vim.cmd("silent! %bwipeout!")
 sample("count.txt", { "tea one", "tea two", "tea three" })
 t.keys("/tea<cr>")
 t.check("a search shows its count", t.wait(3000, count_shown))
+t.check(
+  "and noice adds no count of its own",
+  not vim.iter(vim.api.nvim_buf_get_extmarks(0, require("noice.config").ns, 0, -1, { details = true })):any(
+    function(mark)
+      return mark[4].virt_text ~= nil
+    end
+  )
+)
 t.keys("H")
 t.check(
   "H takes the count away with the highlight",
