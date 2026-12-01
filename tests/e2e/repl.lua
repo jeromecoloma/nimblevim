@@ -1,9 +1,12 @@
 -- tools.repl switched on mid-session: iron.nvim installs and loads on the first key, each key reaches
--- it, and a real python3 (ipython when installed) runs the code sent to it. repl.json starts with
--- the module off.
+-- it, and a real python3 (ipython when installed) runs the code sent to it. The REPL is a split on
+-- the right as the Repl drawing shows it: title row, padding, transcript colours, key row.
+-- repl.json starts with the module off.
 local t = require("e2e.helper")
+local p = require("nimblevim.theme.palette")
 
 vim.o.swapfile = false
+vim.o.columns, vim.o.lines = 150, 42
 local Config = require("lazy.core.config")
 local modules = require("nimblevim.modules")
 
@@ -117,6 +120,78 @@ t.check(
 )
 t.check("the REPL is shown", shown())
 t.check("the cursor stays in the file", vim.api.nvim_get_current_buf() == src)
+
+-- The look: a split right of the file, 74 cells with its separator, the title row above it.
+local side = require("nimblevim.ui.termside")
+local sidebar = require("nimblevim.ui.sidebar")
+local replwin = vim.fn.bufwinid(first.bufnr)
+t.check("the REPL is a split, not a float", vim.api.nvim_win_get_config(replwin).relative == "")
+t.check(
+  "on the right half",
+  vim.api.nvim_win_get_position(replwin)[2] == 77 and vim.api.nvim_win_get_width(replwin) == 73,
+  vim.inspect({ vim.api.nvim_win_get_position(replwin), vim.api.nvim_win_get_width(replwin) })
+)
+t.check("the file keeps 76 cells", vim.api.nvim_win_get_width(0) == 76, vim.api.nvim_win_get_width(0))
+local parts = side.parts(replwin) or {}
+t.check("with a title row above it and a blank row below it", parts.header and parts.footer)
+local header = parts.header and vim.api.nvim_win_get_buf(parts.header)
+t.check(
+  "the title row: blank, then Python REPL",
+  header and vim.deep_equal(vim.api.nvim_buf_get_lines(header, 0, -1, false), { "", "Python REPL" }),
+  header and vim.inspect(vim.api.nvim_buf_get_lines(header, 0, -1, false))
+)
+local right = header
+  and vim.api.nvim_buf_get_extmarks(header, -1, 0, -1, { details = true, type = "virt_text" })[1]
+local shown_meta = right and right[4].virt_text[1][1]
+local python = vim.fn.executable("ipython") == 1 and "ipython" or "python3"
+t.check("and the program on its right", shown_meta == python, shown_meta)
+t.check(
+  "the title row is 3 rows with its band",
+  parts.header and vim.api.nvim_win_get_position(replwin)[1] == 4,
+  parts.header and vim.api.nvim_win_get_position(replwin)[1]
+)
+t.check(
+  "the REPL stops a row above the key row",
+  vim.api.nvim_win_get_position(replwin)[1] + vim.api.nvim_win_get_height(replwin) == vim.o.lines - 2,
+  vim.api.nvim_win_get_height(replwin)
+)
+t.check("2 cells of padding inside the separator", vim.wo[replwin].foldcolumn == "2", vim.wo[replwin].foldcolumn)
+t.check("no number or band", not vim.wo[replwin].number and not vim.wo[replwin].cursorline)
+t.check("on the deep background", vim.wo[replwin].winhighlight:find("Normal:NimbleList", 1, true) ~= nil)
+t.check("NimbleList is deep", t.hex("NimbleList", "bg") == p.bg_deep, t.hex("NimbleList", "bg"))
+local groups = {}
+vim.api.nvim_win_call(replwin, function()
+  for _, m in ipairs(vim.fn.getmatches()) do
+    groups[m.group] = true
+  end
+end)
+t.check(
+  "the transcript is coloured: prompts, continuations, tracebacks, errors, results",
+  groups.NimbleReplPrompt and groups.NimbleReplMuted and groups.NimbleReplError and groups.NimbleReplOutput,
+  vim.inspect(groups)
+)
+t.check("prompts in leaf bold", t.hex("NimbleReplPrompt") == p.leaf and vim.api.nvim_get_hl(0, { name = "NimbleReplPrompt" }).bold)
+t.check("errors in the error colour", t.hex("NimbleReplError") == p.error)
+t.check("results bright", t.hex("NimbleReplOutput") == p.fg_bright)
+t.check(
+  "the key row shows while the REPL is visible, the file focused",
+  t.wait(1000, function()
+    return sidebar.current() == "repl"
+  end),
+  sidebar.current()
+)
+local row = sidebar.text() or ""
+t.check(
+  "with the REPL keys",
+  row:find("^   Python REPL    space rl send line    space rp send paragraph    space rc send selection    space rf send file")
+    and row:find("space rr hide   $"),
+  row
+)
+-- Focus that lands on the title row goes on to the REPL.
+vim.api.nvim_set_current_win(parts.header)
+t.check("the title row hands focus to the REPL", vim.api.nvim_get_current_win() == replwin)
+vim.cmd.wincmd("p")
+vim.api.nvim_set_current_buf(src)
 t.keys("<leader>rs")
 t.check("<leader>rs again keeps the same REPL shown", meta() == first and shown())
 
@@ -173,8 +248,19 @@ t.check(
   end)
 )
 t.check("which keeps running", vim.fn.jobwait({ first.job }, 0)[1] == -1)
+t.check("its rows go with it", not vim.api.nvim_win_is_valid(parts.header) and not vim.api.nvim_win_is_valid(parts.footer))
+t.check(
+  "and the key row",
+  t.wait(1000, function()
+    return sidebar.current() ~= "repl"
+  end)
+)
+t.check("the file has the screen back", vim.api.nvim_win_get_width(0) == vim.o.columns, vim.api.nvim_win_get_width(0))
 t.keys("<leader>rr")
 t.check("<leader>rr shows it again", t.wait(2000, shown))
+replwin = vim.fn.bufwinid(first.bufnr)
+t.check("beside the file again, with its title row", side.parts(replwin) and side.parts(replwin).header ~= nil)
+t.check("and its padding", vim.wo[replwin].foldcolumn == "2", vim.wo[replwin].foldcolumn)
 at(1)
 
 -- Ctrl-L reaches the REPL: Python redraws its prompt at the top of the window.

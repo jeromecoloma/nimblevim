@@ -1,5 +1,10 @@
--- iron.nvim, set up as the old config had it: ipython when it is installed, else python3, in a float
--- along the bottom. Each key loads iron on first use.
+-- iron.nvim, set up as the old config had it: ipython when it is installed, else python3. The REPL
+-- is a split on the right in the sidebar look, with a key row while it shows. Each key loads iron
+-- on first use.
+
+-- Drawn 74 cells wide at 150 columns, separator included: the file keeps the other half.
+local PANEL = 74
+
 local function python()
   if vim.fn.executable("ipython") == 1 then
     return { "ipython", "--no-autoindent" }
@@ -57,6 +62,71 @@ local actions = {
   end,
 }
 
+-- Colours of the transcript: prompts, continuation and traceback lines, errors and results.
+local MATCHES = {
+  { "NimbleReplPrompt", [[^>>>]] },
+  { "NimbleReplPrompt", [[^In \[\d\+\]:]] },
+  { "NimbleReplMuted", [[^\.\.\.]] },
+  { "NimbleReplMuted", [[^\s*\.\.\.:]] },
+  { "NimbleReplMuted", [[^Traceback .*]] },
+  { "NimbleReplMuted", [[^  File .*]] },
+  { "NimbleReplMuted", [[^\s*[\^~]\+\s*$]] },
+  { "NimbleReplError", [[^\w*\%(Error\|Exception\|Interrupt\)\>.*]] },
+  {
+    "NimbleReplOutput",
+    [[^\%(>>>\|\.\.\.\|In \[\|\s*\.\.\.:\|Traceback \|  File \|\w*\%(Error\|Exception\|Interrupt\)\>\)\@!.\+]],
+    5,
+  },
+}
+
+local function colours()
+  local links = {
+    NimbleReplPrompt = "NimblePrompt",
+    NimbleReplMuted = "Comment",
+    NimbleReplError = "ErrorMsg",
+    NimbleReplOutput = "Normal",
+  }
+  for name, link in pairs(links) do
+    vim.api.nvim_set_hl(0, name, { link = link, default = true })
+  end
+  require("nimblevim.theme").add(function(p)
+    return {
+      NimbleReplPrompt = { fg = p.leaf, bold = true },
+      NimbleReplMuted = { fg = p.muted },
+      NimbleReplError = { fg = p.error },
+      NimbleReplOutput = { fg = p.fg_bright },
+    }
+  end)
+end
+
+local function transcript(win)
+  vim.api.nvim_win_call(win, function()
+    for _, m in ipairs(vim.fn.getmatches()) do
+      if vim.startswith(m.group, "NimbleRepl") then
+        vim.fn.matchdelete(m.id)
+      end
+    end
+    for _, m in ipairs(MATCHES) do
+      vim.fn.matchadd(m[1], m[2], m[3] or 10)
+    end
+  end)
+end
+
+-- iron's repl_open_cmd: the REPL's window, right of every other, with its title row.
+local function open(bufnr)
+  local side = require("nimblevim.ui.termside")
+  local ft = vim.bo.filetype
+  local win = vim.api.nvim_open_win(bufnr, false, { split = "right", win = -1, width = side.width(PANEL) })
+  vim.api.nvim_set_option_value("cursorline", false, { win = win, scope = "local" })
+  side.dress(win, {
+    title = ft == "python" and "Python REPL" or "REPL",
+    meta = ft == "python" and python()[1] or ft,
+    panel = PANEL,
+  })
+  transcript(win)
+  return win
+end
+
 -- An error such as "no REPL for this filetype" comes back as one short message, not a traceback.
 local function iron(name)
   return function()
@@ -100,6 +170,7 @@ return {
           "IronWatch",
         },
         config = function()
+          colours()
           require("iron.core").setup({
             config = {
               scratch_repl = true,
@@ -108,14 +179,27 @@ return {
                   command = python,
                   format = require("iron.fts.common").bracketed_paste_python,
                   block_dividers = { "# %%", "#%%" },
-                  -- Python 3.13 and later need the basic REPL for pasted code.
-                  env = { PYTHON_BASIC_REPL = "1" },
+                  -- Python 3.13 and later need the basic REPL for pasted code. Its own colours are
+                  -- off: the transcript gets Nimble's.
+                  env = { PYTHON_BASIC_REPL = "1", PYTHON_COLORS = "0" },
                 },
               },
-              repl_open_cmd = require("iron.view").bottom("%40"),
+              repl_open_cmd = open,
               ignore_blank_lines = true,
             },
             highlight = { italic = true },
+          })
+          require("nimblevim.ui.sidebar").watch("repl", {
+            filetype = "iron",
+            when = "visible",
+            title = "Python REPL",
+            keys = {
+              { "<leader>rl", "send line" },
+              { "<leader>rp", "send paragraph" },
+              { "<leader>rc", "send selection" },
+              { "<leader>rf", "send file" },
+              { "<leader>rr", "hide", right = true },
+            },
           })
         end,
       },
