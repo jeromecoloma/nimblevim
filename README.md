@@ -431,7 +431,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `editor.format` | on | Format on `space f`, and on save when that setting is on (off by default) | conform.nvim |
 | `editor.completion` | on | Completion menu and snippets | nvim-cmp, LuaSnip |
 | `editor.editing` | on | Comment, surround, pairs, split and join | ts-comments, nvim-surround, nvim-autopairs, treesj |
-| `editor.jump` | on | Jump anywhere on screen (`s`, `S`) | leap.nvim |
+| `editor.jump` | on | Jump anywhere on screen (`s`, `S`): two characters, then the label of the match | leap.nvim |
 | `editor.multicursor` | on | Multi-cursor on the word, the selection or a pattern, with a menu of its keys | multicursors.nvim (Nimble Vim's fork), hydra.nvim |
 | `editor.buffers` | on | Numbered files in the top bar, go to buffer N, next and previous with a short list of the open files, close buffers | mini.bufremove |
 | `editor.session` | on | Saves the open files of a folder when you quit; the start screen or `:NimbleSession` brings them back | Neovim's own `:mksession` |

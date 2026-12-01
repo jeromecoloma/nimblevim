@@ -282,6 +282,11 @@ function M.by_plugin(p)
     MasonMutedBlockBold = { fg = p.muted, bg = p.bg_deep, bold = true },
   }
 
+  -- Jump on screen: the labels on a constant block, the typed pair bright (editor.jump dims the rest).
+  g["leap.nvim"] = {
+    LeapLabel = { fg = p.bg, bg = p.constant, bold = true, nocombine = true },
+    LeapMatch = { fg = p.fg_bright, bold = true, nocombine = true },
+  }
 
   -- The REPL's last sent lines (tools.repl asks italic).
   g["iron.nvim"] = { IronLastSent = { italic = true } }

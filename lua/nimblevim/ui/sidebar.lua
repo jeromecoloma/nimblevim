@@ -81,7 +81,7 @@ local function draw()
   local hl = entry.spec.hl or "NimbleKeyRow"
   vim.wo[win].winhighlight = ("Normal:%s,NormalFloat:%s"):format(hl, hl)
   vim.wo[win].wrap = false
-  local text, hls = keyrow.line(items(entry.spec), vim.o.columns, { pad = M.pad })
+  local text, hls = keyrow.line(items(entry.spec), vim.o.columns, { pad = entry.spec.pad or M.pad })
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, { text })
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   for _, h in ipairs(hls) do
@@ -89,9 +89,9 @@ local function draw()
   end
 end
 
--- Shows the owner's row, on top of any other. spec: { title?, title_hl?, keys, hl? } where keys
--- are key row items (ui/keyrow.lua), title_hl defaults to NimbleKeyTitle and hl, the row's own
--- group, to NimbleKeyRow. Showing again replaces the owner's spec and brings it to the top.
+-- Shows the owner's row, on top of any other. spec: { title?, title_hl?, keys, hl?, pad? } where
+-- keys are key row items (ui/keyrow.lua), title_hl defaults to NimbleKeyTitle, hl, the row's own
+-- group, to NimbleKeyRow and pad, the blank cells at each end, to M.pad. Showing again replaces the owner's spec and brings it to the top.
 ---@param owner string
 function M.show(owner, spec)
   local i = find(owner)
