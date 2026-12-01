@@ -5,15 +5,163 @@ local function gitsigns(fn, ...)
   end
 end
 
+-- The change preview: the change under the cursor in a window under its line, "Change 1 of 2"
+-- and its lines at the top, the removed and added lines without the indent they share, and the
+-- keys under a rule. ]h and [h move it along while it is open; gp again goes into it.
+local SLACK = 2
+local KEYS = { { "]h", "next change" }, { "[h", "previous" }, { "gb", "blame this line", right = true } }
+local ns = vim.api.nvim_create_namespace("nimblevim.git.preview")
+
+-- The hunk (gitsigns.get_hunks) on line lnum and its place in the list.
+local function hunk_at(hunks, lnum, line_count)
+  for i, h in ipairs(hunks) do
+    local first = h.added.start
+    local last = first + math.max(h.added.count - 1, 0)
+    if
+      (first <= lnum and last >= lnum)
+      or (lnum == 1 and first == 0)
+      or (lnum == line_count and first == line_count + 1)
+    then
+      return h, i
+    end
+  end
+end
+
+local function expand(line, ts)
+  local lead = line:match("^%s*")
+  local width = 0
+  for c in lead:gmatch(".") do
+    width = c == "\t" and (math.floor(width / ts) + 1) * ts or width + 1
+  end
+  return string.rep(" ", width) .. line:sub(#lead + 1)
+end
+
+-- The hunk's lines with "- " or "+ ", without the indent they all share, and that indent.
+local function hunk_lines(h, ts)
+  local all = {}
+  for _, line in ipairs(h.removed.lines) do
+    all[#all + 1] = { "- ", expand(line, ts) }
+  end
+  for _, line in ipairs(h.added.lines) do
+    all[#all + 1] = { "+ ", expand(line, ts) }
+  end
+  local indent
+  for _, l in ipairs(all) do
+    if l[2]:find("%S") then
+      local n = #l[2]:match("^ *")
+      indent = math.min(indent or n, n)
+    end
+  end
+  indent = indent or 0
+  local out = {}
+  for _, l in ipairs(all) do
+    out[#out + 1] = l[1] .. l[2]:sub(indent + 1)
+  end
+  return out, indent
+end
+
+local function range(h)
+  local first = math.max(h.added.start, 1)
+  if h.added.count <= 1 then
+    return ("line %d"):format(first)
+  end
+  return ("lines %d to %d"):format(first, first + h.added.count - 1)
+end
+
+local nav
+
+local function preview()
+  local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
+  local lsp = require("nimblevim.util.lsp")
+  if lsp.enter_popup("git") then
+    return
+  end
+  local hunks = require("gitsigns").get_hunks(buf) or {}
+  local h, index = hunk_at(hunks, vim.api.nvim_win_get_cursor(win)[1], vim.api.nvim_buf_line_count(buf))
+  if not h then
+    return
+  end
+  local lines, indent = hunk_lines(h, vim.bo[buf].tabstop)
+  local width = 0
+  for _, line in ipairs(lines) do
+    width = math.max(width, vim.api.nvim_strwidth(line))
+  end
+  -- The signs line up with the code: the window's text starts at the shared indent's column.
+  vim.cmd.redraw()
+  local info = vim.fn.getwininfo(win)[1]
+  local col = info.wincol - 1 + info.textoff + indent - vim.fn.winsaveview().leftcol
+  local f
+  local function paint()
+    local top = f.layout.body.row - f.layout.inner.row
+    vim.api.nvim_buf_clear_namespace(f.buf, ns, 0, -1)
+    for i, line in ipairs(lines) do
+      if i > f.layout.body.height then
+        break
+      end
+      vim.api.nvim_buf_set_extmark(f.buf, ns, top + i - 1, 0, {
+        end_row = top + i,
+        hl_group = vim.startswith(line, "-") and "NimbleHunkDelete" or "NimbleHunkAdd",
+        hl_eol = true,
+      })
+    end
+  end
+  f = lsp.open_popup("git", col, {
+    title = ("Change %d of %d"):format(index, #hunks),
+    count = range(h),
+    body = lines,
+    body_width = width + SLACK,
+    body_height = #lines,
+    keys = KEYS,
+    on_resize = paint,
+  })
+  paint()
+  f:map("]h", function()
+    nav("next")
+  end)
+  f:map("[h", function()
+    nav("prev")
+  end)
+  f:map("gb", function()
+    vim.api.nvim_set_current_win(win)
+    require("gitsigns").blame_line()
+  end)
+end
+
+-- ]h and [h: to the next or previous change; with the preview open, the preview follows.
+function nav(direction)
+  local lsp = require("nimblevim.util.lsp")
+  local open = lsp.popup_kind() == "git"
+  lsp.leave_popup()
+  require("gitsigns").nav_hunk(direction, nil, function(err)
+    if open and not err then
+      vim.schedule(preview)
+    end
+  end)
+end
+
 return {
   id = "git.signs",
   name = "Change markers, preview, blame",
   group = "Git",
   default = true,
   keys = {
-    { "n", "]h", gitsigns("nav_hunk", "next"), desc = "Next change" },
-    { "n", "[h", gitsigns("nav_hunk", "prev"), desc = "Previous change" },
-    { "n", "gp", gitsigns("preview_hunk"), desc = "Preview the change" },
+    {
+      "n",
+      "]h",
+      function()
+        nav("next")
+      end,
+      desc = "Next change",
+    },
+    {
+      "n",
+      "[h",
+      function()
+        nav("prev")
+      end,
+      desc = "Previous change",
+    },
+    { "n", "gp", preview, desc = "Preview the change" },
     { "n", "gb", gitsigns("blame_line"), desc = "Blame this line" },
   },
   plugins = function()
@@ -26,7 +174,10 @@ return {
           preview_config = {
             border = { "", "", "", " " },
           },
-          current_line_blame = false,
+          -- Who last changed the cursor's line, five cells after its end.
+          current_line_blame = true,
+          current_line_blame_formatter = "    <author>, <author_time:%R> - <summary>",
+          current_line_blame_formatter_nc = "    you, not committed yet",
           current_line_blame_opts = {
             virt_text = true,
             virt_text_pos = "eol",

@@ -150,7 +150,7 @@ function M.by_plugin(p)
 
   -- Git change markers; the base ones link to Added, Changed and Removed.
   local signs = {
-    GitSignsCurrentLineBlame = { fg = p.muted3 },
+    GitSignsCurrentLineBlame = { fg = p.muted, italic = true },
     GitSignsDiffStaged = { fg = p.muted },
   }
   for kind, c in pairs({

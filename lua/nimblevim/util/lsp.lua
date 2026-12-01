@@ -379,6 +379,22 @@ local function enter_popup(kind)
   end
 end
 
+-- The same window for other features (the git change preview).
+M.open_popup = open_popup
+M.enter_popup = enter_popup
+
+-- The kind of the popup that is open, if one is.
+function M.popup_kind()
+  return popup and popup.frame:valid() and popup.kind or nil
+end
+
+-- From inside the popup, back to the window it belongs to.
+function M.leave_popup()
+  if popup and popup.frame:valid() and vim.api.nvim_get_current_win() == popup.frame.win then
+    vim.api.nvim_set_current_win(popup.win)
+  end
+end
+
 local docs_ns = vim.api.nvim_create_namespace("nimblevim.lsp.docs")
 
 -- K: the server's docs in a box under the line, the text lined up with the word; again: go into
