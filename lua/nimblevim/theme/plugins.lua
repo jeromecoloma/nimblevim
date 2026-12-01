@@ -424,7 +424,7 @@ local function refill()
   end
 end
 
--- A plugin that copies our groups into its own (indent-blankline) does so at setup and on
+-- A plugin that copies our groups into its own does so at setup and on
 -- ColorScheme: run its ColorScheme handlers once more after its groups are set.
 local function rerun_handlers(name)
   local dir = require("lazy.core.config").plugins[name].dir
