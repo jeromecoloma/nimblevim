@@ -145,7 +145,8 @@ function M.by_plugin(p)
     CmpItemAbbrMatchFuzzy = { fg = p.func },
     CmpItemAbbrDeprecated = { fg = p.muted, strikethrough = true },
     CmpItemMenu = { fg = p.muted },
-    CmpItemKind = { fg = p.type },
+    CmpItemKind = { fg = p.muted },
+    CmpItemSelected = { fg = p.fg_bright },
     CmpGhostText = { fg = p.muted3, italic = true },
     CmpItemKindCopilot = { fg = p.git_add },
   }

@@ -308,7 +308,7 @@ nvim-surround's own keys, marked "surround's own" in the Keys tab. After the key
 
 ### Completion
 
-nvim-cmp sets these keys; Nimble Vim chooses what they do. The menu opens as you type. Where none of the below applies, `tab` and `Shift-tab` work as usual.
+nvim-cmp sets these keys; Nimble Vim chooses what they do. The menu opens as you type, with the selected item's details in a box beside it. Where none of the below applies, `tab` and `Shift-tab` work as usual.
 
 | Key | Mode | What it does | Module |
 | --- | --- | --- | --- |
