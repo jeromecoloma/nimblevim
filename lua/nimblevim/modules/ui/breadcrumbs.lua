@@ -76,6 +76,14 @@ return {
                 return { crumbs(sources(buf, win)) }
               end,
             },
+            -- Crumbs from the language server stop at the function, as drawn: no variables.
+            sources = {
+              lsp = {
+                valid_symbols = vim.tbl_filter(function(kind)
+                  return kind ~= "Variable"
+                end, configs.opts.sources.lsp.valid_symbols),
+              },
+            },
           }
         end,
         config = function(_, opts)
