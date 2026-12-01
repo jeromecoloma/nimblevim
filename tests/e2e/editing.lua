@@ -85,3 +85,52 @@ t.check(
   vim.inspect(lines())
 )
 t.check("joined line is right", same({ "local t = { 1, 2, 3 }" }))
+
+-- Comment and uncomment give the line back in every language, with the parser's trees (comments
+-- in PHP get a phpdoc tree of their own) parsed between the two, as a redraw does.
+t.check("Mason installed tree-sitter-cli", t.wait_mason("tree-sitter-cli", 300000))
+local parsers = { "php", "php_only", "phpdoc", "blade", "html", "lua", "javascript", "css" }
+t.check(
+  "the parsers for the comment checks are installed",
+  t.wait(300000, function()
+    local have = require("nvim-treesitter").get_installed("parsers")
+    return vim.iter(parsers):all(function(p)
+      return vim.list_contains(have, p)
+    end)
+  end, 500),
+  vim.inspect(require("nvim-treesitter").get_installed("parsers"))
+)
+local function parse()
+  local parser = vim.treesitter.get_parser(0, nil, { error = false })
+  if parser then
+    parser:parse(true)
+  end
+end
+local round_trips = {
+  { "x.php", { "<?php", "", "function f()", "{", "        unset($a[1]);", "}" }, 5, "        // unset($a[1]);" },
+  { "x.blade.php", { "<div>", "    <p>{{ $name }}</p>", "</div>" }, 2, "    <!-- <p>{{ $name }}</p> -->" },
+  { "x.lua", { "local function f()", "    return 1", "end" }, 2, "    -- return 1" },
+  { "x.js", { "function f() {", "    return 1;", "}" }, 2, "    // return 1;" },
+  { "x.css", { "a {", "    color: red;", "}" }, 2, "    /* color: red; */" },
+}
+for _, c in ipairs(round_trips) do
+  local name, text, row, commented = c[1], c[2], c[3], c[4]
+  sample(name, text)
+  -- On the first character of the line, as after typing it: in PHP that is inside the comment.
+  for _, key in ipairs({ "<C-/><C-/>", "<C-/>s" }) do
+    vim.api.nvim_win_set_cursor(0, { row, 0 })
+    t.keys("^")
+    parse()
+    t.keys(key)
+    if key == "<C-/><C-/>" then
+      local got = vim.api.nvim_buf_get_lines(0, row - 1, row, false)[1]
+      t.check(("%s comments a line in %s"):format(key, name), got == commented, vim.inspect(got))
+    else
+      t.check(("%s comments in %s"):format(key, name), not vim.deep_equal(lines(), text), vim.inspect(lines()))
+    end
+    t.keys("^")
+    parse()
+    t.keys(key)
+    t.check(("%s again gives the %s lines back"):format(key, name), same(text))
+  end
+end

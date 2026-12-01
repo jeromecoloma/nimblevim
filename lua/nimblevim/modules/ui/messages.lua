@@ -7,8 +7,14 @@ local function now_if_live(spec)
   return spec
 end
 
+-- From inside the popup that <leader>nl opens, leave it first, as q does: noice opens its split
+-- from the current window, and the popup's own close then takes the new split with it
+-- ("Invalid window id").
 local function noice(name)
   return function()
+    if vim.bo.filetype == "noice" and vim.api.nvim_win_get_config(0).relative ~= "" then
+      vim.cmd.wincmd("p")
+    end
     require("noice").cmd(name)
   end
 end

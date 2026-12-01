@@ -197,6 +197,33 @@ for i, lhs in ipairs({ "<leader>nl", "<leader>nh", "<leader>na" }) do
   close_noice()
   vim.cmd.wincmd("p")
 end
+-- From inside the popup <leader>nl opens, the other keys leave it before noice runs: noice opens
+-- its split from the current window, and the popup's own close then takes the split with it
+-- ("Invalid window id"). Headless noice does not close it that way, so the test checks where noice
+-- is called from.
+local noice_cmd = require("noice").cmd
+local from_popup = {}
+require("noice").cmd = function(name)
+  if vim.bo.filetype == "noice" and vim.api.nvim_win_get_config(0).relative ~= "" then
+    from_popup[#from_popup + 1] = name
+  end
+  return noice_cmd(name)
+end
+for _, lhs in ipairs({ "<leader>nd", "<leader>na", "<leader>nh" }) do
+  vim.notify("nimble message 5")
+  t.keys("<leader>nl")
+  t.check(
+    "<leader>nl opens a popup and goes into it",
+    t.wait(3000, function()
+      return vim.bo.filetype == "noice" and vim.api.nvim_win_get_config(0).relative ~= ""
+    end)
+  )
+  from_popup = {}
+  t.keys(lhs)
+  t.check(lhs .. " from the popup leaves it first", #from_popup == 0, table.concat(from_popup, ", "))
+  close_noice()
+end
+require("noice").cmd = noice_cmd
 
 -- keys.mac-option: the Option twins run what their partners run. Off a Mac it maps nothing.
 if vim.fn.has("mac") == 0 then

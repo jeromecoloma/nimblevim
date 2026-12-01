@@ -101,6 +101,22 @@ return {
   name = "Completion and snippets",
   group = "Editor",
   default = true,
+  -- Set by nvim-cmp from the mapping in opts(), listed here.
+  keys = {
+    {
+      { "i", "s" },
+      "<Tab>",
+      desc = "Completion: next item, or expand a snippet or go to its next field",
+      builtin = "nvim-cmp",
+    },
+    {
+      { "i", "s" },
+      "<S-Tab>",
+      desc = "Completion: previous item, or the snippet's previous field",
+      builtin = "nvim-cmp",
+    },
+    { "i", "<CR>", desc = "Completion: accept the selected item", builtin = "nvim-cmp" },
+  },
   plugins = function()
     return {
       {

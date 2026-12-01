@@ -168,7 +168,7 @@ Switching a module on happens now. Switching one off waits for a restart. The fo
 
 ## Keys
 
-Space is the leader: `space f` means Space, then `f`. The Module column says which module sets the key; `core` keys belong to no module and are always there. A key whose module is off does nothing. Keys marked "Neovim's own" are Neovim's defaults, listed so you can find them.
+Space is the leader: `space f` means Space, then `f`. The Module column says which module sets the key; `core` keys belong to no module and are always there. A key whose module is off does nothing. Keys marked "Neovim's own" are Neovim's defaults, and keys marked with a plugin's name, such as "nvim-cmp's own", are that plugin's; both are listed so you can find them.
 
 The `Option` keys are for a US Mac keyboard and are set on macOS only (see [Troubleshooting](#troubleshooting)). `,k` shows the same list in Neovim, filtered to what works now.
 
@@ -236,6 +236,12 @@ The `Option` keys are for a US Mac keyboard and are set on macOS only (see [Trou
 | `ga` | normal | Show the character code (Neovim's own) | `core` |
 | `gJ` | normal | Join lines without spaces (Neovim's own) | `core` |
 
+Without an Intelephense licence, PHP has no rename, code actions, implementations or type definition: `space rn` and `grn` say "no matching language servers with rename capability", and `gra`, `gri` and `grt` that the method is not supported. Go to definition, references, hover, completion, symbols and diagnostics work without one. Use phpactor's menu instead (`space pm`, from `tools.php-refactor`, on by default). It shows what it can do for what is under the cursor, each with a letter:
+
+- On a variable, `r` renames it. It asks whether to rename it in the whole file or only locally.
+- On a class, method, property or constant, `r` (replace references) renames it in every file that uses it. It saves the other files it changes and lists the changes in the quickfix list.
+- On a class name, `p` adds its `use` line. Other entries extract a constant, generate a method or go to the type.
+
 ### Git
 
 | Key | Mode | What it does | Module |
@@ -244,6 +250,8 @@ The `Option` keys are for a US Mac keyboard and are set on macOS only (see [Trou
 | `[h` | normal | Previous change | `git.signs` |
 | `gp` | normal | Preview the change | `git.signs` |
 | `gb` | normal | Blame this line | `git.signs` |
+
+No key stages or throws away a single change. Put the cursor in the change and run `:Gitsigns stage_hunk` to stage it (run it again to unstage it), or `:Gitsigns reset_hunk` to throw it away. With `git.fugitive` on, `:Git` opens the status window: `=` on a file shows its changes, `s` on one of them stages only that change, and `u` on a staged one unstages it.
 
 ### Editing
 
@@ -273,6 +281,34 @@ The `Option` keys are for a US Mac keyboard and are set on macOS only (see [Trou
 | `H` | normal | Toggle search highlight | `core` |
 
 Some terminals send `Ctrl-/` as `Ctrl-_`, so both work.
+
+### Surround
+
+nvim-surround's own keys, marked "surround's own" in the Keys tab. After the key, type the pair: `ysiw"` puts quotes round a word, `cs"'` changes them to single quotes, `ds'` deletes them. An opening bracket adds a space inside the pair (`ysiw(` gives `( word )`), a closing one does not (`ysiw)` gives `(word)`).
+
+| Key | Mode | What it does | Module |
+| --- | --- | --- | --- |
+| `ys` | normal | Add a pair around a motion | `editor.editing` |
+| `yss` | normal | Add a pair around the line | `editor.editing` |
+| `yS` | normal | Add a pair around a motion, on new lines | `editor.editing` |
+| `ySS` | normal | Add a pair around the line, on new lines | `editor.editing` |
+| `ds` | normal | Delete a pair | `editor.editing` |
+| `cs` | normal | Change a pair | `editor.editing` |
+| `cS` | normal | Change a pair, putting it on new lines | `editor.editing` |
+| `S` | visual | Add a pair around the selection | `editor.editing` |
+| `gS` | visual | Add a pair around the selection, on new lines | `editor.editing` |
+| `Ctrl-g s` | insert | Add a pair around the cursor | `editor.editing` |
+| `Ctrl-g S` | insert | Add a pair around the cursor, on new lines | `editor.editing` |
+
+### Completion
+
+nvim-cmp sets these keys; Nimble Vim chooses what they do. The menu opens as you type. Where none of the below applies, `tab` and `Shift-tab` work as usual.
+
+| Key | Mode | What it does | Module |
+| --- | --- | --- | --- |
+| `tab` | insert, select | Next item in the menu; after a word with no menu open, open it; expand a snippet whose name you typed, or go to the snippet's next field | `editor.completion` |
+| `Shift-tab` | insert, select | Previous item in the menu, or the snippet's previous field | `editor.completion` |
+| `enter` | insert | Accept the selected item; with none selected, a new line | `editor.completion` |
 
 ### Text objects and selection
 

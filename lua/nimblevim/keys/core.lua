@@ -3,7 +3,18 @@ return {
   { "i", ";;", "<Esc>A;<Esc>", desc = "Add ; at the end of the line" },
   { "i", ",,", "<Esc>A,<Esc>", desc = "Add , at the end of the line" },
   { "n", ",v", "yyp", desc = "Duplicate the line" },
-  { "x", ",v", "y'>p", desc = "Duplicate the selection" },
+  {
+    "x",
+    ",v",
+    -- Whole lines go below the last one. Otherwise gP puts the copy in front of the selection's
+    -- start, which reads the same as a copy after it, and leaves the cursor on the second one. A
+    -- yank keeps the cursor where it was, so `< finds the start.
+    function()
+      return vim.fn.mode() == "V" and "y'>p" or "y`<gP"
+    end,
+    expr = true,
+    desc = "Duplicate the selection",
+  },
   { "n", ",,a", "ggVG", desc = "Select all" },
   { "n", ",,y", "<cmd>%yank<cr>", desc = "Copy the whole file" },
   {

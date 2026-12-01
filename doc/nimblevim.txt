@@ -194,6 +194,52 @@ Language modules add their servers, formatters and parsers to the plugins
 of `editor.lsp`, `editor.format` and `editor.syntax`. `editor.lsp` sets up
 Mason, which installs the tools of every module that is on.
 
+                                                      *nimblevim-completion*
+editor.completion: nvim-cmp sets these keys, and Nimble Vim chooses what
+they do. Where none of the below applies, tab and Shift-tab work as usual.
+
+  tab        insert, select: next item in the menu; after a word with no
+             menu open, open it; expand a snippet whose name you typed, or
+             go to the snippet's next field
+  Shift-tab  insert, select: previous item, or the snippet's previous
+             field
+  enter      insert: accept the selected item; with none selected, a new
+             line
+
+                                                        *nimblevim-surround*
+editor.editing: nvim-surround's own keys, "surround's own" in the Keys
+tab. After the key, type the pair: `ysiw"` puts quotes round a word,
+`cs"'` changes them to single quotes, `ds'` deletes them. An opening
+bracket adds a space inside the pair, a closing one does not.
+
+  ys  yss    normal: add a pair around a motion, around the line
+  yS  ySS    normal: the same, with the pair on new lines
+  ds         normal: delete a pair
+  cs  cS     normal: change a pair; cS puts it on new lines
+  S   gS     visual: add a pair around the selection; gS on new lines
+  Ctrl-g s   insert: add a pair around the cursor
+  Ctrl-g S   insert: the same, on new lines
+
+                                                     *nimblevim-git-stage*
+git.signs has no key to stage or throw away one change. Put the cursor in
+the change and run `:Gitsigns stage_hunk` (again to unstage it) or
+`:Gitsigns reset_hunk`. With git.fugitive on, `:Git` opens the status
+window: `=` on a file shows its changes, `s` on one of them stages only
+that change, `u` on a staged one unstages it.
+
+                                                   *nimblevim-php-licence*
+Without an Intelephense licence, PHP has no rename (`space rn`, `grn`), no
+code actions (`gra`), no implementations (`gri`) and no type definition
+(`grt`). Go to definition, references, hover, completion, symbols and
+diagnostics work without one. Use phpactor's menu instead, `space pm`
+(tools.php-refactor, on by default). It lists what it can do for what is
+under the cursor, each with a letter: on a variable `r` renames it, in the
+whole file or only locally; on a class, method, property or constant `r`
+(replace references) renames it in every file that uses it, saves those
+files and lists the changes in the quickfix list; on a class name `p` adds
+its `use` line. Other entries extract a constant, generate a method or go
+to the type.
+
 ==============================================================================
 6. WRITING A MODULE                                  *nimblevim-module-format*
 

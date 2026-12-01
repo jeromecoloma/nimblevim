@@ -166,3 +166,56 @@ count = keys.apply("core")
 check("core keys apply", count == settable, count .. " of " .. settable)
 check("core <leader>cp is set", vim.fn.maparg(" cp", "n") ~= "")
 check("core leaves builtins alone", vim.fn.maparg("grr", "n", false, true).desc == "vim.lsp.buf.references()")
+
+-- ,v in visual mode puts the copy straight after the selection, in every kind of visual mode. With
+-- Nimble's autocmds, which keep the cursor where it was after a yank.
+require("nimblevim.config.autocmds").setup()
+local function duplicate(text, row, col, select)
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, text)
+  vim.api.nvim_win_set_cursor(0, { row, col })
+  vim.api.nvim_feedkeys(vim.keycode(select), "x", false)
+  -- A real screen fires CursorMoved once the selection is made; typed keys here do not.
+  vim.api.nvim_exec_autocmds("CursorMoved", {})
+  vim.api.nvim_feedkeys(",v", "x", false)
+  return vim.api.nvim_buf_get_lines(0, 0, -1, false)
+end
+local function dup_check(name, got, want)
+  check(name, vim.deep_equal(got, want), vim.inspect(got))
+end
+local php = { "    $a = foo(bar);", "    $b = 2;" }
+dup_check(
+  "visual ,v duplicates a word after itself",
+  duplicate(php, 1, 9, "viw"),
+  { "    $a = foofoo(bar);", "    $b = 2;" }
+)
+dup_check(
+  "visual ,v duplicates a selection over two lines after itself",
+  duplicate(php, 1, 9, "vj"),
+  { "    $a = foo(bar);", "    $b = 2foo(bar);", "    $b = 2;" }
+)
+dup_check(
+  "visual ,v duplicates a selection to the end of the line after itself",
+  duplicate(php, 1, 9, "v$"),
+  { "    $a = foo(bar);", "foo(bar);", "    $b = 2;" }
+)
+dup_check(
+  "visual ,v duplicates whole lines below them",
+  duplicate(php, 1, 0, "Vj"),
+  { "    $a = foo(bar);", "    $b = 2;", "    $a = foo(bar);", "    $b = 2;" }
+)
+check("and leaves the cursor on the copy", vim.deep_equal(vim.api.nvim_win_get_cursor(0), { 3, 4 }))
+dup_check(
+  "visual ,v duplicates a block to its right",
+  duplicate(php, 1, 4, "<C-v>jl"),
+  { "    $a$a = foo(bar);", "    $b$b = 2;" }
+)
+dup_check(
+  "visual ,v duplicates a block selected up and left to its right",
+  duplicate(php, 2, 5, "<C-v>kh"),
+  { "    $a$a = foo(bar);", "    $b$b = 2;" }
+)
+dup_check(
+  "visual ,v duplicates a selection made backwards after itself",
+  duplicate(php, 2, 6, "vk"),
+  { "    $a = foo(bar);", "    $b  = foo(bar);", "    $b = 2;" }
+)
