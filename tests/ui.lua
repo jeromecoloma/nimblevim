@@ -1,0 +1,235 @@
+-- Run with: make test
+-- The shared window helpers in lua/nimblevim/ui: frame layout sizes, key rows, the selected-row
+-- mark and the bottom key row of sidebars, under nvim --clean.
+local root = vim.fn.getcwd()
+vim.opt.rtp:prepend(root)
+
+local function check(name, ok, detail)
+  if not ok then
+    io.stderr:write("FAIL " .. name .. (detail and (": " .. tostring(detail)) or "") .. "\n")
+    os.exit(1)
+  end
+  io.stdout:write("ok   " .. name .. "\n")
+end
+
+local frame = require("nimblevim.ui.frame")
+local keyrow = require("nimblevim.ui.keyrow")
+local mark = require("nimblevim.ui.mark")
+local sidebar = require("nimblevim.ui.sidebar")
+vim.cmd.colorscheme("nimble")
+
+local screen = { columns = 150, lines = 42, cursor = { row = 20, col = 30 } }
+local function same(a, b)
+  return vim.deep_equal(a, b), vim.inspect(a)
+end
+local function rect(row, col, width, height)
+  return { row = row, col = col, width = width, height = height }
+end
+
+-- FinderPadded: 122 x 32 centred, title on the row under the border, field, list, rule, keys.
+local finder = frame.layout({
+  width = 122,
+  height = 32,
+  title = "Find files",
+  count = "5 of 20",
+  field = true,
+  keys = { { "<CR>", "open" }, { "esc", "close", right = true } },
+}, screen)
+check("a centred frame sits as drawn", same(finder.outer, rect(5, 14, 122, 32)))
+check("its inner area is inside the border", same(finder.inner, rect(6, 15, 120, 30)))
+check("the header is the first inner row", same(finder.header, rect(6, 15, 120, 1)))
+check("the field is inset and follows a blank row", same(finder.field, rect(8, 17, 116, 1)))
+check("the body takes the rest", same(finder.body, rect(10, 15, 120, 24)))
+check("the rule and keys are the last two rows", finder.rule.row == 34 and finder.keys.row == 35)
+check(
+  "the config is ready for nvim_open_win",
+  same(finder.config, { relative = "editor", row = 5, col = 14, width = 120, height = 30, border = "rounded" })
+)
+
+-- A side area (Finder's preview) leaves the header, rule and keys to the left part.
+local side = frame.layout({ width = 122, height = 32, title = "x", keys = {}, side = 67 }, screen)
+check("the side area spans the inner height", same(side.side, rect(6, 68, 67, 30)))
+check("the header narrows to the left part", side.header.width == 53 and side.keys.width == 53)
+check("a fractional side is of the inner width", frame.layout({ width = 122, side = 0.5 }, screen).side.width == 60)
+
+-- Dialogs: Rename is 46 wide; its height fits header, field, rule and keys.
+local rename = frame.layout({ width = 46, title = "Rename", field = true, keys = { { "enter", "rename" } } }, screen)
+check("a content-sized frame: border, header, blank, field, blank, rule, keys", rename.outer.height == 8)
+check("with no body rows", rename.body.height == 0 and rename.rule.row == rename.field.row + 2)
+local actions = frame.layout({ width = 52, title = "Code actions", count = "4 of 4", body_height = 5, keys = {} }, screen)
+check("a list of four and a blank row is 11 rows", actions.outer.height == 11)
+local panel = frame.layout({ title = "Multi-cursor", body_height = 22 }, screen)
+check("no keys: no rule, the body reaches the border", panel.rule == nil and panel.outer.height == 26)
+check("a fraction sizes by the screen", frame.layout({ width = 0.5, height = 0.5 }, screen).outer.width == 75)
+
+-- Width from the content when width is left out.
+local fit = frame.layout({ title = "Rename", count = "1 of 1", body_width = 30 }, screen)
+check("width fits the body plus padding and border", fit.outer.width == 30 + 4 + 2)
+local keys_fit = frame.layout({ keys = { { "enter", "apply" }, { "esc", "cancel", right = true } } }, screen)
+check("or the key row", keys_fit.outer.width == keyrow.width({ { "enter", "apply" }, { "esc", "cancel" } }) + 4 + 2)
+
+-- Narrow screens clamp.
+local small = frame.layout({ width = 122, height = 32 }, { columns = 80, lines = 24 })
+check("a frame never passes the screen", small.outer.width == 78 and small.outer.height == 22, vim.inspect(small.outer))
+
+-- Near the cursor: under its line, the text column lined up with it; above when it does not fit.
+local under = frame.layout({ width = 30, body_height = 3, at = "cursor" }, screen)
+check("under the cursor line", under.outer.row == 21)
+check("text lined up with the cursor column", under.body.col + frame.pad == 30, vim.inspect(under.body))
+local low = frame.layout({ width = 30, body_height = 6, at = { row = 39, col = 30 } }, screen)
+check("above the line near the bottom", low.outer.row == 39 - 8)
+local edge = frame.layout({ width = 30, body_height = 3, at = { row = 3, col = 140 } }, screen)
+check("kept on screen at the right edge", edge.outer.col == 120)
+local right = frame.layout({ width = 38, height = 26, at = { right = 4 } }, screen)
+check("from the right edge, centred down", right.outer.col == 150 - 38 - 4 and right.outer.row == 8)
+check("border sizes", same(frame.border_sizes("none"), { top = 0, right = 0, bottom = 0, left = 0 }))
+check(
+  "a border without a top",
+  same(frame.border_sizes({ "", "", "", "│", "╯", "─", "╰", "│" }), { top = 0, right = 1, bottom = 1, left = 1 })
+)
+local open_top = frame.layout({ width = 30, body_height = 2, border = { "", "", "", "│", "╯", "─", "╰", "│" } }, screen)
+check("the layout follows the border", open_top.outer.height == 3 and open_top.inner.row == open_top.outer.row)
+
+-- Key rows.
+local items = {
+  { "<CR>", "open" },
+  { "<C-v>", "split" },
+  { "esc", "close", right = true },
+}
+check("natural width: keys, labels, gaps", keyrow.width(items) == #"enter open" + 4 + #"Ctrl-v split" + 4 + #"esc close")
+local line, hls = keyrow.line(items, 60, { pad = 2 })
+check("a line is exactly as wide as asked", vim.api.nvim_strwidth(line) == 60, ("%q"):format(line))
+check("mappings are named as the panel names them", line:find("  enter open    Ctrl-v split", 1, true) == 1, line)
+check("the right group ends at the padding", line:sub(-11) == "esc close  ", line)
+check("keys in NimbleKey, labels in NimbleKeyLabel", hls[1][3] == "NimbleKey" and hls[2][3] == "NimbleKeyLabel")
+check("highlights are byte ranges", line:sub(hls[1][1] + 1, hls[1][2]) == "enter")
+local narrow = keyrow.line(items, 24)
+check("what does not fit goes, the left group's end first", narrow == "enter open     esc close", ("%q"):format(narrow))
+local titled = keyrow.line({ { text = "File tree", hl = "NimbleKeyTitle", keep = true }, { "a", "add" } }, 12)
+check("a kept item stays longest", titled == "File tree   ", ("%q"):format(titled))
+check("nothing fits: blank", keyrow.line(items, 3) == "   ")
+local chunks = keyrow.chunks(items, 40, { fill = "NimbleKeyRow" })
+check("chunks give spaces the fill group", chunks[2][2] == "NimbleKeyLabel" and chunks[3][2] == "NimbleKeyRow")
+check("a narrower gap", keyrow.width(items, { gap = 2 }) == keyrow.width(items) - 4)
+
+-- A frame on screen.
+vim.o.columns, vim.o.lines = 150, 42
+local closed = 0
+local f = frame.open({
+  width = 122,
+  height = 32,
+  title = "Find files",
+  count = "5 of 20",
+  field = true,
+  keys = items,
+  body = { "cart.ts", { { "Cart", "NimbleMatch" }, { "Service.php" } } },
+  on_close = function()
+    closed = closed + 1
+  end,
+})
+local lines = vim.api.nvim_buf_get_lines(f.buf, 0, -1, false)
+check("the frame has the inner height", #lines == 30)
+check("title after the padding", lines[1]:find("^  Find files") ~= nil, lines[1])
+check("count right-aligned before the padding", lines[1]:sub(-7) == "5 of 20" and #lines[1] == 118, lines[1])
+check("body lines are padded", lines[5] == "  cart.ts" and lines[6] == "  CartService.php")
+check("the rule", lines[29] == string.rep("─", 120))
+check("the key row", lines[30]:find("^  enter open") ~= nil and vim.api.nvim_strwidth(lines[30]) == 120)
+local marks = vim.api.nvim_buf_get_extmarks(f.buf, -1, { 5, 0 }, { 5, -1 }, { details = true })
+check("chunk highlights land on the text", #marks == 1 and marks[1][3] == 2 and marks[1][4].hl_group == "NimbleMatch")
+check("a backdrop under it", f.backdrop and vim.api.nvim_win_get_config(f.backdrop).zindex == 49)
+check("the backdrop blends", vim.wo[f.backdrop].winblend == frame.blend)
+check("the border sits on the dim", vim.wo[f.win].winhighlight:find("FloatBorder:NimbleFrameBorderDim", 1, true))
+f:set_count("2 of 20")
+check("set_count redraws", vim.api.nvim_buf_get_lines(f.buf, 0, 1, false)[1]:sub(-7) == "2 of 20")
+
+vim.o.columns = 100
+vim.api.nvim_exec_autocmds("VimResized", {})
+local cfg = vim.api.nvim_win_get_config(f.win)
+check("a new layout on VimResized", cfg.width == 96 and cfg.col == 1, vim.inspect({ cfg.width, cfg.col }))
+check("the backdrop follows", vim.api.nvim_win_get_config(f.backdrop).width == 100)
+check("the chrome is redrawn", #vim.api.nvim_buf_get_lines(f.buf, 29, 30, false)[1] == 96)
+
+local extra = vim.api.nvim_open_win(vim.api.nvim_create_buf(false, true), false, {
+  relative = "editor",
+  row = 10,
+  col = 10,
+  width = 10,
+  height = 1,
+  zindex = 51,
+})
+f:attach(extra)
+vim.api.nvim_win_close(extra, true)
+vim.wait(100, function()
+  return closed > 0
+end)
+check("closing one window closes them all", not vim.api.nvim_win_is_valid(f.win) and not vim.api.nvim_win_is_valid(f.backdrop))
+check("on_close runs once", closed == 1)
+
+local g = frame.open({ width = 40, title = "Pick", body_height = 2, enter = true, backdrop = false })
+check("enter focuses the frame", vim.api.nvim_get_current_win() == g.win)
+check("no backdrop when asked", g.backdrop == nil)
+check("the border sits on the editor", vim.wo[g.win].winhighlight:find("FloatBorder:NimbleFrameBorder,", 1, true))
+vim.cmd.wincmd("p")
+vim.wait(100, function()
+  return not g:valid()
+end)
+check("leaving a focused frame closes it", not g:valid())
+
+-- The selected-row look.
+local buf = vim.api.nvim_create_buf(false, true)
+vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "  one", "  two", "  three" })
+mark.set(buf, 1)
+local sel = vim.api.nvim_buf_get_extmarks(buf, mark.ns, 0, -1, { details = true })
+check("a mark: the row colour and the bar", #sel == 2 and sel[1][2] == 1, vim.inspect(sel))
+check(
+  "the bar is a leaf in the first cell",
+  vim.iter(sel):any(function(m)
+    return m[4].virt_text and m[4].virt_text[1][1] == "▎" and m[4].virt_text[1][2] == "NimbleSelectBar"
+  end)
+)
+mark.set(buf, 2)
+check("one mark per buffer", #vim.api.nvim_buf_get_extmarks(buf, mark.ns, 0, -1, {}) == 2)
+mark.clear(buf)
+check("clear", #vim.api.nvim_buf_get_extmarks(buf, mark.ns, 0, -1, {}) == 0)
+local pw = vim.api.nvim_open_win(buf, false, { relative = "editor", row = 1, col = 1, width = 20, height = 3 })
+vim.wo[pw].winhighlight = "Normal:Pmenu,CursorLine:Visual"
+local undo = mark.window(pw)
+check("a plugin window gets the cursor line", vim.wo[pw].cursorline)
+check("shown as NimbleSelectLine", vim.wo[pw].winhighlight == "Normal:Pmenu,CursorLine:NimbleSelectLine")
+check("and is followed", vim.tbl_contains(mark.windows(), pw))
+undo()
+check("until taken away", not vim.tbl_contains(mark.windows(), pw))
+
+-- The bottom key row.
+sidebar.show("tree", { title = "File tree", keys = { { "<CR>", "open" }, { "?", "all keys", right = true } } })
+local sw = sidebar.win()
+local scfg = sw and vim.api.nvim_win_get_config(sw)
+check("a one-row float on the last row", scfg and scfg.row == 41 and scfg.height == 1 and scfg.width == 100)
+check("not focusable", scfg and scfg.focusable == false)
+check("title, keys and the right group", sidebar.text():find("^   File tree    enter open") ~= nil, sidebar.text())
+check("as wide as the screen", vim.api.nvim_strwidth(sidebar.text()) == 100)
+check("the row's own group", vim.wo[sw].winhighlight:find("Normal:NimbleKeyRow", 1, true))
+local before = vim.api.nvim_win_get_height(0)
+sidebar.show("multi", { title = "Multi-cursor", keys = {} })
+check("one owner at a time: the latest", sidebar.current() == "multi" and sidebar.text():find("Multi-cursor", 1, true))
+sidebar.hide("multi")
+check("the one before comes back", sidebar.current() == "tree" and sidebar.text():find("File tree", 1, true))
+check("no window changes size", vim.api.nvim_win_get_height(0) == before)
+sidebar.hide("tree")
+check("gone with its last owner", sidebar.win() == nil and sidebar.current() == nil)
+
+local stop = sidebar.watch("outline", { filetype = "nimbletestoutline", title = "Outline", keys = {} })
+vim.cmd("vsplit | enew")
+vim.bo.filetype = "nimbletestoutline"
+vim.wait(100, function()
+  return sidebar.current() == "outline"
+end)
+check("a watched row shows while its window has focus", sidebar.current() == "outline")
+vim.cmd.wincmd("p")
+vim.wait(100, function()
+  return sidebar.current() == nil
+end)
+check("and goes when focus leaves", sidebar.current() == nil)
+stop()
+
+vim.cmd("qall!")
