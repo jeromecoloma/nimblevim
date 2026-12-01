@@ -100,8 +100,9 @@ local function open_picked(state)
   end
 end
 
--- a: neo-tree's add, asked in Nimble's input right under the cursor's row, starting with the
--- folder the file goes in. That folder's row stands out in the tree while the input is open.
+-- a and A: neo-tree's add and add_directory, asked in Nimble's input right under the cursor's
+-- row, starting with the folder the new one goes in. That folder's row stands out in the tree
+-- while the input is open.
 local target -- the folder's node while the input is open
 local registered = false
 
@@ -141,49 +142,54 @@ local function mark_target(d)
   end
 end
 
-local function add(state)
-  local win = vim.api.nvim_get_current_win()
-  local node = state.tree:get_node()
-  if node and node.type ~= "directory" then
-    node = state.tree:get_node(node:get_parent_id())
-  end
-  local inputs = require("neo-tree.ui.inputs")
-  local input = inputs.input
-  inputs.input = function(_, default, callback)
-    local row = vim.fn.screenpos(win, vim.api.nvim_win_get_cursor(win)[1], 1).row - 1
-    local left = vim.fn.getwininfo(win)[1].wincol - 1
-    -- The folder's row takes the place of the cursor's.
-    local cursorline = vim.wo[win].cursorline
-    local function mark(node_)
-      target = node_
-      if vim.api.nvim_win_is_valid(win) then
-        vim.wo[win].cursorline = cursorline and not node_
-      end
-      require("nimblevim.ui.plugin_list").redecorate(state.bufnr)
+local function asked(command, title, hint)
+  return function(state)
+    local win = vim.api.nvim_get_current_win()
+    local node = state.tree:get_node()
+    if node and node.type ~= "directory" then
+      node = state.tree:get_node(node:get_parent_id())
     end
-    target_colours()
-    mark(node)
-    require("nimblevim.ui.input").open({
-      title = "Add file",
-      default = default,
-      hint = "End with / to add a folder",
-      -- The frame 4 cells in from the tree's edge, its title 3 more.
-      at = { row = row, col = left + 7 },
-      width = 50,
-      backdrop = false,
-      keys_at = "bottom",
-      keys = { { "<CR>", "add" }, { "<C-w>", "delete a word" }, { "<Esc>", "cancel", right = true } },
-    }, function(text)
-      mark(nil)
-      callback(text)
-    end)
-  end
-  local ok, err = pcall(require("neo-tree.sources.filesystem.commands").add, state)
-  inputs.input = input
-  if not ok then
-    error(err, 0)
+    local inputs = require("neo-tree.ui.inputs")
+    local input = inputs.input
+    inputs.input = function(_, default, callback)
+      local row = vim.fn.screenpos(win, vim.api.nvim_win_get_cursor(win)[1], 1).row - 1
+      local left = vim.fn.getwininfo(win)[1].wincol - 1
+      -- The folder's row takes the place of the cursor's.
+      local cursorline = vim.wo[win].cursorline
+      local function mark(node_)
+        target = node_
+        if vim.api.nvim_win_is_valid(win) then
+          vim.wo[win].cursorline = cursorline and not node_
+        end
+        require("nimblevim.ui.plugin_list").redecorate(state.bufnr)
+      end
+      target_colours()
+      mark(node)
+      require("nimblevim.ui.input").open({
+        title = title,
+        default = default,
+        hint = hint,
+        -- The frame 4 cells in from the tree's edge, its title 3 more.
+        at = { row = row, col = left + 7 },
+        width = 50,
+        backdrop = false,
+        keys_at = "bottom",
+        keys = { { "<CR>", "add" }, { "<C-w>", "delete a word" }, { "<Esc>", "cancel", right = true } },
+      }, function(text)
+        mark(nil)
+        callback(text)
+      end)
+    end
+    local ok, err = pcall(require("neo-tree.sources.filesystem.commands")[command], state)
+    inputs.input = input
+    if not ok then
+      error(err, 0)
+    end
   end
 end
+
+local add = asked("add", "Add file", "End with / to add a folder")
+local add_folder = asked("add_directory", "Add folder")
 
 -- The look of the tree: no icons, a header row with the folder and its branch, arrows on folders,
 -- git letters on the right, and the leaf bar on the file shown in the editor.
@@ -479,6 +485,7 @@ return {
               mappings = {
                 ["u"] = "navigate_up",
                 ["a"] = { add, desc = "add a file or folder", config = { show_path = "relative" } },
+                ["A"] = { add_folder, desc = "add a folder", config = { show_path = "relative" } },
                 ["c"] = { "copy", config = { show_path = "absolute" } },
                 ["o"] = { "open", nowait = false },
                 ["w"] = false,
