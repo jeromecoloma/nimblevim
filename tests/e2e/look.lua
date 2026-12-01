@@ -216,6 +216,16 @@ t.check(
   end),
   vim.inspect(hl_groups(buf))
 )
+local swatch = vim.iter(hl_groups(buf)):find(function(g)
+  return g:lower():find("ff0000") ~= nil
+end)
+local swatch_fg = swatch and vim.api.nvim_get_hl(0, { name = swatch, link = false }).fg
+local palette = require("nimblevim.theme.palette")
+t.check(
+  "its text is the deep background or the bright text",
+  swatch_fg and vim.tbl_contains({ palette.bg_deep, palette.fg_bright }, ("#%06x"):format(swatch_fg)),
+  swatch
+)
 
 on("ui.rainbow")
 t.check(
@@ -241,6 +251,32 @@ t.check(
     vim.api.nvim_exec_autocmds("WinScrolled", { pattern = tostring(win), modeline = false })
     return scrollbar_float()
   end)
+)
+-- As drawn: a deep track, the thumb on the selection colour, a search match in the number colour,
+-- and diagnostics in their own colours, not the faded tint of their text.
+local function bar_hl(name, key)
+  local value = vim.api.nvim_get_hl(0, { name = name, link = false })[key]
+  return value and ("#%06x"):format(value)
+end
+t.check(
+  "the track is the deep background",
+  bar_hl("ScrollbarTrack", "bg") == palette.bg_deep,
+  bar_hl("ScrollbarTrack", "bg")
+)
+t.check(
+  "the thumb is the selection colour",
+  bar_hl("ScrollbarThumb", "bg") == palette.selection,
+  bar_hl("ScrollbarThumb", "bg")
+)
+t.check(
+  "a match is in the number colour",
+  bar_hl("ScrollbarSearch", "fg") == palette.number,
+  bar_hl("ScrollbarSearch", "fg")
+)
+t.check(
+  "an error is in the error colour",
+  bar_hl("ScrollbarError", "fg") == palette.error,
+  bar_hl("ScrollbarError", "fg")
 )
 
 -- vim-illuminate asks the language server for the other places of the word, so a small server in

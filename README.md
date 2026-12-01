@@ -295,7 +295,7 @@ No key stages or throws away a single change. Put the cursor in the change and r
 
 Some terminals send `Ctrl-/` as `Ctrl-_`, so both work.
 
-`Ctrl-n` and `space M` open the multi-cursor menu, docked at the right, which lists all its keys while it is open. The main ones: `n` adds a cursor on the next match and `q` skips it, `N` and `Q` do the same backwards, `j` and `k` add one on the line below or above, `Ctrl-a` adds one on every match, `c` changes the text at every cursor, `i` and `a` type before or after it, `d` deletes it. `Esc` leaves the menu; after typing, the first `Esc` goes back to the menu.
+`Ctrl-n` and `space M` start multi-cursor. While it runs, a panel at the right counts the selections and lists the main keys of the mode you are in, and the last character of each selection is drawn as a cursor. The main ones: `n` adds a cursor on the next match and `q` skips it, `N` and `Q` do the same backwards, `j` and `k` add one on the line below or above, `Ctrl-a` adds one on every match, `c` changes the text at every cursor, `i` and `a` type before or after it, `d` deletes it. `Esc` leaves multi-cursor; after typing, the first `Esc` goes back to the selections.
 
 ### Surround
 
@@ -401,7 +401,7 @@ With `ui.messages` on, the command line is the bottom row, Tab lists its complet
 
 ### AI
 
-All AI modules are off by default. On Linux the Copilot `Option` keys are `Alt`.
+All AI modules are off by default. On Linux the Copilot `Option` keys are `Alt`. While a Copilot suggestion shows, the bottom row lists the keys to accept or dismiss it.
 
 | Key | Mode | What it does | Module |
 | --- | --- | --- | --- |
@@ -436,7 +436,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `editor.completion` | on | Completion menu and snippets | nvim-cmp, LuaSnip |
 | `editor.editing` | on | Comment, surround, pairs, split and join | ts-comments, nvim-surround, nvim-autopairs, treesj |
 | `editor.jump` | on | Jump anywhere on screen (`s`, `S`): two characters, then the label of the match | leap.nvim |
-| `editor.multicursor` | on | Multi-cursor on the word, the selection or a pattern, with a menu of its keys | multicursors.nvim (Nimble Vim's fork), hydra.nvim |
+| `editor.multicursor` | on | Multi-cursor on the word, the selection or a pattern, with a panel of its keys | multicursors.nvim (Nimble Vim's fork), hydra.nvim |
 | `editor.buffers` | on | Numbered files in the top bar, go to buffer N, next and previous with a short list of the open files, close buffers | mini.bufremove |
 | `editor.session` | on | Saves the open files of a folder when you quit; the start screen or `:NimbleSession` brings them back | Neovim's own `:mksession` |
 | `editor.terminal` | on | Floating terminal; the shell keeps running while it is hidden | Neovim's own terminal |
@@ -460,7 +460,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `ui.indent` | on | A guide on the block the cursor is in, `ii` and `ai` | mini.indentscope |
 | `ui.messages` | on | Message popups and history | noice |
 | `ui.breadcrumbs` | on | Path row at the top of each window, with an empty row under it | dropbar.nvim |
-| `ui.scrollbar` | on | Scrollbar on the right of each window | nvim-scrollbar |
+| `ui.scrollbar` | on | Scrollbar on the right of each window, with marks for search matches, changed lines and diagnostics | nvim-scrollbar |
 | `ui.colorizer` | on | Colour previews, Tailwind classes too | nvim-colorizer.lua |
 | `ui.rainbow` | on | Rainbow brackets | rainbow-delimiters.nvim |
 | `ui.illuminate` | on | Highlights the word under the cursor where the language server finds it | vim-illuminate |

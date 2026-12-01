@@ -263,8 +263,9 @@ bracket adds a space inside the pair, a closing one does not.
 
                                                    *nimblevim-multicursor*
 editor.multicursor: `Ctrl-n` (normal, visual) starts multi-cursor on the
-word or selection, `space M` on every match of a pattern you type. A menu
-docked at the right lists all its keys while it is open. The main ones:
+word or selection, `space M` on every match of a pattern you type. While it
+runs, a panel at the right counts the selections and lists the main keys of
+the mode you are in. The main ones:
 
   n  q       add a cursor on the next match; skip it
   N  Q       the same, backwards
@@ -272,7 +273,8 @@ docked at the right lists all its keys while it is open. The main ones:
   Ctrl-a     add a cursor on every match
   c  i  a    change the text at every cursor; type before or after it
   d          delete it
-  Esc        leave the menu; after typing, the first Esc goes back to it
+  Esc        leave multi-cursor; after typing, the first Esc goes back to
+             the selections
 
                                                      *nimblevim-git-signs*
 The cursor's line says who last changed it, after its end. `gp` opens the

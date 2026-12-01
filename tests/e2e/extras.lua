@@ -57,12 +57,70 @@ t.check("<C-n> starts the multi-cursor menu", menu_on())
 t.check("on the word", selections() == 1, selections())
 t.keys("n")
 t.check("n adds a cursor on the next match", selections() == 2, selections())
+-- Its keys show in a panel at the right in place of the plugin's own hint, and the last character
+-- of each selection is a cursor cell, solid on the main one.
+local mc = require("nimblevim.ui.multicursor")
+local columns, screen_lines = vim.o.columns, vim.o.lines
+vim.o.columns, vim.o.lines = 150, 42
+t.check(
+  "a panel lists the keys",
+  t.wait(2000, function()
+    vim.cmd.redraw()
+    return mc.panel() and table.concat(vim.api.nvim_buf_get_lines(mc.panel().buf, 0, -1, false)):find("2 selections")
+  end)
+)
+local panel = mc.panel()
+local text = panel and vim.api.nvim_buf_get_lines(panel.buf, 0, -1, false) or {}
+t.check(
+  "titled with the count, in sections",
+  text[1] and text[1]:find("^  Multi%-cursor +2 selections$")
+    and text[3] == "  Add selections"
+    and text[4] == "  n       find next"
+    and text[#text] == "  esc     exit",
+  vim.inspect(text)
+)
+local outer = panel and panel.layout.outer or {}
+t.check(
+  "4 cells from the right edge, centred top to bottom",
+  outer.width == 38 and outer.col == 150 - 38 - 4 and outer.row == math.floor((42 - outer.height) / 2),
+  vim.inspect(outer)
+)
+t.check(
+  "over the editor, not focusable and with no dim layer",
+  panel and not panel.backdrop and not vim.api.nvim_win_get_config(panel.win).focusable,
+  panel and vim.inspect(vim.api.nvim_win_get_config(panel.win))
+)
+t.check(
+  "the plugin's own hint is not shown",
+  not vim.iter(vim.api.nvim_list_wins()):any(function(w)
+    return vim.bo[vim.api.nvim_win_get_buf(w)].filetype == "hydra_hint"
+  end)
+)
+local cells = mc.cells(0)
+table.sort(cells, function(a, b)
+  return a.row < b.row
+end)
+t.check(
+  "each selection ends in a cursor cell, the main one solid",
+  #cells == 2
+    and cells[1].col == 2 and cells[1].end_col == 3 and cells[1].hl == "MultiCursorCursor"
+    and cells[2].row == 1 and cells[2].hl == "MultiCursorMainCursor",
+  vim.inspect(cells)
+)
 t.keys("cbar<Esc>")
 t.check("a change lands at every cursor", vim.deep_equal(lines(), { "bar x", "bar y", "foo z" }), vim.inspect(lines()))
 -- Leaving the change goes back to the menu a moment later.
 t.check("and goes back to the menu", t.wait(2000, menu_on))
 t.keys("<Esc>")
 t.check("Esc leaves the menu", not menu_on() and selections() == 0, selections())
+t.check(
+  "and closes the panel",
+  t.wait(2000, function()
+    vim.cmd.redraw()
+    return mc.panel() == nil
+  end)
+)
+vim.o.columns, vim.o.lines = columns, screen_lines
 t.check(
   "and Esc clears the search highlight again",
   vim.fn.maparg("<Esc>", "n", false, true).desc == "Clear the search highlight"

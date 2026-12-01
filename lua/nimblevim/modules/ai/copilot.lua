@@ -11,6 +11,50 @@ local function dismiss()
   return "<C-]>"
 end
 
+-- The key row on the last screen line while a suggestion shows (ui/sidebar.lua). copilot.vim has no
+-- event for it, so each redraw looks for its suggestion's extmark (id 1 in its namespace) in the
+-- current buffer; copilot.vim takes it away on leaving insert mode.
+local ROW = {
+  title = "Copilot suggestion",
+  title_hl = "NimbleKeyLabel",
+  hl = "Normal",
+  keys = {
+    { "<C-e>", "accept" },
+    { "<C-]>", "dismiss" },
+    { "<M-Right>", "accept one word" },
+    { "<M-]>", "next suggestion" },
+  },
+}
+
+local function key_row()
+  local sidebar = require("nimblevim.ui.sidebar")
+  local ns = vim.api.nvim_create_namespace("github-copilot")
+  local shown, pending = false, false
+  local function update()
+    pending = false
+    local mark = vim.api.nvim_buf_get_extmark_by_id(0, ns, 1, {})
+    local showing = #mark > 0
+    if showing ~= shown then
+      shown = showing
+      if showing then
+        sidebar.show("copilot", ROW)
+      else
+        sidebar.hide("copilot")
+      end
+    end
+  end
+  vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace("nimblevim.copilot"), {
+    on_start = function()
+      local showing = #vim.api.nvim_buf_get_extmark_by_id(0, ns, 1, {}) > 0
+      if showing ~= shown and not pending then
+        pending = true
+        vim.schedule(update)
+      end
+      return false
+    end,
+  })
+end
+
 return {
   id = "ai.copilot",
   name = "Copilot inline",
@@ -36,6 +80,7 @@ return {
         end,
         -- copilot.vim starts its server on VimEnter, which has passed when it loads here.
         config = function()
+          key_row()
           if vim.v.vim_did_enter == 1 then
             vim.fn["copilot#Init"]()
           end

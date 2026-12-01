@@ -23,7 +23,6 @@ function M.tones(p)
     h4_bg = mix(p.leaf, p.bg, 0.14),
     h5_bg = mix(p.number, p.bg, 0.12),
     h6_bg = mix(p.constant, p.bg, 0.12),
-    multicursor = mix(p.keyword, p.bg, 0.3),
   }
 end
 
@@ -203,17 +202,22 @@ function M.by_plugin(p)
     DropBarIconUISeparator = "NimbleCrumb",
   }
 
-  -- Markdown rendering: each heading on a tint of its own colour, code on the deep background.
+  -- Markdown rendering: each heading's marker in its own colour and its text bright, code on the deep
+  -- background, the table's head in the function colour and its body muted.
   local md = {
     RenderMarkdownCode = { bg = p.bg_deep },
-    RenderMarkdownCodeInline = { bg = p.bg_raised },
+    RenderMarkdownCodeInfo = { fg = p.muted },
+    RenderMarkdownCodeInline = { fg = p.fg, bg = p.bg_raised },
     RenderMarkdownBullet = { fg = p.keyword },
     RenderMarkdownDash = { fg = p.line },
-    RenderMarkdownTableHead = { fg = p.func, bold = true },
-    RenderMarkdownTableRow = { fg = p.muted2 },
+    RenderMarkdownTableHead = { fg = p.func },
+    RenderMarkdownTableRow = { fg = p.muted },
   }
+  local levels = { p.func, p.keyword, p.type, p.leaf, p.number, p.constant }
   for i = 1, 6 do
     md["RenderMarkdownH" .. i .. "Bg"] = { bg = t["h" .. i .. "_bg"] }
+    md["RenderMarkdownH" .. i] = { fg = levels[i], bold = true }
+    md["@markup.heading." .. i .. ".markdown"] = { fg = p.fg_bright, bold = true }
   end
   g["render-markdown.nvim"] = md
 
@@ -291,16 +295,25 @@ function M.by_plugin(p)
   -- The REPL's last sent lines (tools.repl asks italic).
   g["iron.nvim"] = { IronLastSent = { italic = true } }
 
-  -- AI: Copilot's suggestion text, as in the tokyonight tweaks (comment colour).
+  -- AI: Copilot's suggestion text, in the comment colour and italic.
   g["copilot.vim"] = {
-    CopilotSuggestion = { fg = p.muted },
+    CopilotSuggestion = { fg = p.muted, italic = true },
     CopilotAnnotation = { fg = p.muted3 },
   }
 
-  -- Multi-cursor: every cursor's text on a purple block, the main one solid.
+  -- The scrollbar: a deep track, the thumb on the selection colour.
+  g["nvim-scrollbar"] = {
+    NimbleScrollTrack = { bg = p.bg_deep },
+    NimbleScrollThumb = { bg = p.selection },
+  }
+
+  -- Multi-cursor: every selection on the selection colour, its last character a cursor cell
+  -- (ui/multicursor.lua), solid on the main one.
   g["multicursors.nvim"] = {
-    MultiCursor = { fg = p.fg_bright, bg = t.multicursor },
-    MultiCursorMain = { fg = p.bg_deep, bg = p.keyword, bold = true },
+    MultiCursor = { bg = p.selection },
+    MultiCursorMain = { bg = p.selection },
+    MultiCursorCursor = { fg = p.bg, bg = p.muted },
+    MultiCursorMainCursor = { fg = p.bg, bg = p.fg },
   }
   -- The menu's key heads (multi-cursor uses hydra); its window keeps the float groups.
   g["hydra.nvim"] = {

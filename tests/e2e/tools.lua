@@ -324,7 +324,19 @@ end
 checks["tools.markdown-render"] = function(p)
   local early = vim.fn.bufnr(vim.fs.joinpath(dir, "early.md"))
   t.check(p .. "the markdown parsers are installed", parser("markdown") and parser("markdown_inline"))
-  local buf = t.edit(sample("notes.md", { "# Title", "", "Some text.", "", "```lua", "local x = 1", "```" }))
+  local buf = t.edit(sample("notes.md", {
+    "# Title",
+    "",
+    "Some text.",
+    "",
+    "```lua",
+    "local x = 1",
+    "```",
+    "",
+    "| Tea    | Price |",
+    "| ------ | ----- |",
+    "| Sencha | £4.50 |",
+  }))
   local ns = vim.api.nvim_create_namespace("render-markdown.nvim")
   t.check(
     p .. "render-markdown loads with a Markdown file",
@@ -343,6 +355,62 @@ checks["tools.markdown-render"] = function(p)
     p .. "the Markdown buffer gets rendered marks",
     t.wait(10000, function()
       return #vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}) > 0
+    end)
+  )
+  -- As drawn: the heading marker kept in its level's colour with no background, the code block's
+  -- language name muted on the fence row, the table's lines between its rows and its numbers in
+  -- the number colour.
+  vim.api.nvim_win_set_cursor(0, { 3, 0 })
+  local marks = {}
+  -- The cursor's line shows its source: away from the heading, its marks come back a moment later.
+  t.wait(5000, function()
+    marks = vim.api.nvim_buf_get_extmarks(buf, ns, 0, 0, { details = true })
+    return #marks > 0
+  end)
+  marks = vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })
+  local function find(pred)
+    return vim.iter(marks):find(function(m)
+      return pred(m[2], m[3], m[4])
+    end)
+  end
+  local function has(chunk, group)
+    local hl = chunk and chunk[2]
+    return hl == group or (type(hl) == "table" and vim.tbl_contains(hl, group))
+  end
+  local function text(chunks)
+    return table.concat(vim.tbl_map(function(c)
+      return c[1]
+    end, chunks or {}))
+  end
+  t.check(
+    p .. "the heading keeps its marker in its colour",
+    find(function(row, _, d)
+      return row == 0 and text(d.virt_text) == "# " and has(d.virt_text[1], "RenderMarkdownH1")
+    end),
+    vim.inspect(marks)
+  )
+  t.check(
+    p .. "and has no background",
+    not find(function(_, _, d)
+      return (d.hl_group or ""):find("^RenderMarkdownH%dBg$")
+    end)
+  )
+  t.check(
+    p .. "the code block names its language, muted",
+    find(function(row, _, d)
+      return row == 4 and text(d.virt_text):find("^lua") and has(d.virt_text[1], "RenderMarkdownCodeInfo")
+    end)
+  )
+  t.check(
+    p .. "the table's top line is a row of its own",
+    find(function(row, _, d)
+      return row == 8 and d.virt_lines_above and text(d.virt_lines[1]):find("^┌")
+    end)
+  )
+  t.check(
+    p .. "a price in a cell is a number",
+    find(function(row, col, d)
+      return row == 10 and d.hl_group == "Number" and col == 11 and d.end_col == 11 + #"£4.50"
     end)
   )
   reset()

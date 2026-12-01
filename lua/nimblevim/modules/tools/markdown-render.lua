@@ -17,6 +17,27 @@ local function attach_open()
   end
 end
 
+-- Numbers in table cells ("£4.50", "12", "30%") in the number colour, as render-markdown's own
+-- handler runs too.
+local function table_numbers(ctx)
+  local marks = {}
+  local query = vim.treesitter.query.parse("markdown", "(pipe_table_row (pipe_table_cell) @cell)")
+  for _, node in query:iter_captures(ctx.root, ctx.buf) do
+    local row, col = node:start()
+    local text = vim.treesitter.get_node_text(node, ctx.buf)
+    local first, word, last = text:match("^%s*()(%S.-)()%s*$")
+    if word and word:find("^[^%w%s]*%d[%d.,]*%%?$") then
+      marks[#marks + 1] = {
+        conceal = false,
+        start_row = row,
+        start_col = col + first - 1,
+        opts = { end_col = col + last - 1, hl_group = "Number", priority = 150 },
+      }
+    end
+  end
+  return marks
+end
+
 return {
   id = "tools.markdown-render",
   name = "Markdown rendering",
@@ -30,11 +51,26 @@ return {
         "MeanderingProgrammer/render-markdown.nvim",
         ft = "markdown",
         cmd = "RenderMarkdown",
-        dependencies = { "nvim-tree/nvim-web-devicons" },
         opts = {
-          code = { sign = false, width = "block", right_pad = 1 },
-          heading = { sign = false, icons = {} },
+          -- The fence rows keep the block's background, the opening one with the language's name.
+          code = {
+            sign = false,
+            width = "block",
+            right_pad = 1,
+            border = "thick",
+            language_icon = false,
+            highlight_language = "RenderMarkdownCodeInfo",
+          },
+          -- The marker stays, in its level's colour (RenderMarkdownH1..6), with no background.
+          heading = {
+            sign = false,
+            icons = { "# ", "## ", "### ", "#### ", "##### ", "###### " },
+            backgrounds = {},
+          },
+          -- The table's top and bottom lines go between the rows, not over the blank lines.
+          pipe_table = { border_virtual = true },
           checkbox = { enabled = false },
+          custom_handlers = { markdown = { extends = true, parse = table_numbers } },
         },
         config = function(_, opts)
           require("render-markdown").setup(opts)

@@ -9,6 +9,11 @@ end
 
 local function config(_, opts)
   local colorizer = require("colorizer")
+  -- The text on a swatch: dark on a light colour, bright on a dark one.
+  local theme = require("nimblevim.theme")
+  opts.options.display = {
+    background = { bright_fg = theme.color("bg_deep"), dark_fg = theme.color("fg_bright") },
+  }
   colorizer.setup(opts)
   -- Buffers already open had their FileType, which is when colorizer attaches.
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
