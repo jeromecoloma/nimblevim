@@ -1,0 +1,232 @@
+-- The outline sidebar (editor.outline) with the default modules: Markdown headings from the file,
+-- Lua symbols from lua_ls. The drawn look: 40 columns on the right, a header with the file name,
+-- kinds as words on the right, the leaf bar on the symbol under the cursor, no icons.
+local t = require("e2e.helper")
+local p = require("nimblevim.theme.palette")
+
+t.check("lazy.nvim installed everything", t.wait_lazy(300000))
+vim.o.swapfile = false
+
+local dir = vim.fn.stdpath("cache") .. "/outline-test"
+vim.fn.delete(dir, "rf")
+vim.fn.mkdir(dir, "p")
+vim.cmd.cd(dir)
+
+local function outline_win()
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if vim.bo[vim.api.nvim_win_get_buf(win)].filetype == "Outline" then
+      return win
+    end
+  end
+end
+local function outline_lines()
+  local win = outline_win()
+  return win and vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false) or {}
+end
+local function row_of(name)
+  for i, line in ipairs(outline_lines()) do
+    if vim.trim((line:gsub("▾ ", ""):gsub("▸ ", ""))) == name then
+      return i
+    end
+  end
+end
+-- The kind word drawn at the right end of line lnum.
+local function kind_at(lnum)
+  local buf = vim.api.nvim_win_get_buf(outline_win())
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, { lnum - 1, 0 }, { lnum - 1, -1 }, { details = true })) do
+    local d = m[4]
+    if d.virt_text_pos == "right_align" then
+      return d.virt_text[1][1]
+    end
+  end
+end
+
+vim.fn.writefile({
+  "# Guide",
+  "",
+  "## Install",
+  "",
+  "```sh",
+  "# not a heading",
+  "```",
+  "",
+  "### From source",
+  "",
+  "## Use",
+  "",
+  "Text.",
+}, dir .. "/guide.md")
+local md = t.edit(dir .. "/guide.md")
+local source = vim.api.nvim_get_current_win()
+vim.api.nvim_win_set_cursor(source, { 10, 0 })
+
+t.keys("<leader>o")
+t.check(
+  "<leader>o opens the outline",
+  t.wait(5000, function()
+    return outline_win() ~= nil and row_of("From source") ~= nil
+  end),
+  vim.inspect(outline_lines())
+)
+local win = outline_win()
+local buf = vim.api.nvim_win_get_buf(win)
+t.check("focus moves into it", vim.api.nvim_get_current_win() == win)
+t.check("it is 40 columns wide", vim.api.nvim_win_get_width(win) == 40, vim.api.nvim_win_get_width(win))
+t.check(
+  "on the right",
+  vim.api.nvim_win_get_position(win)[2] + 40 == vim.o.columns,
+  vim.inspect(vim.api.nvim_win_get_position(win))
+)
+t.check("a blank row above the header", vim.wo[win].winbar == " ")
+t.check("no number, sign or status column", not vim.wo[win].number and vim.wo[win].statuscolumn == "")
+
+local lines = outline_lines()
+t.check("the header names the outline", lines[1] == "   Outline", lines[1])
+local header = vim.api.nvim_buf_get_extmarks(buf, -1, 0, 0, { details = true })
+local meta = vim.iter(header):find(function(m)
+  return m[4].virt_text_pos == "right_align"
+end)
+t.check(
+  "and the file on the right, 3 cells from the edge",
+  meta and meta[4].virt_text[1][1] == "guide.md" and meta[4].virt_text[2][1] == "   ",
+  vim.inspect(meta)
+)
+t.check("a blank row under the header", meta and meta[4].virt_lines and #meta[4].virt_lines == 1, vim.inspect(meta))
+t.check(
+  "headings nest by level, with arrows on parents",
+  vim.deep_equal(lines, {
+    "   Outline",
+    "   ▾ Guide",
+    "     ▾ Install",
+    "         From source",
+    "       Use",
+  }),
+  vim.inspect(lines)
+)
+t.check("a code block's # line is no heading", not table.concat(lines, "\n"):find("not a heading"))
+t.check("the kind is a word on the right", kind_at(row_of("Install")) == "h2", kind_at(row_of("Install")))
+local icons = vim.iter(lines):any(function(line)
+  return vim.iter(vim.fn.str2list(line)):any(function(c)
+    return c >= 0xE000 and c <= 0xF8FF or c >= 0xF0000
+  end)
+end)
+t.check("no icon glyphs", not icons, vim.inspect(lines))
+
+local sidebar = require("nimblevim.ui.sidebar")
+t.check(
+  "the key row shows while it has focus",
+  t.wait(2000, function()
+    return sidebar.current() == "outline"
+  end),
+  sidebar.current()
+)
+local keyrow = sidebar.text() or ""
+t.check(
+  "with its keys",
+  keyrow:find("Outline", 1, true) and keyrow:find("enter go to", 1, true) and keyrow:find("? all keys", 1, true),
+  keyrow
+)
+
+-- The symbol under the editor's cursor: the leaf bar in the first cell, the row on the band and
+-- the name bright and bold.
+vim.api.nvim_set_current_win(source)
+t.check(
+  "the key row goes when the editor has focus",
+  t.wait(2000, function()
+    return sidebar.current() ~= "outline"
+  end),
+  sidebar.current()
+)
+local here = row_of("From source")
+local bar = t.text_cell(win, here, 0)
+t.check("the symbol under the cursor has the leaf bar", bar.char == "▎" and bar.fg == p.leaf, vim.inspect(bar))
+t.check("on the band", bar.bg == p.band, vim.inspect(bar))
+local name = t.text_cell(win, here, 9)
+t.check("its name bright and bold", name.char == "F" and name.fg == p.fg_bright and name.bold, vim.inspect(name))
+local other = t.text_cell(win, row_of("Install"), 7)
+t.check("another row is plain", other.char == "I" and other.bg == p.bg_deep and not other.bold, vim.inspect(other))
+t.check("the editor keeps the cursor", vim.api.nvim_get_current_win() == source)
+
+vim.api.nvim_win_set_cursor(source, { 12, 0 })
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = md })
+t.check("the bar follows the cursor", t.text_cell(win, row_of("Use"), 0).char == "▎")
+
+-- Keys inside.
+vim.api.nvim_set_current_win(win)
+vim.api.nvim_win_set_cursor(win, { row_of("Install"), 0 })
+t.keys("<Tab>")
+t.check(
+  "Tab folds a heading",
+  row_of("From source") == nil and outline_lines()[row_of("Install")]:find("▸", 1, true),
+  vim.inspect(outline_lines())
+)
+t.keys("<Tab>")
+t.check("and unfolds it", row_of("From source") ~= nil, vim.inspect(outline_lines()))
+vim.api.nvim_win_set_cursor(win, { row_of("Install"), 0 })
+t.keys("o")
+t.check(
+  "o shows the symbol in the editor and stays",
+  vim.api.nvim_win_get_cursor(source)[1] == 3 and vim.api.nvim_get_current_win() == win,
+  vim.inspect(vim.api.nvim_win_get_cursor(source))
+)
+vim.api.nvim_win_set_cursor(win, { row_of("Use"), 0 })
+t.keys("<CR>")
+t.check(
+  "Enter goes to the symbol",
+  vim.api.nvim_win_get_cursor(source)[1] == 11 and vim.api.nvim_get_current_win() == source,
+  vim.inspect(vim.api.nvim_win_get_cursor(source))
+)
+
+t.keys("<leader>o")
+t.check("<leader>o again closes it", outline_win() == nil)
+vim.cmd("Outline")
+t.check(":Outline opens it", outline_win() ~= nil)
+t.keys("q")
+t.check("q closes it", outline_win() == nil)
+
+-- Symbols from the language server: lua_ls. Local variables of functions are left out.
+vim.fn.writefile({
+  "local M = {}",
+  "",
+  "function M.add(a, b)",
+  "  local sum = a + b",
+  "  return sum",
+  "end",
+  "",
+  "return M",
+}, dir .. "/sample.lua")
+local lua = t.edit(dir .. "/sample.lua")
+t.check(
+  "lua_ls attaches",
+  t.wait(120000, function()
+    local c = vim.lsp.get_clients({ bufnr = lua, name = "lua_ls" })[1]
+    return c and c.initialized
+  end)
+)
+local lua_win = vim.api.nvim_get_current_win()
+vim.api.nvim_win_set_cursor(lua_win, { 8, 0 })
+vim.cmd("Outline")
+t.check(
+  "the server's symbols are listed",
+  t.wait(20000, function()
+    return row_of("M.add") ~= nil or row_of("add") ~= nil
+  end),
+  vim.inspect(outline_lines())
+)
+local add = row_of("M.add") or row_of("add")
+t.check("a function is a function", kind_at(add) == "function", kind_at(add))
+local last = t.text_cell(outline_win(), add, vim.fn.strdisplaywidth(outline_lines()[add]) - 1)
+t.check("named in the function colour", last.fg == p.func, vim.inspect(last))
+t.check("its local variables are left out", row_of("sum") == nil, vim.inspect(outline_lines()))
+t.keys("<C-w>p")
+vim.api.nvim_win_set_cursor(lua_win, { 5, 2 })
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = lua })
+t.check(
+  "the function holding the cursor has the bar",
+  t.wait(2000, function()
+    return t.text_cell(outline_win(), add, 0).char == "▎"
+  end),
+  vim.inspect(outline_lines())
+)
+vim.cmd("OutlineClose")
+t.check(":OutlineClose closes it", outline_win() == nil)

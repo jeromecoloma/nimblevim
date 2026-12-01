@@ -299,22 +299,6 @@ function M.by_plugin(p)
     CybuAdjacent = { fg = p.muted },
   }
 
-  -- Outline sidebar; it too sets its groups only once.
-  g["outline.nvim"] = {
-    OutlineCurrent = { fg = p.leaf, bg = p.cursor_line },
-    OutlineGuides = { fg = p.muted3 },
-    OutlineFoldMarker = { fg = p.muted },
-    OutlineDetails = "Comment",
-    OutlineLineno = "LineNr",
-    OutlineJumpHighlight = "Visual",
-    OutlineHelpTip = "Comment",
-    OutlineKeymapHelpKey = "Special",
-    OutlineKeymapHelpDisabled = "Comment",
-    OutlineStatusFt = "Type",
-    OutlineStatusProvider = "Special",
-    OutlineStatusError = "ErrorMsg",
-  }
-
   -- The REPL's last sent lines (tools.repl asks italic).
   g["iron.nvim"] = { IronLastSent = { italic = true } }
 
@@ -384,7 +368,7 @@ local place = require("nimblevim.theme").add(function(p)
   return out
 end)
 
--- cybu, outline and iron set plain colours once, at load, so a switch to another scheme clears them
+-- cybu and iron set plain colours once, at load, so a switch to another scheme clears them
 -- for good. Under any scheme but Nimble, a cleared one gets back what the plugin itself would set.
 local function refill()
   local function get(name)
@@ -400,20 +384,6 @@ local function refill()
       CybuBackground = { link = "Normal" },
       CybuBorder = { link = "FloatBorder" },
       CybuInfobar = { link = "StatusLine" },
-    },
-    ["outline.nvim"] = {
-      OutlineCurrent = { fg = get("String").fg, bg = get("CursorLine").bg },
-      OutlineGuides = { fg = get("Comment").fg },
-      OutlineFoldMarker = { fg = get("Normal").fg },
-      OutlineDetails = { link = "Comment" },
-      OutlineLineno = { link = "LineNr" },
-      OutlineJumpHighlight = { link = "Visual" },
-      OutlineHelpTip = { link = "Comment" },
-      OutlineStatusFt = { link = "Type" },
-      OutlineStatusProvider = { link = "Special" },
-      OutlineStatusError = { link = "ErrorMsg" },
-      OutlineKeymapHelpKey = { link = "Special" },
-      OutlineKeymapHelpDisabled = { link = "Comment" },
     },
     ["iron.nvim"] = { IronLastSent = { italic = true } },
   }

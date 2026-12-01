@@ -89,6 +89,18 @@ panel's restart, which needs bin/nv.
         same as "Restore session". Only exists while the module
         editor.session is on.
 
+:Outline                                                            *:Outline*
+        Open the outline sidebar on the right, or close it when it is
+        open. It lists the symbols of the file in the editor, from its
+        language server; Markdown headings come from the file itself. The
+        symbol under the cursor has the leaf bar. Inside: Enter goes to a
+        symbol, `o` shows it and stays, Tab or `za` folds, `q` closes and
+        `?` lists these keys. `space o` does the same as `:Outline`. Only
+        exists while the module editor.outline is on.
+
+:OutlineClose                                                  *:OutlineClose*
+        Close the outline sidebar.
+
 :Rfinder                                                            *:Rfinder*
         Show the current file in the Finder on macOS. Elsewhere, open the
         file's folder in the default file manager.
