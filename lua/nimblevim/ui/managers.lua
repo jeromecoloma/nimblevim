@@ -77,9 +77,26 @@ function M.window(win)
   if ft == "mason" then
     -- The blank row above the header.
     vim.wo[win].winbar = " "
+  elseif ft == "lazy" then
+    vim.wo[win].concealcursor = "n"
   end
   require("nimblevim.ui.mark").window(win)
 end
+
+-- lazy.nvim puts a plugin's name 5 cells in (its padding, two spaces, the icon, a space); the
+-- drawing has it 4 in: one space is hidden on each plugin row.
+local hide = vim.api.nvim_create_namespace("nimblevim.managers.lazy")
+vim.api.nvim_set_decoration_provider(hide, {
+  on_win = function(_, _, buf)
+    return vim.bo[buf].filetype == "lazy"
+  end,
+  on_line = function(_, _, buf, row)
+    local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]
+    if line and line:find("^     %S") then
+      pcall(vim.api.nvim_buf_set_extmark, buf, hide, row, 0, { end_col = 1, conceal = "", ephemeral = true })
+    end
+  end,
+})
 
 function M.setup()
   -- lazy.nvim reads its ui options each time a window opens; its first install window, opened

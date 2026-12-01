@@ -81,6 +81,7 @@ end)
 t.check("lazy: the pills, then the total", text:find("^%s*\n   lazy%.nvim   Install %(I%)") and text:find("\n  Total: %d+ plugins"), text:sub(1, 200))
 t.check("lazy: a load reason as words, two spaces from the time", text:find("%d+%.%d+ms  start ") ~= nil, text)
 t.check("lazy: load times dimmed", vim.wo[lazy].winhighlight:find("Bold:LazyComment", 1, true))
+t.check("lazy: names 4 cells in, on the cursor row too", vim.wo[lazy].conceallevel > 0 and vim.wo[lazy].concealcursor == "n")
 t.check("lazy: the pill on the leaf", t.hex("LazyH1", "bg") == pal.leaf and t.hex("LazyButton", "bg") == pal.bg_deep)
 vim.api.nvim_win_close(lazy, true)
 
