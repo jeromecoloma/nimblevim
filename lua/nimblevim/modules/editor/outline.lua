@@ -653,7 +653,6 @@ local function setup()
   })
   local sidebar = require("nimblevim.ui.sidebar")
   sidebar.watch("outline", { filetype = M.filetype, title = "Outline", keys = KEYROW, hide_cursor = true })
-  sidebar.right(M.filetype)
 end
 
 -- No plugin to install: lazy.nvim runs setup at startup, or at once when switched on live.

@@ -141,8 +141,8 @@ t.check(
 t.check(
   "the editor's separator beside it is on the editor's background, as drawn",
   t.wait(2000, function()
-    return vim.wo[source].winhighlight:find("WinSeparator:NimbleSideGap", 1, true) ~= nil
-  end) and t.hex("NimbleSideGap", "bg") == p.bg,
+    return vim.wo[source].winhighlight:find("WinSeparator:NimbleOpenEdge", 1, true) ~= nil
+  end) and t.hex("NimbleOpenEdge", "bg") == p.bg,
   vim.wo[source].winhighlight
 )
 
@@ -253,7 +253,7 @@ t.check(":OutlineClose closes it", outline_win() == nil)
 t.check(
   "and the editor's separator is back",
   t.wait(2000, function()
-    return vim.wo[lua_win].winhighlight:find("NimbleSideGap", 1, true) == nil
+    return vim.wo[lua_win].winhighlight:find("NimbleOpenEdge", 1, true) == nil
   end),
   vim.wo[lua_win].winhighlight
 )
