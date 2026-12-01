@@ -253,3 +253,24 @@ check(
   end)
 )
 vim.cmd.stopinsert()
+
+vim.api.nvim_set_current_win(edit)
+term.toggle()
+tbuf = term.buf()
+vim.wait(5000, function()
+  return vim.bo[tbuf].buftype == "terminal"
+end)
+vim.cmd.stopinsert()
+vim.cmd("bdelete! " .. tbuf)
+check(
+  "deleting the shell's buffer by hand closes the frame at once",
+  term.frame() == nil and #floats() == 0 and vim.api.nvim_get_current_win() == edit,
+  vim.inspect(floats())
+)
+term.toggle()
+check("and the next toggle() starts a new shell", term.buf() ~= tbuf and term.frame() ~= nil)
+vim.fn.jobstop(vim.b[term.buf()].terminal_job_id)
+vim.wait(5000, function()
+  return term.frame() == nil
+end)
+vim.cmd.stopinsert()

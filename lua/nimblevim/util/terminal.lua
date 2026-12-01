@@ -92,8 +92,20 @@ function M.open()
 
   local fresh = not (term.buf and vim.api.nvim_buf_is_valid(term.buf))
   if fresh then
-    term.buf = vim.api.nvim_create_buf(false, true)
-    vim.b[term.buf].miniindentscope_disable = true
+    local buf = vim.api.nvim_create_buf(false, true)
+    term.buf = buf
+    vim.b[buf].miniindentscope_disable = true
+    -- Deleted by hand: the frame goes with it, before the shell's on_exit.
+    vim.api.nvim_create_autocmd("BufUnload", {
+      buffer = buf,
+      once = true,
+      callback = function()
+        if term.buf == buf then
+          term.buf = nil
+          M.hide()
+        end
+      end,
+    })
   end
   local win = vim.api.nvim_open_win(
     term.buf,
