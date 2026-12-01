@@ -1,0 +1,84 @@
+-- Run with: make test
+-- Where the finder's windows go in the shared frame (ui/picker.lua), and the sizes lazy.nvim and
+-- Mason get (ui/managers.lua), under nvim --clean.
+local root = vim.fn.getcwd()
+vim.opt.rtp:prepend(root)
+
+local function check(name, ok, detail)
+  if not ok then
+    io.stderr:write("FAIL " .. name .. (detail and (": " .. tostring(detail)) or "") .. "\n")
+    os.exit(1)
+  end
+  io.stdout:write("ok   " .. name .. "\n")
+end
+
+local frame = require("nimblevim.ui.frame")
+local picker = require("nimblevim.ui.picker")
+local managers = require("nimblevim.ui.managers")
+
+local screen = { columns = 150, lines = 42, cursor = { row = 0, col = 0 } }
+local function same(a, b)
+  return vim.deep_equal(a, b), vim.inspect(a)
+end
+local function rect(row, col, width, height)
+  return { row = row, col = col, width = width, height = height }
+end
+local function laid(shape, preview)
+  local width, height, side = picker.frame_size(shape, preview, screen)
+  local l = frame.layout(
+    { width = width, height = height, side = side, title = "T", count = "", field = true, keys = picker.keys },
+    screen
+  )
+  return { frame = { layout = l }, shape = shape, want_preview = preview }, l
+end
+
+-- FinderPadded: frame cols 14-135, rows 5-36; list pane 53 wide inside, preview from col 68.
+local side, l = laid("side", true)
+check("Find files: the frame as drawn", same(l.outer, rect(5, 14, 122, 32)))
+local p = picker.places(side)
+check("the field: from col 17 to 64", same(p.prompt, rect(8, 17, 48, 1)))
+check("the list: under the field, as wide as the pane", same(p.results, rect(10, 15, 53, 24)))
+check("the preview area: right of the list, whole height", same(p.block, rect(6, 68, 67, 30)))
+check("the code: 4 cells in, from the third row", same(p.preview, rect(8, 72, 59, 28)))
+check("the path row: first row, 4 cells in", same(p.path, { line = 0, pad = 4 }))
+check("the rule ends at the pane's last cell", p.rule == 52 and l.rule.width == 52, p.rule)
+check("the count ends 3 cells before the preview", l.header.col + l.header.width - l.pad - 1 == 64)
+
+-- Grep: frame rows 4-37; six result rows, a blank, the preview block to the rule.
+local stacked
+stacked, l = laid("stacked", true)
+check("Search text: the frame as drawn", same(l.outer, rect(4, 14, 122, 34)))
+p = picker.places(stacked)
+check("the field spans the frame", same(p.prompt, rect(7, 17, 116, 1)))
+check("six result rows", same(p.results, rect(9, 15, 120, 6)))
+check("the preview block: a blank row under the list, down to the rule", same(p.block, rect(16, 15, 120, 19)))
+check("the code: 15 rows, after the path row", same(p.preview, rect(19, 15, 120, 15)))
+check("the path row: second row, under the padding", same(p.path, { line = 1, pad = 2 }))
+check("the rule under the block", l.rule.row == 35 and l.keys.row == 36)
+
+-- No previewer (buffers): the list alone in a narrower frame.
+local plain
+plain, l = laid("side", false)
+check("a list without a preview is narrower", same(l.outer, rect(5, 34, 82, 32)))
+p = picker.places(plain)
+check("and has no preview", p.preview == nil and p.block == nil and same(p.results, rect(10, 35, 80, 24)))
+
+-- A narrow screen drops the preview of the side shape.
+local _, _, narrow = picker.frame_size("side", true, { columns = 100, lines = 28 })
+check("a 100 column screen has no side preview", narrow == nil)
+
+-- lazy.nvim and Mason take fractions; their floor() lands on the drawn inner size.
+local function floor(f, whole)
+  return math.floor(whole * f)
+end
+check(
+  "lazy.nvim: 138 x 32 inside its border",
+  floor(managers.lazy.size.width, 150) == 138 and floor(managers.lazy.size.height, 42) == 32
+)
+check("Mason: 84 x 31 inside its border", floor(managers.mason.width, 150) == 84 and floor(managers.mason.height, 42) == 31)
+check("lazy.nvim and Mason dim like the frames", managers.lazy.backdrop == frame.blend and managers.mason.backdrop == frame.blend)
+local icons = vim.tbl_values(managers.mason.icons)
+for _, v in pairs(managers.lazy.icons) do
+  icons[#icons + 1] = type(v) == "table" and table.concat(v) or v
+end
+check("no icons: words or nothing", not table.concat(icons):find("[\128-\255]"), table.concat(icons, "|"))
