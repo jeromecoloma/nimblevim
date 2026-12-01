@@ -414,7 +414,7 @@ A preset with the name of a built-in one replaces it.
 
 Two colour schemes, picked with the core setting `theme`:
 
-  nimble      the default. Nimble Vim's own scheme, on the slate #222436.
+  nimble      the default. Nimble Vim's own scheme, on the navy #19212f.
               `:colorscheme nimble` loads it.
   tokyonight  tokyonight (moon) with Nimble Vim's tweaks. Downloaded the
               first time you choose it.
@@ -423,9 +423,12 @@ The change shows at once, without a restart.
 
                                                     *nimblevim-theme-palette*
 `require("nimblevim.theme.palette")` returns the Nimble colours by role,
-for example `bg`, `bg_deep`, `bg_raised`, `line`, `fg`, `muted`, `leaf`,
-`func`, `keyword`, `type`, `number`, `error`, and tones mixed from them.
-`p.mix(a, b, amount)` mixes two colours; amount 1 is `a`, 0 is `b`.
+for example `bg`, `bg_deep`, `bg_raised`, `band`, `selection`, `border`,
+`rule`, `fg`, `muted`, `leaf`, `func`, `keyword`, `type`, `number`, `error`,
+and tones mixed from them. `p.mix(a, b, amount)` mixes two colours; amount 1
+is `a`, 0 is `b`. `require("nimblevim.theme").color(role)` gives one role's
+colour under the scheme in use: under tokyonight, the colour of the group
+that plays that role.
 
                                                         *nimblevim-theme-add*
 `require("nimblevim.theme").add(fn)` adds highlight groups to the Nimble

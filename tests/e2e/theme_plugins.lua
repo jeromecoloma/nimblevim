@@ -195,6 +195,9 @@ end
 -- Colours that are data, not theme: file-type icons, colour swatches and hints, blame age, and
 -- leap's dimmed label (it mixes one from LeapLabel itself).
 local DATA = { "DevIcon", "^Tw_", "^colorizer", "^LspDocumentColor", "^GitSignsColorTemp", "^LeapLabelDimmed$" }
+-- nvim-scrollbar's black that never shows: the special colour that keeps its blend-only groups
+-- alive, and the marks of signify (not brought), whose empty source groups give black.
+local ANCHOR = { ["^Scrollbar"] = "sp", ["^Scrollbar.*Signify"] = "fg" }
 -- Defined empty on purpose: dropbar's inactive-window kinds and render-markdown's padding.
 local EMPTY_OK = { "^DropBarKind.*NC$", "^RenderMarkdownPadding$" }
 local function matches(name, patterns)
@@ -218,7 +221,11 @@ local function audit()
       local r = hl(name)
       if not matches(name, DATA) then
         for _, key in ipairs({ "fg", "bg", "sp" }) do
-          if r[key] and not family[hex(r[key])] then
+          local anchor = false
+          for pat, k in pairs(ANCHOR) do
+            anchor = anchor or (k == key and name:find(pat) ~= nil)
+          end
+          if r[key] and not family[hex(r[key])] and not anchor then
             outside[#outside + 1] = name .. " " .. key .. "=" .. hex(r[key])
           end
         end

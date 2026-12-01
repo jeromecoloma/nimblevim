@@ -4,8 +4,9 @@
 --
 -- For code that colours a plugin:
 --   require("nimblevim.theme.palette") returns the Nimble colours by role (bg, bg_deep, bg_raised,
---   line, fg, muted, leaf, func, keyword, type, number, error and the tones mixed from them; see
+--   band, selection, border, rule, fg, muted, leaf, func, keyword, type, number, error and more; see
 --   that file). p.mix(a, b, amount) mixes two colours, amount 1 being a.
+--   require("nimblevim.theme").color(role) gives one role's colour under the scheme in use.
 --   require("nimblevim.theme").add(function(p) return { Group = { fg = p.func }, Other = "Link" } end)
 --   registers more groups (a string is a link). They are set whenever the Nimble scheme loads, so
 --   they survive :colorscheme nimble, and at once when it is already loaded. Under tokyonight they
@@ -52,6 +53,70 @@ function M.apply_extras(set, p, from)
   end
 end
 
+-- Where color() finds a role under another scheme: a group and its fg or bg.
+local GROUPS = {
+  bg = { "Normal", "bg" },
+  bg_deep = { "StatusLine", "bg" },
+  bg_raised = { "NormalFloat", "bg" },
+  band = { "CursorLine", "bg" },
+  cursor_line = { "CursorLine", "bg" },
+  selection = { "Visual", "bg" },
+  search = { "Search", "bg" },
+  add_bg = { "DiffAdd", "bg" },
+  diff_add = { "DiffAdd", "bg" },
+  delete_bg = { "DiffDelete", "bg" },
+  diff_delete = { "DiffDelete", "bg" },
+  diff_change = { "DiffChange", "bg" },
+  diff_text = { "DiffText", "bg" },
+  reference = { "LspReferenceText", "bg" },
+  border = { "FloatBorder", "fg" },
+  rule = { "NonText", "fg" },
+  line = { "NonText", "fg" },
+  guide = { "NonText", "fg" },
+  fg = { "Normal", "fg" },
+  fg_bright = { "Title", "fg" },
+  muted = { "Comment", "fg" },
+  muted2 = { "Comment", "fg" },
+  muted3 = { "LineNr", "fg" },
+  faint = { "NonText", "fg" },
+  gutter = { "LineNr", "fg" },
+  operator = { "Operator", "fg" },
+  leaf = { "String", "fg" },
+  func = { "Function", "fg" },
+  keyword = { "Keyword", "fg" },
+  type = { "Type", "fg" },
+  key_bright = { "Special", "fg" },
+  param = { "@variable.parameter", "fg" },
+  property = { "@property", "fg" },
+  number = { "Number", "fg" },
+  constant = { "Constant", "fg" },
+  error = { "DiagnosticError", "fg" },
+  warn = { "DiagnosticWarn", "fg" },
+  info = { "DiagnosticInfo", "fg" },
+  hint = { "DiagnosticHint", "fg" },
+  ok = { "DiagnosticOk", "fg" },
+  git_add = { "Added", "fg" },
+  git_change = { "Changed", "fg" },
+  git_delete = { "Removed", "fg" },
+}
+
+-- A palette role's colour, "#rrggbb": the palette's under Nimble; under another scheme the colour of
+-- the group that plays that role, or the palette's when the scheme leaves it unset.
+---@param role string
+---@return string
+function M.color(role)
+  local own = rawget(require("nimblevim.theme.palette"), role)
+  if not own then
+    error("Nimble Vim: no colour role " .. tostring(role), 2)
+  end
+  local from = GROUPS[role]
+  if vim.g.colors_name == "nimble" or not from then
+    return own
+  end
+  local value = vim.api.nvim_get_hl(0, { name = from[1], link = false })[from[2]]
+  return value and ("#%06x"):format(value) or own
+end
+
 local function is_tokyonight()
   return vim.startswith(vim.g.colors_name or "", "tokyonight")
 end
@@ -82,6 +147,7 @@ end
 -- above nimblevim's); if it could not be, Nimble's colours are used instead of Neovim's.
 function M.setup()
   require("nimblevim.theme.plugins")
+  require("nimblevim.theme.nimble").defaults()
   if M.name() == "tokyonight" then
     if is_tokyonight() then
       return

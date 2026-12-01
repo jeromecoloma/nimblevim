@@ -44,26 +44,57 @@ local ok, err = pcall(vim.cmd.colorscheme, "nimble")
 check(":colorscheme nimble loads", ok, err)
 check("g:colors_name is nimble", vim.g.colors_name == "nimble", vim.g.colors_name)
 check("background is dark", vim.o.background == "dark")
-check("Normal has the editor background", hex(hl("Normal").bg) == "#222436", vim.inspect(hl("Normal")))
+check("Normal has the editor background", hex(hl("Normal").bg) == "#19212f", vim.inspect(hl("Normal")))
 
 local p = require("nimblevim.theme.palette")
+-- Every colour the drawings use, by role.
 local plan = {
-  bg = "#222436",
-  bg_deep = "#1e2030",
-  bg_raised = "#2a2e45",
-  line = "#333955",
+  bg = "#19212f",
+  bg_deep = "#141b27",
+  bg_raised = "#212b3c",
+  band = "#1f2838",
+  selection = "#2a3a52",
+  search = "#4a4630",
+  add_bg = "#24382e",
+  delete_bg = "#3a2530",
+  backdrop = "#0e131c",
+  border = "#55627a",
+  rule = "#35425a",
+  guide = "#4a5a78",
   fg = "#d6deeb",
+  fg_bright = "#e2e8f1",
   muted = "#8c99ae",
+  gutter = "#7d8a9f",
+  operator = "#b5bfd0",
   leaf = "#8fd694",
   func = "#7fb4ff",
   keyword = "#b69cff",
   type = "#6fd7e3",
+  key_bright = "#9be5ee",
+  param = "#ebc3b5",
+  property = "#7fd7bc",
   number = "#ffd479",
   error = "#ff7a85",
+  constant = "#ffa77f",
 }
 for role, colour in pairs(plan) do
-  check("palette " .. role .. " is the plan's " .. colour, p[role] == colour, p[role])
+  check("palette " .. role .. " is the drawn " .. colour, p[role] == colour, p[role])
 end
+local same = {
+  cursor_line = "band",
+  line = "rule",
+  diff_add = "add_bg",
+  diff_delete = "delete_bg",
+  warn = "number",
+  git_add = "leaf",
+  git_change = "number",
+  git_delete = "error",
+}
+for old, role in pairs(same) do
+  check("palette " .. old .. " is " .. role, p[old] == p[role], p[old])
+end
+check("the backdrop seen over the editor at 0.6", p.backdrop_dim == "#121924", p.backdrop_dim)
+check("error text at 0.7", p.error_faded == "#ba5f6b", p.error_faded)
 local bad = {}
 for role, colour in pairs(p) do
   if type(colour) ~= "string" or not colour:match("^#%x%x%x%x%x%x$") then
@@ -116,7 +147,7 @@ needs(
   LineNr LineNrAbove LineNrBelow CursorLineNr SignColumn FoldColumn Folded NonText Whitespace
   Conceal MatchParen StatusLine StatusLineNC TabLine TabLineSel WinBar WinBarNC WinSeparator
   Pmenu PmenuMatch PmenuKind PmenuExtra ErrorMsg WarningMsg MoreMsg ModeMsg Question MsgArea
-  Search CurSearch IncSearch Substitute Added Changed Removed DiagnosticError DiagnosticWarn
+  CurSearch IncSearch Substitute Added Changed Removed DiagnosticError DiagnosticWarn
   DiagnosticInfo DiagnosticHint DiagnosticOk DiagnosticVirtualTextError DiagnosticSignWarn
   DiagnosticFloatingInfo DiagnosticUnnecessary LspInlayHint LspCodeLens @variable
   @variable.builtin @variable.parameter @variable.member @property @module @constructor
@@ -141,7 +172,8 @@ needs(
 ]])
 )
 check("comments are italic", hl("Comment").italic == true)
-check("keywords are italic", hl("@keyword").italic == true)
+check("search matches keep the text colour", hl("Search").fg == nil and hex(hl("Search").bg) == p.search)
+check("keywords are not italic", hl("@keyword").italic == nil)
 check("titles are bold", hl("Title").bold == true)
 
 -- Contrast rules.
@@ -158,26 +190,42 @@ local function at_least(min, fgs, bgs, what)
   check(what .. " at least " .. min .. ":1", #low == 0, table.concat(low, ", "))
 end
 local syntax = words([[
-  leaf func keyword type number error constant param property operator warn info hint ok git_add
-  git_change git_delete fg_bright
+  leaf func keyword type key_bright number error constant param property operator warn info hint ok
+  git_add git_change git_delete fg_bright
 ]])
 local text = vim.list_extend({ "fg" }, syntax)
 at_least(7, { "fg" }, { "bg" }, "text on the background")
-at_least(4.5, syntax, { "bg", "bg_raised", "bg_deep" }, "syntax colours on the backgrounds")
-at_least(4.5, { "muted" }, { "bg", "bg_raised", "bg_deep", "cursor_line" }, "comments and muted text")
-at_least(3, { "muted2", "muted3" }, { "bg", "bg_raised", "bg_deep" }, "quieter text")
-at_least(3, { "muted" }, { "selection", "line", "diff_add", "diff_change", "diff_delete" }, "comments on highlights")
+at_least(4.5, syntax, { "bg", "bg_raised", "bg_deep", "band" }, "syntax colours on the backgrounds")
+at_least(4.5, { "muted" }, { "bg", "bg_raised", "bg_deep", "band" }, "comments and muted text")
+at_least(3, { "gutter", "muted2", "muted3" }, { "bg", "bg_raised", "bg_deep", "band" }, "line numbers, quieter text")
+at_least(
+  3,
+  { "muted" },
+  { "selection", "reference", "rule", "add_bg", "delete_bg", "diff_change", "search" },
+  "comments on highlights"
+)
 at_least(
   4.5,
   text,
-  { "selection", "cursor_line", "line", "diff_add", "diff_change", "diff_delete" },
+  { "selection", "band", "reference", "add_bg", "delete_bg", "diff_change" },
   "text on highlights"
 )
-at_least(4.5, { "fg_bright" }, { "search" }, "text on search")
+-- The rule colour is a line, not a background; only buttons put plain text on it.
+at_least(4.5, { "fg", "fg_bright" }, { "rule" }, "text on buttons")
+-- Search matches keep their syntax colour on the drawn tint, where keyword (4.16), func (4.47) and
+-- error (3.79) fall short of 4.5: the drawing's pick, so the rule for syntax there is 3.
+at_least(4.5, { "fg", "fg_bright" }, { "search" }, "text on search")
+at_least(3, text, { "search" }, "syntax colours on search")
 at_least(4.5, { "fg", "func", "leaf", "type", "number" }, { "diff_text" }, "text on changed text")
-at_least(4.5, { "bg_deep" }, { "number", "constant", "error" }, "dark text on current search, substitute, todo")
+at_least(4.5, { "bg" }, { "number" }, "dark text on the current search")
+at_least(
+  4.5,
+  { "bg_deep" },
+  { "leaf", "func", "keyword", "type", "number", "constant", "error" },
+  "dark text on mode blocks, todo, substitute"
+)
 local order = {}
-for _, role in ipairs({ "fg", "muted", "muted2", "muted3", "gutter", "faint" }) do
+for _, role in ipairs({ "fg", "muted", "gutter", "muted2", "muted3", "faint" }) do
   order[#order + 1] = contrast(p[role], p.bg)
 end
 check(
@@ -236,9 +284,28 @@ check(
   vim.inspect(notes)
 )
 
+-- The shared Nimble groups and color(role) under Nimble.
+local shared = require("nimblevim.theme.nimble").links
+local unset = {}
+for name in pairs(shared) do
+  if groups[name] == nil or vim.tbl_isempty(hl(name)) then
+    unset[#unset + 1] = name
+  end
+end
+check("the shared Nimble groups are coloured", #unset == 0, table.concat(unset, ", "))
+check(
+  "NimbleSelect is the selected row",
+  hex(hl("NimbleSelect").bg) == p.selection and hex(hl("NimbleSelect").fg) == p.fg_bright
+)
+check(
+  "color(role) gives the palette's",
+  theme.color("selection") == p.selection and theme.color("backdrop") == p.backdrop
+)
+check("color() refuses an unknown role", not pcall(theme.color, "no_such_role"))
+
 ok, err = pcall(vim.cmd.colorscheme, "nimble")
 check(":colorscheme nimble twice is fine", ok and vim.g.colors_name == "nimble", err)
-check("Normal is unchanged", hex(hl("Normal").bg) == "#222436" and hex(hl("Normal").fg) == p.fg)
+check("Normal is unchanged", hex(hl("Normal").bg) == p.bg and hex(hl("Normal").fg) == p.fg)
 check("added groups survive :colorscheme nimble", hex(hl("NimbleTestGroup").fg) == p.leaf)
 
 vim.cmd.colorscheme("habamax")
@@ -247,8 +314,21 @@ theme.add(function()
   return { NimbleTestLater = { fg = "#123456" } }
 end)
 check("add() under another scheme waits", hl("NimbleTestLater").fg == nil)
+local links = {}
+for name, link in pairs(shared) do
+  if vim.api.nvim_get_hl(0, { name = name }).link ~= link then
+    links[#links + 1] = name
+  end
+end
+check("under another scheme the shared groups fall back to their links", #links == 0, table.concat(links, ", "))
+check(
+  "and color(role) reads that scheme's groups",
+  theme.color("bg") == hex(hl("Normal").bg) and theme.color("leaf") == hex(hl("String").fg),
+  theme.color("bg") .. " " .. theme.color("leaf")
+)
+check("a role no group plays keeps the palette's", theme.color("backdrop") == p.backdrop)
 vim.cmd.colorscheme("nimble")
-check("back to nimble, Normal is its own again", hex(hl("Normal").bg) == "#222436")
+check("back to nimble, Normal is its own again", hex(hl("Normal").bg) == p.bg)
 check(
   "and the added groups are back",
   hex(hl("NimbleTestGroup").fg) == p.leaf and hex(hl("NimbleTestLater").fg) == "#123456"

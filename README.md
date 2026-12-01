@@ -493,7 +493,7 @@ You can edit it by hand while Nimble Vim is closed. `:help nimblevim-nimble.json
 
 Two colour schemes, one setting:
 
-- **nimble** (the default): Nimble Vim's own scheme on a dark slate background (#222436, the same as tokyonight moon), with green strings, blue functions, purple keywords, cyan types and yellow numbers. It also loads in plain Neovim with this checkout on the runtimepath: `:colorscheme nimble`.
+- **nimble** (the default): Nimble Vim's own scheme on a dark navy background (#19212f), with green strings, blue functions, purple keywords, cyan types and yellow numbers. It also loads in plain Neovim with this checkout on the runtimepath: `:colorscheme nimble`.
 - **tokyonight**: tokyonight (moon) with Nimble Vim's tweaks. It is downloaded the first time you choose it.
 
 Switch in the panel (`,m`, Settings, "Colour theme", Space) or in `nimble.json` (`"core": { "theme": "tokyonight" }`). The change shows at once.
@@ -508,7 +508,7 @@ To change Nimble's colours, add groups from `lua/user/options.lua` in the starte
       }
     end)
 
-`require("nimblevim.theme.palette")` lists every colour by role; `p.mix(a, b, amount)` mixes two. Under tokyonight these groups are not set: use a `ColorScheme` autocmd in `lua/user/options.lua` instead.
+`require("nimblevim.theme.palette")` lists every colour by role; `p.mix(a, b, amount)` mixes two; `require("nimblevim.theme").color(role)` gives one role's colour under the scheme in use. Under tokyonight these groups are not set: use a `ColorScheme` autocmd in `lua/user/options.lua` instead.
 
 ## Your own keys, options, plugins and presets
 

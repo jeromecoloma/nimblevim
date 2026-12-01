@@ -9,23 +9,24 @@ function M.groups(p)
     Normal = { fg = p.fg, bg = p.bg },
     NormalNC = "Normal",
     NormalFloat = { fg = p.fg, bg = p.bg_raised },
-    FloatBorder = { fg = p.line, bg = p.bg_raised },
+    FloatBorder = { fg = p.border, bg = p.bg_raised },
     FloatTitle = { fg = p.fg_bright, bg = p.bg_raised, bold = true },
     FloatFooter = { fg = p.muted, bg = p.bg_raised },
-    FloatShadow = { bg = "#000000", blend = 80 },
-    FloatShadowThrough = { bg = "#000000", blend = 100 },
+    FloatShadow = { bg = p.backdrop, blend = 80 },
+    FloatShadowThrough = { bg = p.backdrop, blend = 100 },
     ColorColumn = { bg = p.bg_deep },
     Conceal = { fg = p.muted3 },
     Cursor = { fg = p.bg, bg = p.fg },
     lCursor = "Cursor",
     CursorIM = "Cursor",
     TermCursor = { reverse = true },
-    CursorColumn = { bg = p.cursor_line },
-    CursorLine = { bg = p.cursor_line },
-    CursorLineNr = { fg = p.constant, bold = true },
-    CursorLineFold = "FoldColumn",
-    CursorLineSign = "SignColumn",
-    LineNr = { fg = p.muted },
+    CursorColumn = { bg = p.band },
+    CursorLine = { bg = p.band },
+    -- The band covers the gutter too.
+    CursorLineNr = { fg = p.leaf, bg = p.band, bold = true },
+    CursorLineFold = { fg = p.muted3, bg = p.band },
+    CursorLineSign = { fg = p.muted3, bg = p.band },
+    LineNr = { fg = p.gutter },
     LineNrAbove = { fg = p.gutter },
     LineNrBelow = { fg = p.gutter },
     SignColumn = { fg = p.muted3 },
@@ -37,13 +38,14 @@ function M.groups(p)
     Whitespace = { fg = p.faint },
     SpecialKey = { fg = p.faint },
     MatchParen = { fg = p.constant, bold = true },
-    WinSeparator = { fg = p.line },
+    -- A blank band of the bar colour between windows.
+    WinSeparator = { fg = p.bg_deep, bg = p.bg_deep },
     VertSplit = "WinSeparator",
     Visual = { bg = p.selection },
     VisualNOS = "Visual",
-    Search = { fg = p.fg_bright, bg = p.search },
-    CurSearch = { fg = p.bg_deep, bg = p.number, bold = true },
-    IncSearch = { fg = p.bg_deep, bg = p.constant },
+    Search = { bg = p.search },
+    CurSearch = { fg = p.bg, bg = p.number, bold = true },
+    IncSearch = "CurSearch",
     Substitute = { fg = p.bg_deep, bg = p.error },
     QuickFixLine = { bg = p.selection, bold = true },
     SnippetTabstop = "Visual",
@@ -76,14 +78,14 @@ function M.groups(p)
 
     -- Status line, tab line, window bar
     StatusLine = { fg = p.muted, bg = p.bg_deep },
-    StatusLineNC = { fg = p.muted3, bg = p.bg_deep },
+    StatusLineNC = { fg = p.muted, bg = p.bg_deep },
     StatusLineTerm = "StatusLine",
     StatusLineTermNC = "StatusLineNC",
     TabLine = { fg = p.muted, bg = p.bg_deep },
     TabLineFill = { bg = p.bg_deep },
     TabLineSel = { fg = p.fg_bright, bg = p.bg, bold = true },
     WinBar = { fg = p.muted, bg = p.bg },
-    WinBarNC = { fg = p.muted3, bg = p.bg },
+    WinBarNC = { fg = p.muted, bg = p.bg },
 
     -- Spelling: quiet squiggles
     SpellBad = { undercurl = true, sp = p.error_dim },
@@ -123,7 +125,7 @@ function M.groups(p)
     Repeat = "Statement",
     Label = "Statement",
     Exception = "Statement",
-    Keyword = { fg = p.keyword, italic = true },
+    Keyword = { fg = p.keyword },
     Operator = { fg = p.operator },
     PreProc = { fg = p.keyword },
     Include = "PreProc",
@@ -151,9 +153,9 @@ function M.groups(p)
     debugBreakpoint = { fg = p.info, bg = p.info_bg },
 
     -- LSP
-    LspReferenceText = { bg = p.line },
+    LspReferenceText = { bg = p.reference },
     LspReferenceRead = "LspReferenceText",
-    LspReferenceWrite = { bg = p.line, underline = true, sp = p.muted },
+    LspReferenceWrite = { bg = p.reference, underline = true, sp = p.muted },
     LspReferenceTarget = "LspReferenceText",
     LspSignatureActiveParameter = { fg = p.number, bold = true, underline = true },
     LspCodeLens = { fg = p.muted3 },
@@ -170,6 +172,21 @@ function M.groups(p)
     RedrawDebugClear = { bg = p.search },
     RedrawDebugComposed = { bg = p.diff_add },
     RedrawDebugRecompose = { bg = p.diff_delete },
+
+    -- Nimble Vim's own, shared by its windows; M.links gives each one under another scheme.
+    NimbleBackdrop = { bg = p.backdrop },
+    NimbleFrame = { fg = p.fg, bg = p.bg_raised },
+    NimbleFrameBorder = { fg = p.border, bg = p.bg_raised },
+    NimbleFrameTitle = { fg = p.fg_bright, bg = p.bg_raised, bold = true },
+    NimbleFrameCount = { fg = p.muted, bg = p.bg_raised },
+    NimbleRule = { fg = p.rule },
+    NimbleKey = { fg = p.type, bold = true },
+    NimbleKeyLabel = { fg = p.muted },
+    NimbleSelect = { fg = p.fg_bright, bg = p.selection, bold = true },
+    NimbleSelectBar = { fg = p.leaf, bg = p.selection },
+    NimbleField = { fg = p.fg, bg = p.bg_deep },
+    NimblePrompt = { fg = p.leaf, bold = true },
+    NimbleMatch = { fg = p.number, bold = true },
 
     -- Tree-sitter (:help treesitter-highlight-groups)
     ["@variable"] = { fg = p.fg },
@@ -336,11 +353,35 @@ function M.terminal(p)
   local out = {}
   for i, c in ipairs(base) do
     out[i - 1] = c
-    out[i + 7] = mix(c, "#ffffff", 0.82)
+    out[i + 7] = mix(c, p.fg_bright, 0.82)
   end
   out[8] = p.muted3
   out[15] = p.fg_bright
   return out
+end
+
+-- Default links for the shared groups above, so they still show under tokyonight. They are set
+-- before the scheme's own colours: a default link given to a group that already has colours is lost.
+M.links = {
+  NimbleBackdrop = "NormalFloat",
+  NimbleFrame = "NormalFloat",
+  NimbleFrameBorder = "FloatBorder",
+  NimbleFrameTitle = "FloatTitle",
+  NimbleFrameCount = "FloatFooter",
+  NimbleRule = "NonText",
+  NimbleKey = "Special",
+  NimbleKeyLabel = "Comment",
+  NimbleSelect = "PmenuSel",
+  NimbleSelectBar = "String",
+  NimbleField = "StatusLine",
+  NimblePrompt = "String",
+  NimbleMatch = "WarningMsg",
+}
+
+function M.defaults()
+  for name, link in pairs(M.links) do
+    vim.api.nvim_set_hl(0, name, { link = link, default = true })
+  end
 end
 
 function M.set(groups)
@@ -357,6 +398,7 @@ function M.load()
   vim.o.background = "dark"
   vim.g.colors_name = "nimble"
   local p = require("nimblevim.theme.palette")
+  M.defaults()
   M.set(M.groups(p))
   for i, c in pairs(M.terminal(p)) do
     vim.g["terminal_color_" .. i] = c

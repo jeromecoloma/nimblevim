@@ -14,7 +14,7 @@ function M.tones(p)
   return {
     indent = p.line,
     scope = mix(p.line, p.fg, 0.82),
-    indentscope = mix(p.func, p.bg, 0.55),
+    indentscope = p.guide,
     staged_add = mix(p.git_add, p.bg, 0.5),
     staged_change = mix(p.git_change, p.bg, 0.5),
     staged_delete = mix(p.git_delete, p.bg, 0.5),
@@ -26,7 +26,7 @@ function M.tones(p)
     h5_bg = mix(p.number, p.bg, 0.12),
     h6_bg = mix(p.constant, p.bg, 0.12),
     modified_dim = mix(p.number, p.bg, 0.7),
-    tab = mix(p.bg_deep, "#000000", 0.72),
+    tab = p.bg_deep,
     multicursor = mix(p.keyword, p.bg, 0.3),
   }
 end
@@ -275,6 +275,7 @@ function M.by_plugin(p)
     LazyProgressTodo = { fg = p.line },
   }
   g["mason.nvim"] = {
+    MasonBackdrop = { bg = p.backdrop },
     MasonHeader = { fg = p.bg_deep, bg = p.func, bold = true },
     MasonHeaderSecondary = { fg = p.bg_deep, bg = p.type, bold = true },
     MasonHighlight = { fg = p.type },
