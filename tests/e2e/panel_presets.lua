@@ -59,7 +59,7 @@ t.keys("/minimal<CR>")
 t.check("the filter finds Minimal", #panel.lines() == 2, vim.inspect(panel.lines()))
 t.keys("<CR>")
 t.check("Enter asks first", details():find("Apply Minimal? enter yes, esc no", 1, true) ~= nil, details())
-t.check("and lists the outline to switch on", details():find("\n%+  Outline sidebar\n") ~= nil, details())
+t.check("and lists the outline to switch on", details():find("\n%+ Outline sidebar\n") ~= nil, details())
 t.check(
   "nothing saved yet",
   vim.deep_equal(state.read().modules, { ["editor.outline"] = false, ["git.fugitive"] = true })
@@ -98,7 +98,13 @@ t.check(
 t.keys("4")
 t.keys("/defaults<CR>")
 t.keys("<CR>")
-t.check("Defaults lists 20 to switch on", details():find("Switches on, now  20", 1, true) ~= nil, details())
+t.check(
+  "Defaults lists 20 to switch on",
+  #vim.tbl_filter(function(l)
+    return vim.startswith(l, "+ ") and not l:find(" · ", 1, true)
+  end, panel.details()) == 20,
+  details()
+)
 t.keys("<CR>")
 t.check("the report", message() == "Defaults: 20 on now, 0 off after restart", message())
 t.check(
