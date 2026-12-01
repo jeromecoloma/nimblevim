@@ -759,10 +759,10 @@ check(
 )
 check("the divider runs down the body", vim.fn.strcharpart(frame_lines[10], 53, 1) == "│", frame_lines[10])
 check(
-  "the corners are round",
-  vim.startswith(frame_lines[1], "╭")
-    and vim.endswith(frame_lines[1], "╮")
-    and vim.startswith(frame_lines[#frame_lines], "╰"),
+  "the corners are square",
+  vim.startswith(frame_lines[1], "┌")
+    and vim.endswith(frame_lines[1], "┐")
+    and vim.startswith(frame_lines[#frame_lines], "└"),
   frame_lines[1]
 )
 local more_row = frame_lines[L.list + L.list_rows + 1]

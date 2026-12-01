@@ -24,11 +24,11 @@ end
 -- The switcher: a small window at the bottom left of the editor window naming the open files
 -- around the one just switched to, for a moment after [b or ]b.
 --
---   ╭──────────────────────────────────╮
+--   ┌──────────────────────────────────┐
 --   │▎ app/Services/CartService.php    │   the current file, selected
 --   │  routes/web.php                  │
 --   │  app/Models/Product.php          │
---   ╰──────────────────────────────────╯
+--   └──────────────────────────────────┘
 M.switcher = {
   rows = 3, -- files shown at once
   width = 36, -- outer width, at least

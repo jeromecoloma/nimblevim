@@ -85,16 +85,16 @@ check("from the right edge, centred down", right.outer.col == 150 - 38 - 4 and r
 check("border sizes", same(frame.border_sizes("none"), { top = 0, right = 0, bottom = 0, left = 0 }))
 check(
   "a border without a top",
-  same(frame.border_sizes({ "", "", "", "│", "╯", "─", "╰", "│" }), { top = 0, right = 1, bottom = 1, left = 1 })
+  same(frame.border_sizes({ "", "", "", "│", "┘", "─", "└", "│" }), { top = 0, right = 1, bottom = 1, left = 1 })
 )
-check("the shared border: rounded", same(frame.border, { "╭", "─", "╮", "│", "╯", "─", "╰", "│" }))
+check("the shared border: square", same(frame.border, { "┌", "─", "┐", "│", "┘", "─", "└", "│" }))
 check(
   "without its top or bottom, for a frame of two windows",
-  same(frame.border_without("top"), { "", "", "", "│", "╯", "─", "╰", "│" })
-    and same(frame.border_without("bottom"), { "╭", "─", "╮", "│", "", "", "", "│" })
+  same(frame.border_without("top"), { "", "", "", "│", "┘", "─", "└", "│" })
+    and same(frame.border_without("bottom"), { "┌", "─", "┐", "│", "", "", "", "│" })
     and same(frame.border_sizes(frame.border_without("bottom")), { top = 1, right = 1, bottom = 0, left = 1 })
 )
-local open_top = frame.layout({ width = 30, body_height = 2, border = { "", "", "", "│", "╯", "─", "╰", "│" } }, screen)
+local open_top = frame.layout({ width = 30, body_height = 2, border = { "", "", "", "│", "┘", "─", "└", "│" } }, screen)
 check("the layout follows the border", open_top.outer.height == 3 and open_top.inner.row == open_top.outer.row)
 
 -- Key rows.
