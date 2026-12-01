@@ -292,6 +292,7 @@ function M.by_plugin(p)
     LazyH2 = { fg = p.fg_bright, bold = true },
     LazyButton = { fg = p.fg, bg = p.bg_deep },
     LazyButtonActive = { fg = p.bg_deep, bg = p.leaf, bold = true },
+    NimbleLazyButton = { fg = p.fg, bg = p.bg_deep, nocombine = true },
     LazySpecial = { fg = p.type, bold = true },
     LazyComment = { fg = p.muted },
     LazyReasonEvent = { fg = p.keyword },

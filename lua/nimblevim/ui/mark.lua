@@ -73,8 +73,9 @@ vim.api.nvim_set_decoration_provider(provider, {
 })
 
 -- Gives a plugin's window the selected-row look on its cursor row: 'cursorline' on,
--- CursorLine shown as NimbleSelectLine (background and bold, so the plugin's own colours stay)
--- and the bar in cell opts.col (default 0). Returns a function that takes it away.
+-- CursorLine shown as opts.line (default NimbleSelectLine: background and bold, so the plugin's
+-- own colours stay) and the bar in cell opts.col (default 0). Returns a function that takes it
+-- away.
 function M.window(win, opts)
   opts = opts or {}
   wins[win] = { col = opts.col or 0 }
@@ -82,7 +83,7 @@ function M.window(win, opts)
   local hl = vim.tbl_filter(function(item)
     return item ~= "" and not vim.startswith(item, "CursorLine:")
   end, vim.split(vim.wo[win].winhighlight, ",", { plain = true }))
-  hl[#hl + 1] = "CursorLine:NimbleSelectLine"
+  hl[#hl + 1] = "CursorLine:" .. (opts.line or "NimbleSelectLine")
   vim.wo[win].winhighlight = table.concat(hl, ",")
   vim.api.nvim_create_autocmd("WinClosed", {
     pattern = tostring(win),
