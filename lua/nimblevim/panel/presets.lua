@@ -301,12 +301,17 @@ local function count(d)
   return table.concat(parts, ", ")
 end
 
-local function row(p)
+local function row(ctx, p)
   local c = count(M.diff(p))
+  local item = { id = "preset:" .. p.name, name = p.name }
+  local right = { { c, c == "in use" and "NimblePanelOn" or "NimblePanelDim" } }
+  if ctx.narrow and ctx.is_open(item) then
+    right[2] = { "  ▾", "NimblePanelSel" }
+  end
   return {
     { p.name },
-    right = { { c, c == "in use" and "NimblePanelOn" or "NimblePanelDim" } },
-    item = { id = "preset:" .. p.name, name = p.name },
+    right = right,
+    item = item,
     search = p.name .. " " .. (p.desc or ""),
   }
 end
@@ -320,7 +325,7 @@ local function list(ctx)
     if p.user then
       user[#user + 1] = p
     else
-      lines[#lines + 1] = row(p)
+      lines[#lines + 1] = row(ctx, p)
     end
   end
   ui.section(lines, "Yours", nil, ctx.width)
@@ -332,7 +337,7 @@ local function list(ctx)
     lines[#lines + 1] = { "add your own in " .. USER_FILE, hl = "NimblePanelDim" }
   end
   for _, p in ipairs(user) do
-    lines[#lines + 1] = row(p)
+    lines[#lines + 1] = row(ctx, p)
   end
   return lines
 end
@@ -371,11 +376,11 @@ function M.details(ctx, item)
     lines[#lines + 1] = ui.title(title, #ids)
     for _, id in ipairs(ids) do
       local name = name_of(type(id) == "table" and id.id or id)
-      lines[#lines + 1] = { { mark .. "  ", hl }, { name }, { extra and extra(id) or "", "NimblePanelDim" } }
+      lines[#lines + 1] = { { mark .. " ", hl }, { name }, { extra and extra(id) or "", "NimblePanelDim" } }
     end
   end
-  section("Switches on, now", d.on, "+", "NimblePanelOn")
-  section("Switches off, after a restart", d.off, "-", "NimblePanelPending")
+  section("Switches on, now", d.on, "+", "NimblePanelPlus")
+  section("Switches off, after a restart", d.off, "-", "NimblePanelMinus")
   section("Stays on, another module needs it", d.stays, "=", "NimblePanelDim", function(st)
     return "  needed by " .. names(st.by)
   end)
@@ -389,6 +394,46 @@ function M.details(ctx, item)
   local left = #modules.all() - #d.on - #d.off - #d.stays
   lines[#lines + 1] = ""
   lines[#lines + 1] = ui.field("Leaves alone", LABEL_W, ("the other %d modules and every setting"):format(left))
+  return lines
+end
+
+-- Narrow: the same under the row, as compact as the Modules tab's: the question, then one row per
+-- module it changes, then what the marks mean and what it leaves alone on one muted line.
+function M.inline(ctx, item)
+  local p = type(item) == "table" and item.name and find(ctx, item.name)
+  if not p then
+    return M.details(ctx, item)
+  end
+  local d = M.diff(p)
+  local lines = {}
+  if ctx.state.confirm == p.name then
+    lines[#lines + 1] = { ("Apply %s? enter yes, esc no"):format(p.name), hl = "NimblePanelFilter" }
+  end
+  if p.desc and p.desc ~= "" then
+    lines[#lines + 1] = { p.desc, hl = "NimblePanelDim" }
+  end
+  if #d.on == 0 and #d.off == 0 then
+    lines[#lines + 1] = { "Nothing to change: this preset is in use", hl = "NimblePanelOn" }
+    return lines
+  end
+  for _, id in ipairs(d.on) do
+    lines[#lines + 1] = { { "+ ", "NimblePanelPlus" }, { name_of(id) } }
+  end
+  for _, id in ipairs(d.off) do
+    lines[#lines + 1] = { { "- ", "NimblePanelMinus" }, { name_of(id) } }
+  end
+  for _, st in ipairs(d.stays) do
+    local why = "  needed by " .. names(st.by)
+    lines[#lines + 1] = { { "= ", "NimblePanelDim" }, { name_of(st.id) }, { why, "NimblePanelDim" } }
+  end
+  for _, id in ipairs(d.unknown) do
+    lines[#lines + 1] = { id .. ": not a module, skipped", hl = "NimblePanelWarn" }
+  end
+  local left = #modules.all() - #d.on - #d.off - #d.stays
+  lines[#lines + 1] = {
+    ("+ on now · - off after a restart · leaves %d other modules and every setting"):format(left),
+    hl = "NimblePanelDim",
+  }
   return lines
 end
 
@@ -441,6 +486,14 @@ local function cancel(ctx, item)
   ctx.open(item, false)
 end
 
+-- y applies only the preset that was asked about; on another row it cancels.
+local function yes(ctx, item)
+  if type(item) == "table" and item.name and item.name == ctx.state.confirm then
+    return apply(ctx, item)
+  end
+  cancel(ctx, item)
+end
+
 function M.keys(ctx)
   local keys = {
     ["<CR>"] = { desc = "apply (asks once)", fn = ask, saves = true },
@@ -448,7 +501,7 @@ function M.keys(ctx)
   }
   if ctx.state.confirm then
     keys["<CR>"].desc = "yes"
-    keys.y = { fn = apply, saves = true }
+    keys.y = { fn = yes, saves = true }
     keys.n = { fn = cancel }
     keys["<Esc>"] = { desc = "no", fn = cancel }
   end

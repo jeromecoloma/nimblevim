@@ -228,7 +228,13 @@ local notes_before = #notes
 on_row("Minimal")
 check("the details show what it will do", panel.details()[1] == "Minimal", details())
 check("it lists the switch-offs", details():find("Switches off, after a restart  20", 1, true) ~= nil, details())
-check("by name", details():find("\n-  PHP / Laravel / Blade\n", 1, true) ~= nil, details())
+check("by name", details():find("\n- PHP / Laravel / Blade\n", 1, true) ~= nil, details())
+check(
+  "the marks are bold leaf and bold warn",
+  vim.api.nvim_get_hl(0, { name = "NimblePanelPlus", link = false }).bold
+    and vim.api.nvim_get_hl(0, { name = "NimblePanelMinus", link = false }).bold,
+  vim.inspect(vim.api.nvim_get_hl(0, { name = "NimblePanelMinus", link = false }))
+)
 check("and what it leaves alone", details():find("Leaves alone    the other ", 1, true) ~= nil, details())
 panel.press("<CR>")
 check("Enter asks once", details():find("Apply Minimal? enter yes, esc no", 1, true) ~= nil, details())
@@ -264,10 +270,10 @@ check("no notification", #notes == notes_before, vim.inspect(notes))
 -- Your preset with an unknown module: one warning, the rest applied.
 
 on_row("Fixture set")
-check("details show the switch-on", details():find("Switches on, now  1\n+  Base", 1, true) ~= nil, details())
+check("details show the switch-on", details():find("Switches on, now  1\n+ Base", 1, true) ~= nil, details())
 check(
   "details show the switch-off",
-  details():find("Switches off, after a restart  1\n-  On by default", 1, true) ~= nil
+  details():find("Switches off, after a restart  1\n- On by default", 1, true) ~= nil
 )
 check("details show the unknown id", details():find("Not a module, skipped  1\nfixture.nope", 1, true) ~= nil)
 panel.press("<CR>")
@@ -292,7 +298,7 @@ check("Fixture set reads in use", fixture_row and fixture_row:match("in use%s*$"
 on_row("Keep on")
 check(
   "details say what stays on and why",
-  details():find("Stays on, another module needs it  1\n=  Base  needed by On by default", 1, true) ~= nil,
+  details():find("Stays on, another module needs it  1\n= Base  needed by On by default", 1, true) ~= nil,
   details()
 )
 panel.press("<CR>")
@@ -385,7 +391,26 @@ check(
 on_row("Minimal")
 panel.press("<CR>")
 check("asks at 60x15, under the row", details():find("Apply Minimal? enter yes, esc no", 1, true) ~= nil, details())
+check("the asking row is marked open", select(2, row_of("Minimal")):match("▾%s*$") ~= nil, body())
+check(
+  "the block under it is compact: the question first",
+  panel.details()[1] == "Apply Minimal? enter yes, esc no",
+  details()
+)
+check("then one row per module", details():find("\n%+ Finder\n") ~= nil, details())
+check(
+  "and what the marks mean on one line, cut to the width",
+  details():find("\n%+ on now · %- off after a restart · leaves"),
+  details()
+)
+on_row("Python")
+panel.press("y")
+check("y on another row applies nothing", vim.deep_equal(json(), { modules = all_off }), vim.inspect(json()))
+check("and stops asking, the question's row closed", #panel.details() == 0, details())
+on_row("Minimal")
+panel.press("<CR>")
 panel.press("<Esc>")
+check("Esc closes the question", #panel.details() == 0, details())
 panel.close()
 check("no notification at all", #notes == notes_before, vim.inspect(notes))
 vim.fn.delete(dir, "rf")

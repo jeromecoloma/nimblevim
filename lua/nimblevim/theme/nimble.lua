@@ -256,6 +256,8 @@ function M.groups(p)
     NimblePanelWarn = { fg = p.constant },
     NimblePanelValue = { fg = p.number },
     NimblePanelChosen = { fg = p.func },
+    NimblePanelPlus = { fg = p.leaf, bold = true },
+    NimblePanelMinus = { fg = p.constant, bold = true },
     NimblePanelOpen = { bg = p.band },
     NimblePanelFilter = { fg = p.func },
     NimblePanelMessage = { fg = p.leaf },
