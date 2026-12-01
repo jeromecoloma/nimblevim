@@ -510,7 +510,7 @@ end
 
 function M.footer(ctx)
   if ctx.state.confirm then
-    return { "<CR>", "<Esc>" }
+    return { "<CR>", "<Esc>", filter = false }
   end
   return { "<CR>", "/" }
 end

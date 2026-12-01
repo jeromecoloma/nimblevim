@@ -256,6 +256,7 @@ check("and what it leaves alone", details():find("Leaves alone    the other ", 1
 panel.press("<CR>")
 check("Enter asks once", details():find("Apply Minimal? enter yes, esc no", 1, true) ~= nil, details())
 check("footer offers yes and no", footer():find("enter yes   esc no", 1, true) ~= nil, footer())
+check("and no filter while it asks", not footer():find("filter", 1, true), footer())
 check("nothing changed yet", vim.deep_equal(json(), {}), vim.inspect(json()))
 panel.press("<Esc>")
 check("Esc says no, the panel stays", not details():find("Apply Minimal?", 1, true) and panel.is_open(), details())

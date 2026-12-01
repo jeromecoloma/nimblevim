@@ -87,7 +87,8 @@ A key is { desc = "toggle", fn = function(ctx, item) end, label = "space", saves
 
 A footer list may also name the frame's keys: "/" (filter), "[" ("[ ] group"), "<C-d>" ("Ctrl-d
 Ctrl-u scroll details", only beside the details) and "<CR>" ("enter open/close", only narrow). "/
-filter" is added when the list does not name it. "? help" and "q close" sit at the right.
+filter" is added when the list does not name it, unless the list sets filter = false. "? help" and
+"q close" sit at the right.
 
 Rows: build item rows with ui.row(width, { lead?, name, detail, state }), or lay out a tab's rows
 together with ui.rows(width, lines) (each row given as { row = { ... } }), and headings with
@@ -586,7 +587,8 @@ local function footer(iw)
     note(M.problem() .. ": fix it first, nothing is saved until then", "NimblePanelWarn")
   end
   local listed = {}
-  for _, lhs in ipairs(tab_footer(tab)) do
+  local shown = tab_footer(tab)
+  for _, lhs in ipairs(shown) do
     listed[lhs] = true
     local key, label, desc = keys[lhs], nil, nil
     if key then
@@ -601,7 +603,7 @@ local function footer(iw)
       items[#items + 1] = { label, desc }
     end
   end
-  if P.filter_on and not listed["/"] and not keys["/"] then
+  if P.filter_on and not listed["/"] and not keys["/"] and shown.filter ~= false then
     items[#items + 1] = { "/", "filter" }
   end
   if P.query ~= "" and P.filter_on and not keys["<Esc>"] then
