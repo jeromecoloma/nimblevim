@@ -84,6 +84,20 @@ local function decorate(d)
       end
       chunks[#chunks + 1] = { status, status_hl(status) }
       right(d, row, chunks)
+      -- A long name deep in the tree ends in "…" two cells before the counts.
+      local last = s and s - 1 or #line
+      -- right() has added its padding to chunks.
+      local used = vim.fn.strdisplaywidth(table.concat(vim.tbl_map(function(c)
+        return c[1]
+      end, chunks)))
+      local room = PANEL_WIDTH - require("nimblevim.ui.plugin_list").pad - used - 2
+      if vim.fn.strdisplaywidth(line:sub(3, last)) > room then
+        local cut = 2
+        while vim.fn.strdisplaywidth(line:sub(3, cut + 1)) <= room - 1 do
+          cut = cut + 1
+        end
+        d:hide(row, cut, last, "…")
+      end
     end
   end
 end

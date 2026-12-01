@@ -23,6 +23,7 @@ before[26] = "foreach ($lines as $line) $total += $line;"
 before[28] = "// Quantities are not counted yet."
 vim.fn.writefile(before, dir .. "/app/Services/Cart.php")
 vim.fn.writefile({ "{}" }, dir .. "/composer.json")
+vim.fn.writefile({ "a" }, dir .. "/app/Services/ShoppingCartServiceProvider.php")
 git("init", "-q", "-b", "main")
 git("add", ".")
 git("commit", "-q", "-m", "start")
@@ -33,6 +34,7 @@ table.insert(after, 27, "    $total += $line;")
 table.insert(after, 28, "}")
 vim.fn.writefile(after, dir .. "/app/Services/Cart.php")
 vim.fn.writefile({ "{", "}" }, dir .. "/composer.json")
+vim.fn.writefile({ "b" }, dir .. "/app/Services/ShoppingCartServiceProvider.php")
 vim.cmd.cd(dir)
 t.edit(dir .. "/app/Services/Cart.php")
 
@@ -112,7 +114,7 @@ end
 
 local changes = row_of("^Changes %(")
 t.check("Changes is the first line", changes == 0, text)
-t.check("with its count on the right", right_text(changes) == "2 files  ", right_text(changes))
+t.check("with its count on the right", right_text(changes) == "3 files  ", right_text(changes))
 t.check("and its (2) hidden", #concealed(changes) == 1)
 local staged = row_of("^Staged changes %(")
 t.check("Staged shows when empty", staged ~= nil, text)
@@ -120,6 +122,20 @@ t.check("with none on the right", right_text(staged) == "none  ", staged and rig
 local cart = row_of("Cart%.php")
 t.check("a file has +added -removed and its status on the right", right_text(cart) == "+3  -2  M  ", right_text(cart))
 t.check("and no status column on the left", #concealed(cart) == 2, vim.inspect(marks(cart)))
+local long = row_of("ShoppingCartServiceProvider%.php")
+local cut = vim.iter(concealed(long)):find(function(d)
+  return d.conceal == "…"
+end)
+local start = cut and vim.iter(vim.api.nvim_buf_get_extmarks(pbuf, list.ns, { long, 0 }, { long, -1 }, { details = true }))
+  :find(function(m)
+    return m[4].conceal == "…"
+  end)[3]
+-- 3 cells of padding, then the name up to the "…", 2 cells, "+1  -1  M" and 2 cells: 35.
+t.check(
+  "a name too long for the panel ends in … two cells before its counts",
+  cut and 3 + vim.fn.strdisplaywidth(plines[long + 1]:sub(3, start)) + 1 + 2 + #right_text(long) == 35,
+  vim.inspect({ plines[long + 1], start, right_text(long) })
+)
 t.check("names its folder", t.hex("DiffviewFolderName") == p.func)
 t.check("modified in the number colour", t.hex("DiffviewStatusModified") == p.number)
 
