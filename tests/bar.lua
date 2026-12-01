@@ -362,6 +362,8 @@ vim.api.nvim_win_set_cursor(float, { 6, 0 })
 check("a float with focus: the position of the file beside it", vim.endswith(eval().str, "   2:4   "), eval().str)
 vim.api.nvim_win_close(float, true)
 vim.cmd("topleft vsplit")
+-- Drawn while the new split still shows the file, before the sidebar takes it over.
+eval()
 vim.api.nvim_win_set_buf(0, scratch)
 vim.api.nvim_win_set_cursor(0, { 5, 0 })
 check("a sidebar with focus: the same", vim.endswith(eval().str, "   2:4   "), eval().str)

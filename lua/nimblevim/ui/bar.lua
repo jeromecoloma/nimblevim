@@ -369,16 +369,28 @@ local function names(infos)
   return tails
 end
 
+-- The window that shows file beside a sidebar or a float: the last one it was current in, else
+-- the previous window, else any in this tab page. A new split shows the file for a moment before
+-- a sidebar takes it over, so the last one can have changed.
+local function file_win(file)
+  local wins = { last_win or 0, vim.fn.win_getid(vim.fn.winnr("#")) }
+  vim.list_extend(wins, vim.api.nvim_tabpage_list_wins(0))
+  for _, win in ipairs(wins) do
+    if
+      vim.api.nvim_win_is_valid(win)
+      and vim.api.nvim_win_get_buf(win) == file
+      and vim.api.nvim_win_get_config(win).relative == ""
+    then
+      return win
+    end
+  end
+end
+
 local function position(mode, file)
-  if
-    not is_file(vim.api.nvim_get_current_buf())
-    and file
-    and last_win
-    and vim.api.nvim_win_is_valid(last_win)
-    and vim.api.nvim_win_get_buf(last_win) == file
-  then
+  local win = file and not is_file(vim.api.nvim_get_current_buf()) and file_win(file)
+  if win then
     -- A sidebar or a float has focus: the position of the file beside it, as drawn.
-    return vim.api.nvim_win_call(last_win, function()
+    return vim.api.nvim_win_call(win, function()
       return ("%d:%d"):format(vim.fn.line("."), vim.fn.virtcol("."))
     end)
   end
