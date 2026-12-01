@@ -131,17 +131,6 @@ local function on_highlights(hl, c)
     bg = prompt,
   }
 
-  -- Window borders (ui/frame.lua): the line, on the colour behind the window, which is the editor
-  -- or the editor through the backdrop (NimbleBackdrop, NormalFloat at the frame's blend).
-  local frame = require("nimblevim.ui.frame")
-  local function behind(blend)
-    return util.blend(c.bg_float, 1 - blend / 100, c.bg)
-  end
-  hl.NimbleFrameBorder = { fg = c.border_highlight, bg = c.bg }
-  hl.NimbleFrameBorderDim = { fg = c.border_highlight, bg = behind(frame.blend) }
-  hl.NimbleFrameBorderDeep = { fg = c.border_highlight, bg = behind(frame.dialog_blend) }
-  hl.NimblePanelBorder = { fg = c.border_highlight, bg = c.bg }
-
   -- Copilot
   hl.CopilotSuggestion = {
     fg = c.comment,

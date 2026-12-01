@@ -1,6 +1,6 @@
 -- The plugin manager (lazy.nvim) and tool installer (Mason) windows in the frame's look: the frame's
--- border on the dim backdrop, the drawn sizes, words instead of icons, and the selected row with
--- its bar (ui/mark.lua).
+-- border on the window's fill, the dim backdrop, the drawn sizes, words instead of icons, and the
+-- selected row with its bar (ui/mark.lua).
 local M = {}
 
 local frame = require("nimblevim.ui.frame")
@@ -116,14 +116,14 @@ local function follow_lazy(win)
   later()
 end
 
--- The border on the backdrop's colour and the selected row, once the plugin has set up its window.
+-- The border on the window's fill and the selected row, once the plugin has set up its window.
 function M.window(win)
   if not (win and vim.api.nvim_win_is_valid(win)) or vim.api.nvim_win_get_config(win).relative == "" then
     return
   end
   local ft = vim.bo[vim.api.nvim_win_get_buf(win)].filetype
   local hl = vim.wo[win].winhighlight
-  for _, item in ipairs(vim.list_extend({ "FloatBorder:NimbleFrameBorderDim" }, MAP[ft] or {})) do
+  for _, item in ipairs(vim.list_extend({ "FloatBorder:NimbleFrameBorder" }, MAP[ft] or {})) do
     if not hl:find(item:match("^[^:]+:"), 1, true) then
       hl = (hl == "" and "" or hl .. ",") .. item
     end

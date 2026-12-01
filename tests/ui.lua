@@ -87,17 +87,13 @@ check(
   "a border without a top",
   same(frame.border_sizes({ "", "", "", "│", "╯", "─", "╰", "│" }), { top = 0, right = 1, bottom = 1, left = 1 })
 )
-check(
-  "the shared border: a line on the cell edge that touches the window, blank corners",
-  same(frame.border, { " ", "▁", " ", "▏", " ", "▔", " ", "▕" })
-)
+check("the shared border: rounded", same(frame.border, { "╭", "─", "╮", "│", "╯", "─", "╰", "│" }))
 check(
   "without its top or bottom, for a frame of two windows",
-  same(frame.border_without("top"), { "", "", "", "▏", " ", "▔", " ", "▕" })
-    and same(frame.border_without("bottom"), { " ", "▁", " ", "▏", "", "", "", "▕" })
+  same(frame.border_without("top"), { "", "", "", "│", "╯", "─", "╰", "│" })
+    and same(frame.border_without("bottom"), { "╭", "─", "╮", "│", "", "", "", "│" })
     and same(frame.border_sizes(frame.border_without("bottom")), { top = 1, right = 1, bottom = 0, left = 1 })
 )
-check("in a group of its own", same(frame.border_in("G")[2], { "▁", "G" }))
 local open_top = frame.layout({ width = 30, body_height = 2, border = { "", "", "", "│", "╯", "─", "╰", "│" } }, screen)
 check("the layout follows the border", open_top.outer.height == 3 and open_top.inner.row == open_top.outer.row)
 
@@ -149,7 +145,7 @@ local marks = vim.api.nvim_buf_get_extmarks(f.buf, -1, { 5, 0 }, { 5, -1 }, { de
 check("chunk highlights land on the text", #marks == 1 and marks[1][3] == 2 and marks[1][4].hl_group == "NimbleMatch")
 check("a backdrop under it", f.backdrop and vim.api.nvim_win_get_config(f.backdrop).zindex == 49)
 check("the backdrop blends", vim.wo[f.backdrop].winblend == frame.blend)
-check("the border sits on the dim", vim.wo[f.win].winhighlight:find("FloatBorder:NimbleFrameBorderDim", 1, true))
+check("the border sits on the fill", vim.wo[f.win].winhighlight:find("FloatBorder:NimbleFrameBorder,", 1, true))
 check("opened without focus, it takes none", vim.api.nvim_win_get_config(f.win).focusable == false)
 f:set_count("2 of 20")
 check("set_count redraws", vim.api.nvim_buf_get_lines(f.buf, 0, 1, false)[1]:sub(-7) == "2 of 20")
@@ -180,7 +176,7 @@ check("on_close runs once", closed == 1)
 local g = frame.open({ width = 40, title = "Pick", body_height = 2, enter = true, backdrop = false })
 check("enter focuses the frame", vim.api.nvim_get_current_win() == g.win)
 check("no backdrop when asked", g.backdrop == nil)
-check("the border sits on the editor", vim.wo[g.win].winhighlight:find("FloatBorder:NimbleFrameBorder,", 1, true))
+check("the border sits on the fill", vim.wo[g.win].winhighlight:find("FloatBorder:NimbleFrameBorder,", 1, true))
 vim.cmd.wincmd("p")
 vim.wait(100, function()
   return not g:valid()

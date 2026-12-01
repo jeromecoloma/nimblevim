@@ -1,14 +1,14 @@
--- A framed window over the editor, in the padded style: a dim backdrop, a one-line border, a header
+-- A framed window over the editor, in the padded style: a dim backdrop, a rounded border, a header
 -- row (title left, count right), an optional field, a body, and a rule with a key row at the
 -- bottom. Text is inset `pad` cells from the border.
 --
---    ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
---   ▕  Find files           5 of 20▏   header (then a blank row)
---   ▕  ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  ▏   field (then a blank row)
---   ▕  body                        ▏
---   ▕──────────────────────────────▏   rule
---   ▕  enter open         esc close▏   keys
---    ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+--   ╭──────────────────────────────╮
+--   │  Find files           5 of 20│   header (then a blank row)
+--   │  ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  │   field (then a blank row)
+--   │  body                        │
+--   │──────────────────────────────│   rule
+--   │  enter open         esc close│   keys
+--   ╰──────────────────────────────╯
 --
 -- M.layout() only computes, so plugins that make their own windows (Telescope create_layout,
 -- lazy.nvim, Mason, neotest) can use the same sizes and places. M.open() makes the windows.
@@ -24,11 +24,10 @@ M.dialog_blend = 12
 -- Blank cells between the border and the text, each side.
 M.pad = 2
 
--- The border of every window over the editor with a fill: a line one eighth of a cell thick on the
--- side of each border cell that touches the window, so the fill meets the line, and the rest of
--- the cell in the border group's background, the colour behind the window. The corners are blank.
--- In nvim_open_win() order: top left, top, top right, right, bottom right, bottom, bottom left, left.
-M.border = { " ", "▁", " ", "▏", " ", "▔", " ", "▕" }
+-- The border of every window over the editor: rounded, thin lines. Its cells take the window's
+-- fill (NimbleFrameBorder), so the fill reaches the line. In nvim_open_win() order: top left, top,
+-- top right, right, bottom right, bottom, bottom left, left.
+M.border = { "╭", "─", "╮", "│", "╯", "─", "╰", "│" }
 
 local EDGES = { top = { 1, 2, 3 }, right = { 3, 4, 5 }, bottom = { 5, 6, 7 }, left = { 7, 8, 1 } }
 
@@ -42,13 +41,6 @@ function M.border_without(...)
     end
   end
   return out
-end
-
--- M.border drawn in group, for a window whose FloatBorder cannot be mapped ('winhighlight').
-function M.border_in(group)
-  return vim.tbl_map(function(c)
-    return { c, group }
-  end, M.border)
 end
 
 local ns = vim.api.nvim_create_namespace("nimblevim.frame")
@@ -463,14 +455,10 @@ function M.open(opts)
   self.win = vim.api.nvim_open_win(buf, enter, config)
   self.buf = buf
   vim.wo[self.win].wrap = false
-  local border = "NimbleFrameBorder"
-  if self.backdrop then
-    border = opts.dialog and "NimbleFrameBorderDeep" or "NimbleFrameBorderDim"
-  end
   vim.wo[self.win].winhighlight = table.concat({
     "Normal:NimbleFrame",
     "NormalFloat:NimbleFrame",
-    "FloatBorder:" .. border,
+    "FloatBorder:NimbleFrameBorder",
     "CursorLine:NimbleSelect",
   }, ",")
   self.wins = { self.win, self.backdrop }

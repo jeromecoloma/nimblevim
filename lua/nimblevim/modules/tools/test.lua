@@ -57,7 +57,7 @@ return {
             summary = { enabled = false },
             output = { open_on_run = false },
             status = { signs = false },
-            floating = { border = require("nimblevim.ui.frame").border_in("NimbleFrameBorder") },
+            floating = { border = require("nimblevim.ui.frame").border },
             strategies = { integrated = { width = tests.output_columns() } },
           })
           -- :Neotest summary and neotest.summary open the sidebar.
