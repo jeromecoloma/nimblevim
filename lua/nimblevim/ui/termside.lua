@@ -1,0 +1,277 @@
+-- A terminal on the right of the screen (the Python REPL, the AI tools) in the sidebar look: the
+-- deep background, a title row with a blank row above and below it, the left padding (the
+-- separator column plus 2 cells) and a blank last row under the key row. The program in the
+-- terminal draws everything else.
+--
+-- The title rows are a small window above the terminal and the last row one below it, so the
+-- program keeps a whole terminal of its own and its last line is never under the key row.
+--
+--   local win = vim.api.nvim_open_win(buf, false, { split = "right", win = -1, width = side.width(74) })
+--   side.dress(win, { title = "Python REPL", meta = "python3", panel = 74 })
+local M = {}
+
+-- The drawn width at 150 columns that a panel keeps at other sizes is panel / 150 of the screen.
+M.columns = 150
+-- Cells of padding inside the window; the separator on its left is the third.
+M.pad = 2
+
+M.winhighlight = table.concat({
+  "Normal:NimbleList",
+  "NormalNC:NimbleList",
+  "EndOfBuffer:NimbleList",
+  "FoldColumn:NimbleList",
+  "SignColumn:NimbleList",
+  "StatusLine:NimbleList",
+  "StatusLineNC:NimbleList",
+  "WinSeparator:NimbleList",
+}, ",")
+
+-- The terminal window's options. The padding is a fold column: a fixed width that the terminal's
+-- size leaves out, so the program wraps its lines inside it.
+M.wo = {
+  number = false,
+  relativenumber = false,
+  signcolumn = "no",
+  statuscolumn = "",
+  foldcolumn = tostring(M.pad),
+  winfixwidth = true,
+  winhighlight = M.winhighlight,
+  fillchars = "eob: ,fold: ,foldopen: ,foldclose: ,foldsep: ",
+}
+
+local state = {} -- terminal win -> { header, footer, spec, buf }
+local ns = vim.api.nvim_create_namespace("nimblevim.termside")
+local group = vim.api.nvim_create_augroup("nimblevim.termside", { clear = true })
+
+local function valid(win)
+  return win and vim.api.nvim_win_is_valid(win)
+end
+
+-- The width of a terminal window whose panel (window and the separator on its left) is drawn
+-- panel cells wide at 150 columns.
+function M.width(panel, columns)
+  columns = columns or vim.o.columns
+  return math.max(1, math.floor(columns * panel / M.columns + 0.5) - 1)
+end
+
+-- One of the windows around the terminal: blank, deep, never the one you work in.
+local function aux(win, where, height)
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.bo[buf].bufhidden = "wipe"
+  vim.bo[buf].filetype = "nimbleside"
+  local w = vim.api.nvim_open_win(buf, false, {
+    split = where,
+    win = win,
+    height = height,
+    style = "minimal",
+    focusable = false,
+    noautocmd = true,
+  })
+  local wo = vim.wo[w]
+  wo.winfixheight = true
+  wo.winfixwidth = true
+  wo.foldcolumn = tostring(M.pad)
+  wo.winhighlight = M.winhighlight
+  wo.statusline = " "
+  wo.winbar = ""
+  wo.fillchars = M.wo.fillchars
+  vim.w[w].nimble_side = win
+  return w
+end
+
+local function meta(spec)
+  local value = spec.meta
+  if type(value) == "function" then
+    local ok, got = pcall(value)
+    value = ok and got or nil
+  end
+  return value
+end
+
+-- Writes the title row: the title on the left, the meta ending 3 cells from the right edge.
+local function render(s)
+  if not valid(s.header) then
+    return
+  end
+  local buf = vim.api.nvim_win_get_buf(s.header)
+  local title = s.spec.title or ""
+  vim.bo[buf].modifiable = true
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "", title })
+  vim.bo[buf].modifiable = false
+  vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+  vim.api.nvim_buf_set_extmark(buf, ns, 1, 0, { end_col = #title, hl_group = "NimbleListTitle" })
+  local right = meta(s.spec)
+  if right and right ~= "" then
+    vim.api.nvim_buf_set_extmark(buf, ns, 1, 0, {
+      virt_text = { { right, "NimbleListMeta" }, { (" "):rep(M.pad + 1), "NimbleList" } },
+      virt_text_pos = "right_align",
+    })
+  end
+end
+
+local function heights(s)
+  if valid(s.header) then
+    vim.api.nvim_win_set_height(s.header, 2)
+  end
+  if valid(s.footer) then
+    vim.api.nvim_win_set_height(s.footer, 1)
+  end
+end
+
+-- Gives the terminal window win the sidebar look and the rows around it. spec: { title, meta (a
+-- string, or a function giving one), panel (drawn width at 150 columns, separator included) }.
+-- Dressing again updates the title and the width.
+function M.dress(win, spec)
+  if not valid(win) then
+    return
+  end
+  local s = state[win]
+  if not s then
+    s = {}
+    state[win] = s
+  end
+  s.spec = spec
+  for name, value in pairs(M.wo) do
+    vim.api.nvim_set_option_value(name, value, { win = win, scope = "local" })
+  end
+  if spec.panel then
+    vim.api.nvim_win_set_width(win, M.width(spec.panel))
+  end
+  if not valid(s.header) then
+    s.header = aux(win, "above", 2)
+  end
+  if not valid(s.footer) then
+    s.footer = aux(win, "below", 1)
+  end
+  heights(s)
+  render(s)
+end
+
+-- Redraws the title row, e.g. when the program behind the meta changed.
+function M.refresh(win)
+  local s = state[win]
+  if s then
+    render(s)
+  end
+end
+
+local function close(w)
+  if valid(w) then
+    pcall(vim.api.nvim_win_close, w, true)
+  end
+end
+
+-- Takes the rows away again (the terminal window stays).
+function M.undress(win)
+  local s = state[win]
+  state[win] = nil
+  if s then
+    close(s.header)
+    close(s.footer)
+  end
+end
+
+-- For tests: the windows around a dressed terminal window, or nil.
+function M.parts(win)
+  local s = state[win]
+  if s then
+    return { header = valid(s.header) and s.header or nil, footer = valid(s.footer) and s.footer or nil }
+  end
+end
+
+-- The dressed terminal windows.
+function M.windows()
+  return vim.tbl_filter(valid, vim.tbl_keys(state))
+end
+
+-- Neovim's own TermOpen handler takes the fold column away again.
+vim.api.nvim_create_autocmd("TermOpen", {
+  group = group,
+  callback = function(ev)
+    for win in pairs(state) do
+      if valid(win) and vim.api.nvim_win_get_buf(win) == ev.buf then
+        for name, value in pairs(M.wo) do
+          vim.api.nvim_set_option_value(name, value, { win = win, scope = "local" })
+        end
+      end
+    end
+  end,
+})
+
+vim.api.nvim_create_autocmd("WinClosed", {
+  group = group,
+  callback = function(ev)
+    local win = tonumber(ev.match)
+    if state[win] then
+      M.undress(win)
+    end
+  end,
+})
+
+-- Focus that lands on a row around a terminal goes to the terminal, or on past it when it comes
+-- from the terminal itself (Ctrl-w w and Ctrl-w W keep going round).
+vim.api.nvim_create_autocmd("WinEnter", {
+  group = group,
+  nested = true,
+  callback = function()
+    local cur = vim.api.nvim_get_current_win()
+    local term = vim.w[cur].nimble_side
+    if not term then
+      return
+    end
+    if not valid(term) then
+      return close(cur)
+    end
+    local prev = vim.fn.win_getid(vim.fn.winnr("#"))
+    if prev ~= term then
+      vim.api.nvim_set_current_win(term)
+    elseif state[term] and cur == state[term].header then
+      vim.cmd.wincmd("W")
+    else
+      vim.cmd.wincmd("w")
+    end
+  end,
+})
+
+vim.api.nvim_create_autocmd("VimResized", {
+  group = group,
+  callback = function()
+    for win, s in pairs(state) do
+      if valid(win) then
+        if s.spec.panel then
+          vim.api.nvim_win_set_width(win, M.width(s.spec.panel))
+        end
+        heights(s)
+        render(s)
+      end
+    end
+  end,
+})
+
+-- :q in the last window with a file in it quits, as it did while these were floats: the
+-- terminals and their rows go first.
+vim.api.nvim_create_autocmd("QuitPre", {
+  group = group,
+  callback = function()
+    local cur = vim.api.nvim_get_current_win()
+    if state[cur] or vim.w[cur].nimble_side or vim.api.nvim_win_get_config(cur).relative ~= "" then
+      return
+    end
+    local sides = {}
+    for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if w ~= cur and vim.api.nvim_win_get_config(w).relative == "" then
+        if state[w] then
+          sides[#sides + 1] = w
+        elseif not vim.w[w].nimble_side then
+          return
+        end
+      end
+    end
+    for _, w in ipairs(sides) do
+      M.undress(w)
+      close(w)
+    end
+  end,
+})
+
+return M

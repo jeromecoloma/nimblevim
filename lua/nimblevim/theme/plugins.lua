@@ -166,9 +166,22 @@ function M.by_plugin(p)
   end
   g["gitsigns.nvim"] = signs
 
-  -- Diff viewer: with enhanced_diff_hl, a line deleted on the left is on the delete tint, not DiffAdd.
+  -- Diff viewer: every changed line is on the delete tint on the left and the add tint on the
+  -- right (git.diffview maps the diff groups per side), filler hatched, a rule between the sides.
   g["diffview-plus.nvim"] = {
     DiffviewDiffAddAsDelete = { bg = p.diff_delete },
+    DiffviewDiffAdd = { bg = p.diff_add },
+    DiffviewDiffDeleteDim = { fg = p.band, bg = p.bg },
+    DiffviewWinSeparator = { fg = p.rule, bg = p.bg },
+    DiffviewFilePanelTitle = { fg = p.fg_bright, bold = true },
+    DiffviewFilePanelCounter = { fg = p.muted },
+    DiffviewFilePanelFileName = { fg = p.fg },
+    DiffviewFilePanelSelected = { fg = p.fg_bright, bold = true },
+    DiffviewFilePanelInsertions = { fg = p.git_add },
+    DiffviewFilePanelDeletions = { fg = p.git_delete },
+    DiffviewFolderName = { fg = p.func },
+    DiffviewNonText = { fg = p.muted },
+    DiffviewStatusModified = { fg = p.git_change },
   }
 
   -- The guide on the current block

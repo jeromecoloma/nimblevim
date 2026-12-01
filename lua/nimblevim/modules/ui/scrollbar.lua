@@ -10,7 +10,14 @@ return {
         lazy = false,
         opts = {
           exclude = {
-            filetypes = { ["neo-tree"] = true, nimblestart = true, Outline = true, trouble = true, fugitive = true },
+            filetypes = {
+              ["neo-tree"] = true,
+              nimblestart = true,
+              Outline = true,
+              trouble = true,
+              fugitive = true,
+              DiffviewFiles = true,
+            },
           },
           providers = { gitsigns = true },
           -- The cursor mark is blank and loses to every other mark. Matches are a heavy line,

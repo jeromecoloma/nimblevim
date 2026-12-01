@@ -171,11 +171,12 @@ t.check(
   end)
 )
 t.keys("<leader>af")
--- cat prints no prompt, so sidekick sends after its 5 second wait for one.
+-- cat prints no prompt, so sidekick sends after its 5 second wait for one. The sidebar is narrow:
+-- the terminal wraps the path, so its rows are joined as they are.
 t.check(
   "<leader>af goes to the running session",
   t.wait(10000, function()
-    return table.concat(vim.api.nvim_buf_get_lines(term(), 0, -1, false), "\n"):find("sample.lua", 1, true)
+    return table.concat(vim.api.nvim_buf_get_lines(term(), 0, -1, false), ""):find("sample.lua", 1, true)
   end),
   table.concat(vim.api.nvim_buf_get_lines(term(), 0, -1, false), "\n")
 )
