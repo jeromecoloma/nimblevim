@@ -446,9 +446,9 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `git.diffview` | off | Diff viewer (`:DiffviewOpen`, `:DiffviewFileHistory`) | diffview-plus.nvim |
 | `ui.statusline` | on | Status line | lualine |
 | `ui.dashboard` | on | Start screen when Nimble Vim starts with no file | alpha-nvim |
-| `ui.indent` | on | Indent guides and scope, `ii` and `ai` | indent-blankline, mini.indentscope |
+| `ui.indent` | on | A guide on the block the cursor is in, `ii` and `ai` | mini.indentscope |
 | `ui.messages` | on | Message popups and history | noice |
-| `ui.breadcrumbs` | on | Breadcrumb bar at the top of each window | dropbar.nvim |
+| `ui.breadcrumbs` | on | Path row at the top of each window, with an empty row under it | dropbar.nvim |
 | `ui.scrollbar` | on | Scrollbar on the right of each window | nvim-scrollbar |
 | `ui.colorizer` | on | Colour previews, Tailwind classes too | nvim-colorizer.lua |
 | `ui.rainbow` | on | Rainbow brackets | rainbow-delimiters.nvim |
