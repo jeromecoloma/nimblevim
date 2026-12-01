@@ -25,8 +25,6 @@ function M.tones(p)
     h4_bg = mix(p.leaf, p.bg, 0.14),
     h5_bg = mix(p.number, p.bg, 0.12),
     h6_bg = mix(p.constant, p.bg, 0.12),
-    modified_dim = mix(p.number, p.bg, 0.7),
-    tab = p.bg_deep,
     multicursor = mix(p.keyword, p.bg, 0.3),
   }
 end
@@ -50,19 +48,6 @@ local KINDS = {
 function M.by_plugin(p)
   local t = M.tones(p)
   local g = {}
-
-  -- Tabs: the current buffer on the editor background, the rest on a darker bar, so it stands out.
-  g["mini.tabline"] = {
-    MiniTablineCurrent = { fg = p.fg_bright, bg = p.bg, bold = true },
-    MiniTablineVisible = { fg = p.fg, bg = p.bg_deep },
-    MiniTablineHidden = { fg = p.muted, bg = t.tab },
-    MiniTablineModifiedCurrent = { fg = p.number, bg = p.bg, bold = true },
-    MiniTablineModifiedVisible = { fg = p.number, bg = p.bg_deep },
-    MiniTablineModifiedHidden = { fg = t.modified_dim, bg = t.tab },
-    MiniTablineFill = { bg = t.tab },
-    MiniTablineTrunc = { fg = p.muted, bg = t.tab },
-    MiniTablineTabpagesection = { fg = p.bg_deep, bg = p.func, bold = true },
-  }
 
   -- Finder, as in the tokyonight tweaks: borders melt into their panes, the prompt is raised, only
   -- its title shows.
