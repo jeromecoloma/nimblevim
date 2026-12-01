@@ -94,7 +94,7 @@ t.check(
 local outer = vim.api.nvim_win_get_width(sw.win) + 2
 t.check("36 cells wide with its border", outer == 36, outer)
 local corner = t.cell(top, left)
-t.check("a rounded border", corner.char == "╭" and corner.fg == p.border, vim.inspect(corner))
+t.check("the frame's border", corner.char == " " and t.border(t.outer(sw.win), p.border, p.bg), vim.inspect(corner))
 local bar = t.cell(top + 2, left + 1)
 t.check(
   "the current file has the leaf bar",

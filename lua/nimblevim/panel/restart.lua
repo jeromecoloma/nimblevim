@@ -186,17 +186,17 @@ end
 -- The window over the panel that asks before a restart ends programs running in terminals: what
 -- waits for the restart, which programs it ends, R to restart, esc back to the panel.
 --
---   ╭────────────────────────────────────────────────────────────────────╮
---   │  Restart                                                  2 pending│
---   │                                                                    │
---   │  Multi-cursor: off after restart                                   │   value in Value
---   │  PHP version: 8.3                                                  │
---   │                                                                    │
---   │  zsh still running in a terminal: R again restarts and ends it     │   in Warn
---   │                                                                    │
---   │────────────────────────────────────────────────────────────────────│
---   │  R restart and end zsh                                    esc close│
---   ╰────────────────────────────────────────────────────────────────────╯
+--    ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+--   ▕  Restart                                                  2 pending▏
+--   ▕                                                                    ▏
+--   ▕  Multi-cursor: off after restart                                   ▏   value in Value
+--   ▕  PHP version: 8.3                                                  ▏
+--   ▕                                                                    ▏
+--   ▕  zsh still running in a terminal: R again restarts and ends it     ▏   in Warn
+--   ▕                                                                    ▏
+--   ▕────────────────────────────────────────────────────────────────────▏
+--   ▕  R restart and end zsh                                    esc close▏
+--    ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
 M.width = 70
 
 local dialog -- the open window's frame

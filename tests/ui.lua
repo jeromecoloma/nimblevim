@@ -43,7 +43,7 @@ check("the body takes the rest", same(finder.body, rect(10, 15, 120, 24)))
 check("the rule and keys are the last two rows", finder.rule.row == 34 and finder.keys.row == 35)
 check(
   "the config is ready for nvim_open_win",
-  same(finder.config, { relative = "editor", row = 5, col = 14, width = 120, height = 30, border = "rounded" })
+  same(finder.config, { relative = "editor", row = 5, col = 14, width = 120, height = 30, border = frame.border })
 )
 
 -- A side area (Finder's preview) leaves the header, rule and keys to the left part.
@@ -87,6 +87,17 @@ check(
   "a border without a top",
   same(frame.border_sizes({ "", "", "", "│", "╯", "─", "╰", "│" }), { top = 0, right = 1, bottom = 1, left = 1 })
 )
+check(
+  "the shared border: a line on the cell edge that touches the window, blank corners",
+  same(frame.border, { " ", "▁", " ", "▏", " ", "▔", " ", "▕" })
+)
+check(
+  "without its top or bottom, for a frame of two windows",
+  same(frame.border_without("top"), { "", "", "", "▏", " ", "▔", " ", "▕" })
+    and same(frame.border_without("bottom"), { " ", "▁", " ", "▏", "", "", "", "▕" })
+    and same(frame.border_sizes(frame.border_without("bottom")), { top = 1, right = 1, bottom = 0, left = 1 })
+)
+check("in a group of its own", same(frame.border_in("G")[2], { "▁", "G" }))
 local open_top = frame.layout({ width = 30, body_height = 2, border = { "", "", "", "│", "╯", "─", "╰", "│" } }, screen)
 check("the layout follows the border", open_top.outer.height == 3 and open_top.inner.row == open_top.outer.row)
 

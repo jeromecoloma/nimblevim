@@ -159,7 +159,7 @@ local function render(state)
     vim.api.nvim_win_set_config(pum.win, config)
   else
     config.style = "minimal"
-    config.border = "rounded"
+    config.border = require("nimblevim.ui.frame").border
     config.focusable = false
     config.noautocmd = true
     config.zindex = 250

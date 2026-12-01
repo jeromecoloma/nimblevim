@@ -9,8 +9,8 @@ local LABEL_WIDTH = 14
 local KIND_WIDTH = 11
 
 -- The menu's border has no bottom edge: the key row's window below it closes the frame.
-local MENU_BORDER = { "╭", "─", "╮", "│", "", "", "", "│" }
-local KEYS_BORDER = { "", "", "", "│", "╯", "─", "╰", "│" }
+local MENU_BORDER = require("nimblevim.ui.frame").border_without("bottom")
+local KEYS_BORDER = require("nimblevim.ui.frame").border_without("top")
 local KEYS = { { "<Tab>", "next" }, { "<CR>", "accept" } }
 
 -- Label in its kind's colour (a Tailwind colour item in its colour), kind as a lowercase word
@@ -232,7 +232,7 @@ local function opts()
         col_offset = -2,
       },
       documentation = {
-        border = "rounded",
+        border = require("nimblevim.ui.frame").border,
         winhighlight = "Normal:NimbleFrame,FloatBorder:NimbleFrameBorder",
         col_offset = 1,
       },
