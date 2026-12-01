@@ -126,13 +126,9 @@ local function on_highlights(hl, c)
     fg = c.bg_dark,
   }
 
-  -- Floaterm
-  hl.Floaterm = {
+  -- The floating terminal's box
+  hl.NimbleTerm = {
     bg = prompt,
-  }
-  hl.FloatermBorder = {
-    bg = prompt,
-    fg = prompt,
   }
 
   -- Copilot

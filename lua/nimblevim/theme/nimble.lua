@@ -259,6 +259,7 @@ function M.groups(p)
     NimblePanelOpen = { bg = p.band },
     NimblePanelFilter = { fg = p.func },
     NimblePanelMessage = { fg = p.leaf },
+    NimbleTerm = { fg = p.fg, bg = p.bg_deep },
 
     -- Tree-sitter (:help treesitter-highlight-groups)
     ["@variable"] = { fg = p.fg },
@@ -497,6 +498,7 @@ M.links = {
   NimbleOutlineFunction = "Function",
   NimbleOutlineProperty = "Identifier",
   NimbleOutlineConstant = "Constant",
+  NimbleTerm = "NormalFloat",
 }
 
 function M.defaults()

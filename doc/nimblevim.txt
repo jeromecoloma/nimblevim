@@ -271,6 +271,14 @@ the change and run `:Gitsigns stage_hunk` (again to unstage it) or
 window: `=` on a file shows its changes, `s` on one of them stages only
 that change, `u` on a staged one unstages it.
 
+                                                           *nimblevim-dialogs*
+Rename (`grn`, `space rn`) asks for the new name in a small window under
+the cursor: Enter renames, Esc cancels. Code actions (`gra`) come as a
+numbered list: a digit applies one at once, j and k move, Enter applies the
+selected one, Esc cancels. Anything else that asks through vim.ui.input or
+vim.ui.select uses the same two windows, unless a plugin of yours replaces
+them.
+
                                                    *nimblevim-php-licence*
 Without an Intelephense licence, PHP has no rename (`space rn`, `grn`), no
 code actions (`gra`), no implementations (`gri`) and no type definition

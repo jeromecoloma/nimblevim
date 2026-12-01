@@ -241,6 +241,8 @@ The `Option` keys are for a US Mac keyboard and are set on macOS only (see [Trou
 | `ga` | normal | Show the character code (Neovim's own) | `core` |
 | `gJ` | normal | Join lines without spaces (Neovim's own) | `core` |
 
+Rename asks for the new name in a small window under the cursor: `Enter` renames, `Esc` cancels. Code actions come as a numbered list: a digit applies one at once, `j` and `k` move, `Enter` applies the selected one, `Esc` cancels. Anything else that asks for text or a choice through Neovim (`vim.ui.input`, `vim.ui.select`) uses the same two windows, unless a plugin of yours replaces them.
+
 Without an Intelephense licence, PHP has no rename, code actions, implementations or type definition: `space rn` and `grn` say "no matching language servers with rename capability", and `gra`, `gri` and `grt` that the method is not supported. Go to definition, references, hover, completion, symbols and diagnostics work without one. Use phpactor's menu instead (`space pm`, from `tools.php-refactor`, on by default). It shows what it can do for what is under the cursor, each with a letter:
 
 - On a variable, `r` renames it. It asks whether to rename it in the whole file or only locally.
@@ -433,7 +435,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `editor.multicursor` | on | Multi-cursor on the word, the selection or a pattern, with a menu of its keys | multicursors.nvim (Nimble Vim's fork), hydra.nvim |
 | `editor.buffers` | on | Numbered files in the top bar, go to buffer N, next and previous, close buffers | cybu, mini.bufremove |
 | `editor.session` | on | Saves the open files of a folder when you quit; the start screen or `:NimbleSession` brings them back | Neovim's own `:mksession` |
-| `editor.terminal` | on | Floating terminal | vim-floaterm |
+| `editor.terminal` | on | Floating terminal; the shell keeps running while it is hidden | Neovim's own terminal |
 | `editor.outline` | on | Outline sidebar: the file's symbols from its language server (Markdown headings from the file), the one under the cursor marked | none, Nimble Vim's own |
 | `editor.remote-copy` | on | Copy through the terminal, for SSH | Neovim's own OSC 52 |
 | `keys.mac-option` | on | Option-key twins of the finder and buffer keys, for a US Mac layout; sets nothing on Linux | none |

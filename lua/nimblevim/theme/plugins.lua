@@ -203,13 +203,6 @@ function M.by_plugin(p)
     DropBarIconUISeparator = "NimbleCrumb",
   }
 
-  -- Floating terminal, as in the tokyonight tweaks: raised, with no visible border.
-  g["vim-floaterm"] = {
-    Floaterm = { fg = p.fg, bg = p.bg_raised },
-    FloatermNC = "Floaterm",
-    FloatermBorder = { fg = p.bg_raised, bg = p.bg_raised },
-  }
-
   -- Markdown rendering: each heading on a tint of its own colour, code on the deep background.
   local md = {
     RenderMarkdownCode = { bg = p.bg_deep },
