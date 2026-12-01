@@ -1,0 +1,233 @@
+local t = require("e2e.helper")
+
+local ok, pending = t.wait_lazy()
+t.check("lazy.nvim has nothing left to install", ok, pending)
+t.check("noice is running", t.wait(5000, function()
+  return require("noice.config").is_running()
+end))
+vim.o.columns, vim.o.lines = 150, 42
+
+local cmdline = require("nimblevim.ui.cmdline")
+
+-- Types keys and stays in the command line, running each step once its ready() holds; a step
+-- checks what it sees and returns the keys to type next. Ctrl-c after the last step or a timeout
+-- (Esc fed as keys would run the command).
+local function typing(keys, steps)
+  local i, since, failed, busy = 1, vim.uv.now(), nil, false
+  local function feed(s)
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(s, true, false, true), "m", false)
+  end
+  local timer = assert(vim.uv.new_timer())
+  timer:start(
+    100,
+    50,
+    vim.schedule_wrap(function()
+      local step = steps[i]
+      if not step or busy then
+        return
+      end
+      busy = true
+      local ok_ready, ready = pcall(step.ready)
+      if ok_ready and ready then
+        i, since = i + 1, vim.uv.now()
+        local ok_run, err = pcall(function()
+          feed((step.run and step.run() or "") .. (steps[i] and "" or "<C-c>"))
+        end)
+        if not ok_run then
+          failed, i = step.name .. ": " .. tostring(err), #steps + 1
+          feed("<C-c>")
+        end
+      elseif vim.uv.now() - since > 10000 then
+        failed, i = step.name .. ": timed out", #steps + 1
+        feed("<C-c>")
+      end
+      busy = false
+    end)
+  )
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(keys, true, false, true), "mx!", false)
+  timer:stop()
+  timer:close()
+  t.check("command line steps ran", failed == nil, failed)
+end
+
+local function row_text()
+  local pos = require("noice.ui.cmdline").position
+  return pos and vim.api.nvim_buf_get_lines(pos.buf, 0, 1, false)[1], pos and pos.buf
+end
+
+local function selected(buf)
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, require("nimblevim.ui.mark").ns, 0, -1, { details = true })) do
+    if m[4].hl_group == "NimbleSelect" then
+      return m[2]
+    end
+  end
+end
+
+-- A headless Neovim sends noice no command line or list events (they come with a screen
+-- update), so the test types into the real command line and hands noice the events a screen would.
+local function show(firstc, text)
+  require("noice.ui.cmdline").on_show("cmdline_show", { { 0, text } }, #text, firstc, "", 0, 1)
+end
+local ITEMS = {
+  "tools.diagnostics-list",
+  "tools.markdown-render",
+  "tools.php-refactor",
+  "tools.repl",
+  "tools.tag-jump",
+  "tools.test",
+}
+local function menu(selected)
+  local items = vim.tbl_map(function(word)
+    return { word, "", "", "" }
+  end, ITEMS)
+  require("noice.ui.popupmenu").on_show("popupmenu_show", items, selected, 0, #"NimbleOn ", -1)
+end
+
+-- The command line on the bottom row: two blank cells, ":" in the key colour, the command plain;
+-- its completion list above it, the items lined up with the word, the selected row marked, and
+-- "tab next   enter run" under a rule.
+local seen = {}
+typing(":NimbleOn ", {
+  {
+    name = "the command line shows",
+    ready = function()
+      if vim.fn.mode() ~= "c" then
+        return false
+      end
+      show(":", "NimbleOn ")
+      return (row_text() or ""):find("NimbleOn", 1, true)
+    end,
+    run = function()
+      local text, buf = row_text()
+      seen.text = text
+      seen.key_col = cmdline.key_col(buf)
+      local pos = require("noice.ui.cmdline").position
+      seen.win = pos.win
+      menu(0)
+    end,
+  },
+  {
+    name = "the completion list shows with an item selected",
+    ready = function()
+      local win, buf = cmdline.popupmenu_win()
+      return win and selected(buf) == 0
+    end,
+    run = function()
+      local win, buf = cmdline.popupmenu_win()
+      seen.config = vim.api.nvim_win_get_config(win)
+      seen.lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+      seen.hl = vim.wo[win].winhighlight
+      require("noice.ui.popupmenu").on_select("popupmenu_select", 1)
+    end,
+  },
+  {
+    name = "Tab moves the selection",
+    ready = function()
+      local _, buf = cmdline.popupmenu_win()
+      return selected(buf) == 1
+    end,
+    run = function()
+      require("noice.ui.popupmenu").on_hide()
+      require("noice.ui.cmdline").on_hide("cmdline_hide", 1)
+    end,
+  },
+})
+-- A float's screen cell; nui puts a window inside its border's window.
+local function screen_pos(win)
+  local c = vim.api.nvim_win_get_config(win)
+  if c.relative == "win" then
+    local row, col = screen_pos(c.win)
+    return row + c.row, col + c.col
+  end
+  return c.row, c.col
+end
+local function screen_row(win)
+  return (screen_pos(win))
+end
+t.check("the command line is the bottom row", screen_row(seen.win) == vim.o.lines - 1, screen_row(seen.win))
+t.check("two blank cells, then the colon and the command", seen.text:find("^  :NimbleOn ") ~= nil, seen.text)
+t.check("the colon is drawn in the key colour", seen.key_col == 2, seen.key_col)
+t.check("on the deep background", t.hex("NoiceCmdline", "bg") == "#141b27", t.hex("NoiceCmdline", "bg"))
+local lines, config = seen.lines, seen.config
+local n = #lines - 2
+t.check("the items, two cells in", lines[1] == "  tools.diagnostics-list" and lines[n] == "  tools.test", lines[1])
+t.check("a rule under them", lines[n + 1]:gsub("─", "") == "", lines[n + 1])
+t.check("and the keys", lines[n + 2]:match("^  tab next   enter run%s*$") ~= nil, lines[n + 2])
+t.check("the items line up with the word being completed", config.col + 1 + 2 == #"  :NimbleOn ", config.col)
+t.check("the list sits just above the command line", config.row + config.height + 2 == vim.o.lines - 1, config.row)
+t.check("as wide as drawn", config.width == 2 + #"tools.diagnostics-list" + 4, config.width)
+t.check(
+  "in the frame colours",
+  seen.hl:find("Normal:NimbleFrame", 1, true) and seen.hl:find("FloatBorder:NimbleFrameBorder", 1, true),
+  seen.hl
+)
+t.check(
+  "the list closes with the command line",
+  t.wait(2000, function()
+    return cmdline.popupmenu_win() == nil
+  end)
+)
+
+-- The search row: "/" in the key colour, then the pattern.
+typing("/tea", {
+  {
+    name = "the search row shows",
+    ready = function()
+      if vim.fn.mode() ~= "c" then
+        return false
+      end
+      show("/", "tea")
+      return (row_text() or ""):find("tea", 1, true)
+    end,
+    run = function()
+      local text, b = row_text()
+      seen.search, seen.search_col = text, cmdline.key_col(b)
+      require("noice.ui.cmdline").on_hide("cmdline_hide", 1)
+    end,
+  },
+})
+t.check("the search row reads /tea", seen.search:find("^  /tea") ~= nil, seen.search)
+t.check("its slash in the key colour", seen.search_col == 2, seen.search_col)
+
+-- The message box at the top right: a bold title row over the message.
+local function box(text)
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    local b = vim.api.nvim_win_get_buf(win)
+    local l = vim.api.nvim_buf_get_lines(b, 0, -1, false)
+    if vim.api.nvim_win_get_config(win).relative ~= "" and vim.tbl_contains(l, text) then
+      return win, l, b
+    end
+  end
+end
+local function title_hl(b)
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(b, -1, { 0, 0 }, { 0, -1 }, { details = true })) do
+    if m[4].hl_group then
+      return m[4].hl_group
+    end
+  end
+end
+vim.notify("Nimble Vim: tools.test is on")
+t.check("a message shows in the box", t.wait(3000, function()
+  return box("tools.test is on") ~= nil
+end))
+local win, l, b = box("tools.test is on")
+t.check("under a title row", l[1] == "Nimble Vim" and l[2] == "tools.test is on", vim.inspect(l))
+t.check("in bold", title_hl(b) == "NimbleFrameTitle", title_hl(b))
+local c = vim.api.nvim_win_get_config(win)
+local brow, bcol = screen_pos(win)
+t.check("its border on the first code row, the title under it", brow == 4, brow)
+t.check("its border three cells from the right edge", bcol + c.width + 2 + 1 + 3 == vim.o.columns, bcol)
+t.check("as wide as drawn", c.width + 2 * 2 + 2 == 34, c.width)
+t.check("in the frame colours", vim.wo[win].winhighlight:find("Normal:NimbleFrame", 1, true), vim.wo[win].winhighlight)
+require("noice").cmd("dismiss")
+vim.api.nvim_echo({ { "nimble boom" } }, true, { err = true })
+t.check("an error shows under an Error title", t.wait(3000, function()
+  local _, el, eb = box("nimble boom")
+  return el and el[1] == "Error" and title_hl(eb) == "NimbleFrameError"
+end))
+require("noice").cmd("dismiss")
+vim.notify("a plain note")
+t.check("a message with no title has no title row", t.wait(3000, function()
+  local _, pl = box("a plain note")
+  return pl and pl[1] == "a plain note"
+end))
