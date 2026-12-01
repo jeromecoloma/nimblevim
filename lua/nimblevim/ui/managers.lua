@@ -98,6 +98,35 @@ vim.api.nvim_set_decoration_provider(hide, {
   end,
 })
 
+-- A blank row between Mason's link and its tabs, as drawn. Mason rewrites its whole buffer on every
+-- change, so the row is placed again after each one.
+local gap = vim.api.nvim_create_namespace("nimblevim.managers.mason")
+local function mason_gap(buf)
+  local placing = false
+  local function place()
+    placing = false
+    if not vim.api.nvim_buf_is_valid(buf) then
+      return
+    end
+    vim.api.nvim_buf_clear_namespace(buf, gap, 0, -1)
+    for i, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, 8, false)) do
+      if line:find("https://github.com/mason-org/mason.nvim", 1, true) then
+        vim.api.nvim_buf_set_extmark(buf, gap, i - 1, 0, { virt_lines = { { { "" } } } })
+        return
+      end
+    end
+  end
+  vim.api.nvim_buf_attach(buf, false, {
+    on_lines = function()
+      if not placing then
+        placing = true
+        vim.schedule(place)
+      end
+    end,
+  })
+  place()
+end
+
 function M.setup()
   -- lazy.nvim reads its ui options each time a window opens; its first install window, opened
   -- before Nimble Vim loads, keeps lazy.nvim's own.
@@ -112,6 +141,9 @@ function M.setup()
     callback = function(ev)
       vim.schedule(function()
         M.window(vim.fn.bufwinid(ev.buf))
+        if ev.match == "mason" and vim.api.nvim_buf_is_valid(ev.buf) then
+          mason_gap(ev.buf)
+        end
       end)
     end,
   })

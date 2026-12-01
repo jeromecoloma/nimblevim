@@ -89,6 +89,18 @@ local mason = look("mason", function()
   vim.cmd("Mason")
 end, { row = 4, col = 32, width = 84, height = 31 })
 t.check("mason: a blank row over the header", vim.wo[mason].winbar == " ")
+local gap = vim.api.nvim_get_namespaces()["nimblevim.managers.mason"]
+t.check(
+  "mason: a blank row between the link and the tabs",
+  t.wait(5000, function()
+    local marks = vim.api.nvim_buf_get_extmarks(vim.api.nvim_win_get_buf(mason), gap, 0, -1, { details = true })
+    if #marks ~= 1 or not marks[1][4].virt_lines then
+      return false
+    end
+    local line = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(mason), marks[1][2], marks[1][2] + 1, false)[1]
+    return line:find("mason.nvim", 1, true) ~= nil
+  end)
+)
 t.check("mason: notes muted, not italic", vim.wo[mason].winhighlight:find("Comment:MasonMuted", 1, true))
 t.check("mason: the header on the selection colour", t.hex("MasonHeader", "bg") == pal.selection)
 vim.api.nvim_win_close(mason, true)
