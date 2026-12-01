@@ -600,6 +600,62 @@ check("filter takes the key as written in Lua too", #lines() == 2, table.concat(
 panel.filter("")
 panel.press("a")
 check("a again shows the active keys only", key_row("space zq", "Plain key not built yet") == nil)
+local function on_key(label, desc)
+  local i = key_row(label, desc)
+  check("key " .. label .. " is shown", i ~= nil, table.concat(lines(), "\n"))
+  vim.api.nvim_win_set_cursor(panel.info().win, { i, 0 })
+  vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
+end
+on_key(",v", "Duplicate the line")
+local key_details = panel.details()
+check(
+  "the details name the key, what it does, its mode, owner and whether it works",
+  key_details[1] == ",v"
+    and key_details[2] == "Duplicate the line"
+    and key_details[3] == ""
+    and key_details[4] == "Mode      normal"
+    and key_details[5] == "From      Core"
+    and key_details[6] == "Works     yes, nothing of yours replaces it"
+    and key_details[7] == ""
+    and key_details[8]:match("^More from Core  %d+$") ~= nil,
+  details()
+)
+local title_marks = vim.api.nvim_buf_get_extmarks(panel.info().details_buf, -1, { 0, 0 }, { 0, -1 }, { details = true })
+check(
+  "the key at the top is a bold key",
+  #title_marks == 1 and title_marks[1][4].hl_group == "NimbleKey",
+  vim.inspect(title_marks)
+)
+on_key("space zp", "Plain fixture key")
+check(
+  "a module's key says which module, with its state",
+  panel.details()[5] == "From      Plain keys  ● on, live" and details():find("More from Plain keys  2", 1, true),
+  details()
+)
+panel.press("gg")
+info = panel.info()
+local keys_more = vim.api.nvim_buf_get_lines(
+  info.frame_buf,
+  info.layout.list + info.layout.list_rows,
+  info.layout.list + info.layout.list_rows + 1,
+  false
+)[1]
+check("the list ends in more, without a count", keys_more:match("^│   ↓ more%s+│") ~= nil, keys_more)
+on_key("space zp", "Plain fixture key")
+panel.press("<CR>")
+check(
+  "enter goes to the key's module, on its row",
+  panel.info().tab == "modules" and vim.api.nvim_get_current_line():find("Plain keys", 1, true) ~= nil,
+  vim.api.nvim_get_current_line()
+)
+panel.press("2")
+on_key(",v", "Duplicate the line")
+panel.press("<CR>")
+check(
+  "a Core key has no module, and enter says so",
+  panel.info().tab == "keys" and panel.info().message == "Core keys belong to no module",
+  panel.info().message
+)
 panel.close()
 
 -- The frame: three windows, the border joined to the rules and the divider, "N more", the
