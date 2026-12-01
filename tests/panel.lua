@@ -772,6 +772,20 @@ check(
   config().height == L.list_rows - 1,
   vim.inspect({ config().height, L.list_rows })
 )
+list_win = panel.info().win
+for _ = 1, 100 do
+  if vim.fn.line("w0", list_win) > 1 then
+    break
+  end
+  panel.press("j")
+  vim.cmd("redraw")
+end
+check(
+  "the list scrolls only when j leaves its last row, so the cursor row can be the last shown",
+  vim.fn.line("w0", list_win) > 1 and vim.fn.line(".", list_win) == vim.fn.line("w$", list_win),
+  vim.inspect({ vim.fn.line(".", list_win), vim.fn.line("w$", list_win) })
+)
+panel.press("gg")
 panel.press("G")
 local more_after = vim.api.nvim_buf_get_lines(info.frame_buf, L.list + L.list_rows, L.list + L.list_rows + 1, false)[1]
 check("at the end nothing more", not more_after:find("more", 1, true), more_after)

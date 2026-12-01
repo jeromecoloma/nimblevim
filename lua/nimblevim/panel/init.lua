@@ -1376,7 +1376,7 @@ function M.open(tab, arg)
   local wins = err
   local win = wins.win
   vim.wo[win].cursorline = true
-  vim.wo[win].scrolloff = 1
+  vim.wo[win].scrolloff = 0
   vim.wo[win].sidescrolloff = 0
 
   local group = vim.api.nvim_create_augroup("nimblevim_panel", { clear = true })
