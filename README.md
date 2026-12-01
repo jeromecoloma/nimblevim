@@ -226,7 +226,7 @@ The `Option` keys are for a US Mac keyboard and are set on macOS only (see [Trou
 | `grn` | normal | Rename (Neovim's own) | `core` |
 | `grt` | normal | Type definition (Neovim's own) | `core` |
 | `K` | normal | Hover docs (Neovim's own) | `core` |
-| `space d` | normal | Show the diagnostic in a popup | `core` |
+| `space d` | normal | Show the diagnostic in a popup (`Esc` closes it) | `core` |
 | `[d` | normal | Previous diagnostic (Neovim's own) | `core` |
 | `]d` | normal | Next diagnostic (Neovim's own) | `core` |
 | `space f` | normal, visual | Format | `editor.format` |
@@ -279,6 +279,7 @@ No key stages or throws away a single change. Put the cursor in the change and r
 | `space cp` | normal | Copy this file's path | `core` |
 | `space x` | normal | Open the file in its default app | `core` |
 | `H` | normal | Toggle search highlight | `core` |
+| `esc` | normal | Clear the search highlight (`Ctrl-[` is the same key) | `core` |
 
 Some terminals send `Ctrl-/` as `Ctrl-_`, so both work.
 

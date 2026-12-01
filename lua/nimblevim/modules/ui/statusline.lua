@@ -51,7 +51,7 @@ local function opts()
         "filename",
         {
           "diagnostics",
-          symbols = { error = " ", warn = " ", info = " ", hint = " " },
+          symbols = { error = " ", warn = " ", info = " ", hint = " " },
         },
       },
       lualine_x = {

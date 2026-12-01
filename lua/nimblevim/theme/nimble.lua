@@ -22,7 +22,7 @@ function M.groups(p)
     TermCursor = { reverse = true },
     CursorColumn = { bg = p.cursor_line },
     CursorLine = { bg = p.cursor_line },
-    CursorLineNr = { fg = p.fg_bright, bold = true },
+    CursorLineNr = { fg = p.constant, bold = true },
     CursorLineFold = "FoldColumn",
     CursorLineSign = "SignColumn",
     LineNr = { fg = p.muted },

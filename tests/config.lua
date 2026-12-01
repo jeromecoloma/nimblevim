@@ -33,6 +33,39 @@ else
   check("no clipboard tool: yanks stay in Neovim, with no error", o.clipboard == "")
 end
 check("relative numbers", o.number and o.relativenumber)
+do
+  -- The number column as drawn for one line: its text and the highlight of its last part.
+  local function column(lnum)
+    local got =
+      vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = lnum, highlights = true, winid = 0 })
+    return got.str, got.highlights[#got.highlights].group
+  end
+  local buf = vim.api.nvim_get_current_buf()
+  local before = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(("x\n"):rep(119) .. "x", "\n"))
+  vim.api.nvim_win_set_cursor(0, { 5, 0 })
+  local cur, cur_hl = column(5)
+  local above, above_hl = column(3)
+  local below, below_hl = column(104)
+  check("the current line shows its own number", cur:match("(%d+) $") == "5", cur)
+  check(
+    "lined up on the right with the others",
+    #cur == #above and #cur == #below and above:match("(%d+) $") == "2",
+    above
+  )
+  check("and stands out", cur_hl == "CursorLineNr", cur_hl)
+  check(
+    "the others count from it",
+    below:match("(%d+) $") == "99" and above_hl == "LineNrAbove" and below_hl == "LineNrBelow",
+    below
+  )
+  vim.wo.relativenumber = false
+  check("without relative numbers: plain line numbers", (column(104)):match("(%d+) $") == "104")
+  vim.wo.number = false
+  check("with numbers off the column is only signs", not (column(5)):find("%d"), (column(5)))
+  vim.wo.number, vim.wo.relativenumber = true, true
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, before)
+end
 check("hidden command line", o.cmdheight == 0)
 check("persistent undo", o.undofile and o.undodir == vim.fn.stdpath("state") .. "/undo//", o.undodir)
 check(
@@ -43,6 +76,12 @@ check(
 check("backup dir under the test state dir", vim.startswith(o.backupdir, tmp), o.backupdir)
 check("autoread", o.autoread)
 check("diagnostic text beside the line off", vim.diagnostic.config().virtual_text == false)
+local sign = vim.diagnostic.config().signs.text
+for _, level in ipairs({ "ERROR", "WARN", "INFO", "HINT" }) do
+  local text = sign[vim.diagnostic.severity[level]]
+  check(level .. " has an icon in the margin, not a letter", text and not text:match("^%a$"), text)
+end
+check("four different icons", #vim.fn.uniq(vim.fn.sort(vim.tbl_values(sign))) == 4, vim.inspect(sign))
 for _, name in ipairs({ ".env", ".env.local", ".env.production" }) do
   local ft = vim.filetype.match({ filename = name })
   check(name .. " detected as conf", ft == "conf", ft)

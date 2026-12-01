@@ -57,6 +57,22 @@ local function clipboard_tool()
   return false
 end
 
+-- The number column: as Neovim draws it, but the current line's number lines up on the right with
+-- the others and takes CursorLineNr, with no need for 'cursorline'.
+function M.statuscolumn()
+  local win = vim.g.statusline_winid
+  local wo = vim.wo[win]
+  if not (wo.number or wo.relativenumber) or vim.v.virtnum ~= 0 then
+    return "%C%s"
+  end
+  local lnum, rel = vim.v.lnum, vim.v.relnum
+  if rel == 0 then
+    return "%C%s%=%#CursorLineNr#" .. (wo.number and lnum or 0) .. " "
+  end
+  local hl = lnum < vim.api.nvim_win_get_cursor(win)[1] and "LineNrAbove" or "LineNrBelow"
+  return "%C%s%=%#" .. hl .. "#" .. (wo.relativenumber and rel or lnum) .. " "
+end
+
 function M.setup()
   local opt = vim.opt
   local state = vim.fn.stdpath("state")
@@ -70,6 +86,7 @@ function M.setup()
   opt.smartindent = true
   opt.number = true
   opt.relativenumber = true
+  opt.statuscolumn = "%!v:lua.require'nimblevim.config.options'.statuscolumn()"
   opt.title = true
   opt.titlestring = "%f // nvim"
   opt.termguicolors = true
@@ -114,7 +131,18 @@ function M.setup()
 
   require("nimblevim.theme").setup()
 
-  vim.diagnostic.config({ virtual_text = false })
+  local severity = vim.diagnostic.severity
+  vim.diagnostic.config({
+    virtual_text = false,
+    signs = {
+      text = {
+        [severity.ERROR] = "",
+        [severity.WARN] = "",
+        [severity.INFO] = "",
+        [severity.HINT] = "",
+      },
+    },
+  })
 
   vim.filetype.add({ pattern = { ["%.env.*"] = "conf" } })
 

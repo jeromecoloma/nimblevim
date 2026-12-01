@@ -55,13 +55,36 @@ return {
     desc = "Open the file in its default app",
   },
   { "n", "H", "<cmd>set hlsearch!<cr>", desc = "Toggle search highlight" },
+  -- Ctrl-[ is the same key as Esc to Neovim.
+  { "n", "<Esc>", "<cmd>nohlsearch<cr><Esc>", desc = "Clear the search highlight" },
   {
     "n",
     "<leader>d",
     function()
-      vim.diagnostic.open_float()
+      local _, win = vim.diagnostic.open_float()
+      if not win then
+        return
+      end
+      -- Esc closes the popup, from the file or from inside it, then goes back to what it was.
+      local buf = vim.api.nvim_get_current_buf()
+      local had = vim.fn.maparg("<Esc>", "n", false, true)
+      vim.keymap.set("n", "<Esc>", function()
+        pcall(vim.api.nvim_win_close, win, true)
+      end, { buffer = buf, nowait = true, desc = "Close the diagnostic popup" })
+      vim.api.nvim_create_autocmd("WinClosed", {
+        pattern = tostring(win),
+        once = true,
+        callback = function()
+          if vim.api.nvim_buf_is_valid(buf) then
+            pcall(vim.keymap.del, "n", "<Esc>", { buffer = buf })
+            if had.buffer == 1 then
+              vim.fn.mapset("n", false, had)
+            end
+          end
+        end,
+      })
     end,
-    desc = "Show the diagnostic in a popup",
+    desc = "Show the diagnostic in a popup (Esc closes it)",
   },
 
   {
