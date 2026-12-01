@@ -479,7 +479,7 @@ panel.press("<S-Tab>")
 panel.press("<S-Tab>")
 check("Shift-Tab goes back", panel.info().tab == "keys")
 panel.press("5")
-check("5 is Health", panel.info().tab == "health" and lines()[1]:match("^   TOOLS") ~= nil, lines()[1])
+check("5 is Health", panel.info().tab == "health" and lines()[1]:match("^   NEEDS A LOOK") ~= nil, lines()[1])
 panel.press("1")
 check("1 is Modules", panel.info().tab == "modules")
 

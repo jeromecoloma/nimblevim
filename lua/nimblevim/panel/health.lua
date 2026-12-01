@@ -1,5 +1,6 @@
 -- The Health tab: missing tools and programs, plugin updates, plugins gone quiet upstream, and
--- Nimble Vim's own checks. The checks live in nimblevim.health, shared with :checkhealth nimblevim.
+-- Nimble Vim's own checks, grouped by need: what needs a look, what is all good, what is worth
+-- knowing. The checks live in nimblevim.health, shared with :checkhealth nimblevim.
 local health = require("nimblevim.health")
 local ui = require("nimblevim.panel.ui")
 
@@ -49,68 +50,30 @@ health.listen(function()
   end, 30)
 end)
 
-local function row(r, hl)
-  return {
-    { r.name, r.level == "info" and "NimblePanelDim" or nil },
-    right = { { r.status or "", hl or LEVEL_HL[r.level] } },
-    item = { id = r.id, row = r },
-    search = table.concat({ r.status or "", r.name, r.todo or "", r.text or "" }, " "),
-  }
+local function plural(n, word)
+  return ("%d %s%s"):format(n, word, n == 1 and "" or "s")
 end
 
-local KIND = {
-  tool = "A tool Mason installs",
-  program = "A program on your PATH",
-  quiet = "A plugin with no upstream commit in over a year",
-  update = "A plugin with an update",
-  updates = "Plugin updates",
-}
-
-local LABEL_W = 12
-
--- The details of a check: its status, what kind of thing it is, what for, what to do.
-function M.details(_, item)
-  local r = type(item) == "table" and item.row
-  if not r then
-    return {}
+-- Where a row goes: "look" (needs a look), "ok" (all good) or "info" (worth knowing). Updates not
+-- checked yet need a look too.
+local function need(r)
+  if r.kind == "quiet" then
+    return "info"
+  elseif r.level == "warn" or r.level == "error" or r.level == "busy" then
+    return "look"
+  elseif r.kind == "updates" and r.status == "not checked" then
+    return "look"
   end
-  local lines = {
-    { { r.name, "NimblePanelHeading" }, right = { { r.status or "", LEVEL_HL[r.level] } } },
-    { KIND[r.kind] or "A Nimble Vim check", hl = "NimblePanelDim" },
-    "",
-  }
-  if r.text and r.text ~= "" then
-    lines[#lines + 1] = ui.field(r.kind == "tool" and "Used by" or "About", LABEL_W, r.text)
-  end
-  if r.path then
-    lines[#lines + 1] = ui.field("Found at", LABEL_W, r.path)
-  end
-  local todo = r.todo or r.advice
-  if todo and todo ~= "" then
-    lines[#lines + 1] = ui.field("What to do", LABEL_W, todo)
-  end
-  return lines
+  return r.level == "ok" and "ok" or "info"
 end
 
--- "N things to look at", or "all good".
-function M.summary(ctx)
-  local n = ctx.state.look or 0
-  if n == 0 then
-    return "all good", "NimblePanelOn"
+-- How a row shows: a quiet plugin kept on purpose is only worth knowing, one due for replacement
+-- is a warning.
+local function level(r)
+  if r.kind == "quiet" then
+    return r.kept and "info" or "warn"
   end
-  return ("%d thing%s to look at"):format(n, n == 1 and "" or "s"), "NimblePanelWarn"
-end
-
-M.list_width = 60
-
-local cols = 80 -- body width of the current render
-
-local function heading(lines, title, summary)
-  ui.section(lines, title, summary, cols)
-end
-
-local function note(lines, text)
-  lines[#lines + 1] = { ui.trunc(text, cols), hl = "NimblePanelDim" }
+  return need(r) == "look" and r.level == "info" and "warn" or r.level
 end
 
 local function counts(rows)
@@ -134,93 +97,328 @@ local function counts(rows)
   )
 end
 
-local function scan(ctx)
-  ctx.state.plugins = health.plugins()
-  if ctx.state.plugins then
-    health.scan(ctx.state.plugins)
+-- The sections of the list, and the kinds of check in each, in order.
+local SECTIONS = { { "look", "Needs a look" }, { "ok", "All good" }, { "info", "Worth knowing" } }
+local KINDS = { "tool", "program", "updates", "update", "nimble", "quiet" }
+
+local CATEGORY = {
+  tool = { name = "Tools", about = "Tools Mason installs for the modules that are on" },
+  program = { name = "Programs on your PATH", about = "Programs Nimble Vim runs from your PATH" },
+  optional = {
+    name = "Optional programs",
+    about = "Programs Nimble Vim works without, and uses when they are on your PATH",
+  },
+  updates = { name = "Plugin updates", about = "lazy.nvim's check for new commits upstream" },
+  update = { name = "Plugins with updates", about = "Plugins lazy.nvim can update: U updates them all" },
+  nimble = { name = "Nimble Vim", about = "Nimble Vim's own checks: Neovim, nimble.json, modules and keys" },
+  quiet = { name = "Plugins gone quiet", about = "Plugins with no upstream commit in over a year" },
+}
+
+local KIND = {
+  tool = "A tool Mason installs",
+  program = "A program on your PATH",
+  quiet = "A plugin with no upstream commit in over a year",
+  update = "A plugin with an update",
+  updates = "lazy.nvim's check for new commits",
+}
+
+local function category(kind, section)
+  if kind == "program" and section == "info" then
+    return CATEGORY.optional
   end
+  return CATEGORY[kind]
+end
+
+local function summary_of(kind, section, rows)
+  if kind == "nimble" and section == "ok" then
+    return plural(#rows, "check") .. " ok"
+  elseif kind == "update" then
+    return plural(#rows, "plugin")
+  end
+  return counts(rows)
+end
+
+-- The quiet plugins: their rows, the category's summary and its section.
+local function quiet(st)
+  local plugins = st.plugins
+  if not plugins then
+    return { rows = {}, summary = "lazy.nvim is not loaded", section = "info", due = 0 }
+  end
+  local rows = health.quiet(plugins)
+  local done, total = health.scan_progress()
+  local out = { rows = rows, section = "info", due = 0 }
+  if health.scanning() then
+    out.summary = ("reading their history: %d of %d"):format(done, total)
+  elseif #rows == 0 then
+    out.summary, out.section = ("none of %d"):format(#plugins), "ok"
+  else
+    out.due = #vim.tbl_filter(function(r)
+      return not r.kept
+    end, rows)
+    out.summary = ("%d of %d, "):format(#rows, #plugins)
+      .. (out.due == 0 and "kept on purpose" or (out.due .. " due for replacement"))
+  end
+  return out
+end
+
+local function search(r)
+  return table.concat({ r.status or "", r.name, r.todo or "", r.text or "" }, " ")
+end
+
+local function dot(lv)
+  return lv == "info" and ui.OFF or ui.ON
+end
+
+local function status_hl(r, lv)
+  return r.kind == "quiet" and lv == "info" and "NimblePanelDim" or LEVEL_HL[lv]
+end
+
+-- A row of its own: a blank lead, the name, the status at the right.
+local function flat(r)
+  return {
+    { "  " },
+    { r.name },
+    right = { { r.status or "", LEVEL_HL[level(r)] } },
+    item = { id = r.id, row = r },
+    search = search(r),
+  }
+end
+
+-- A row inside an open category: a dot, the name, and the status when it is not plain ok.
+local function child(r, parent)
+  local lv = level(r)
+  local line = {
+    { "     " },
+    { dot(lv), LEVEL_HL[lv], false },
+    { " " },
+    { r.name, lv == "info" and "NimblePanelDim" or nil },
+    item = { id = r.id, row = r, parent = parent.id },
+    search = parent.name .. " " .. search(r),
+  }
+  if lv ~= "ok" then
+    line.right = { { r.status or "", status_hl(r, lv) } }
+  end
+  return line
 end
 
 function M.render(ctx)
   current = ctx
   local st = ctx.state
+  st.sections = st.sections or {}
   if not st.checked then
     st.checked = true
     st.programs = health.programs_check()
     st.nimble = health.nimble()
-    scan(ctx)
+    st.plugins = health.plugins()
+    if st.plugins then
+      health.scan(st.plugins)
+    end
   end
-  local width = ctx.width
-  cols = width
-  local lines = {}
 
   local tools = health.tools()
   st.installable = vim.iter(tools):any(function(r)
     return r.installable
   end)
-  heading(lines, "TOOLS", counts(tools))
-  if #tools == 0 then
-    note(lines, "No running module installs tools.")
-  end
-  for _, r in ipairs(tools) do
-    lines[#lines + 1] = row(r)
-  end
+  local updates = health.updates()
+  st.updates = #vim.tbl_filter(function(r)
+    return r.kind == "update"
+  end, updates)
 
-  heading(lines, "PROGRAMS ON YOUR PATH", counts(st.programs))
-  for _, r in ipairs(st.programs) do
-    lines[#lines + 1] = row(r)
-  end
-
-  heading(lines, "PLUGIN UPDATES")
-  st.updates = 0
-  for _, r in ipairs(health.updates()) do
-    if r.kind == "update" then
-      st.updates = st.updates + 1
-    end
-    lines[#lines + 1] = row(r)
-  end
-
-  local plugins = st.plugins
-  if not plugins then
-    heading(lines, "GONE QUIET")
-    note(lines, "lazy.nvim is not loaded.")
-  else
-    local quiet = health.quiet(plugins)
-    local done, total = health.scan_progress()
-    local summary = ("%d of %d plugins: no upstream commit in over a year"):format(#quiet, #plugins)
-    if health.scanning() then
-      summary = ("reading the plugins' history: %d of %d"):format(done, total)
-    end
-    heading(lines, "GONE QUIET", summary)
-    if #quiet > 0 then
-      local due = vim.iter(quiet):any(function(r)
-        return not r.kept
-      end)
-      note(
-        lines,
-        (due and "Due for replacement before version 1." or "Each one is kept on purpose.")
-          .. " Dates as of the last download."
-      )
-    elseif not health.scanning() then
-      note(lines, "None.")
-    end
-    for _, r in ipairs(quiet) do
-      lines[#lines + 1] = row(r, "NimblePanelPending")
+  local by = { look = {}, ok = {}, info = {} }
+  for _, list in ipairs({ tools, st.programs, updates, st.nimble }) do
+    for _, r in ipairs(list) do
+      local s = need(r)
+      if s == "look" then
+        table.insert(by.look, r)
+      else
+        local kind = r.kind or "nimble"
+        by[s][kind] = by[s][kind] or {}
+        table.insert(by[s][kind], r)
+      end
     end
   end
+  local q = quiet(st)
 
-  heading(lines, "NIMBLE VIM")
-  for _, r in ipairs(st.nimble) do
-    lines[#lines + 1] = row(r)
+  local lines = {}
+  -- While filtering every category is open, so the filter finds the rows inside.
+  local open_all = ctx.query ~= ""
+  local function add_category(kind, section, rows, summary, summary_hl)
+    local cat = category(kind, section)
+    if #rows == 1 and rows[1].name == cat.name then
+      lines[#lines + 1] = flat(rows[1])
+      return
+    end
+    local item = {
+      id = "section:" .. section .. ":" .. kind,
+      category = true,
+      name = cat.name,
+      about = cat.about,
+      rows = rows,
+      summary = summary or summary_of(kind, section, rows),
+      summary_hl = summary_hl or (section == "ok" and "NimblePanelOn" or "NimblePanelDim"),
+      quiet = kind == "quiet" and q or nil,
+    }
+    local open = #rows > 0 and (open_all or st.sections[item.id])
+    local texts = { cat.name, item.summary }
+    for _, r in ipairs(rows) do
+      texts[#texts + 1] = search(r)
+    end
+    lines[#lines + 1] = {
+      { #rows == 0 and " " or open and "▾" or "▸", "NimblePanelDim", false },
+      { " " },
+      { cat.name },
+      right = { { item.summary, item.summary_hl } },
+      item = item,
+      search = table.concat(texts, " "),
+    }
+    if open then
+      for _, r in ipairs(rows) do
+        lines[#lines + 1] = child(r, item)
+      end
+    end
   end
-  st.look = 0
-  for _, line in ipairs(lines) do
-    local r = line.item and line.item.row
-    if r and r.kind ~= "quiet" and (r.level == "warn" or r.level == "error") then
-      st.look = st.look + 1
+
+  st.look = #by.look
+  for _, s in ipairs(SECTIONS) do
+    local section, title = s[1], s[2]
+    local before = #lines
+    ui.section(lines, title, section == "look" and tostring(#by.look) or nil, ctx.width)
+    local heading = #lines
+    if section == "look" then
+      for _, r in ipairs(by.look) do
+        lines[#lines + 1] = flat(r)
+      end
+    else
+      for _, kind in ipairs(KINDS) do
+        if kind == "quiet" then
+          if q.section == section then
+            add_category(kind, section, q.rows, q.summary, q.due > 0 and "NimblePanelWarn" or nil)
+          end
+        elseif kind == "tool" and section == "ok" and #tools == 0 then
+          add_category(kind, section, {}, "no running module installs tools", "NimblePanelDim")
+        elseif by[section][kind] then
+          add_category(kind, section, by[section][kind])
+        end
+      end
+    end
+    -- A section with nothing in it is left out.
+    if #lines == heading then
+      for i = #lines, before + 1, -1 do
+        lines[i] = nil
+      end
     end
   end
   return lines
+end
+
+local LABEL_W = 12
+
+-- Label rows, the label on the first one only.
+local function fields(lines, label, values)
+  for i, v in ipairs(values) do
+    lines[#lines + 1] = ui.field(i == 1 and label or "", LABEL_W, v)
+  end
+end
+
+-- The details of a category: what it holds, then its rows.
+local function category_details(item)
+  local lines = {
+    { { item.name, "NimblePanelHeading" }, right = { { item.summary, item.summary_hl } } },
+    { item.about, hl = "NimblePanelDim" },
+  }
+  if item.quiet and #item.rows > 0 then
+    local note = item.quiet.due > 0 and "Due for replacement before version 1." or "Each one is kept on purpose."
+    lines[#lines + 1] = { note .. " Dates as of the last download.", hl = "NimblePanelDim" }
+  end
+  if #item.rows > 0 then
+    lines[#lines + 1] = ""
+  end
+  for _, r in ipairs(item.rows) do
+    local lv = level(r)
+    local line = { { dot(lv), LEVEL_HL[lv] }, { " " .. r.name } }
+    if lv ~= "ok" then
+      line.right = { { r.status or "", status_hl(r, lv) } }
+    end
+    lines[#lines + 1] = line
+  end
+  return lines
+end
+
+-- The details of a check: its status, what kind of thing it is, what for, used by, what to do.
+function M.details(_, item)
+  if type(item) ~= "table" then
+    return {}
+  end
+  if item.category then
+    return category_details(item)
+  end
+  local r = item.row
+  if not r then
+    return {}
+  end
+  local lv = level(r)
+  local lines = {
+    { { r.name, "NimblePanelHeading" }, right = { { dot(lv) .. " " .. (r.status or ""), status_hl(r, lv) } } },
+    { KIND[r.kind] or "A Nimble Vim check", hl = "NimblePanelDim" },
+    "",
+  }
+  if r.kind == "program" then
+    fields(lines, "What for", { r.why or r.text })
+  elseif r.kind == "quiet" then
+    fields(lines, "Last commit", { r.status })
+  elseif r.text and r.text ~= "" and r.kind ~= "tool" then
+    fields(lines, "About", { r.text })
+  end
+  if r.by and #r.by > 0 then
+    fields(lines, "Used by", vim.tbl_map(health.name_of, r.by))
+  end
+  if r.kind == "quiet" and r.kept then
+    fields(lines, "Kept", { ((health.kept_quiet[r.plugin] or ""):gsub("^kept: ", "")) })
+  end
+  local todo = r.todo or r.advice
+  if r.kind == "quiet" and not r.kept then
+    todo = "replace it before version 1"
+  end
+  if todo and todo ~= "" then
+    fields(lines, "What to do", { todo })
+  end
+  if #lines == 3 then
+    lines[3] = nil
+  end
+  return lines
+end
+
+-- "N things to look at", or "all good".
+function M.summary(ctx)
+  local n = ctx.state.look or 0
+  if n == 0 then
+    return "all good", "NimblePanelOn"
+  end
+  return ("%d thing%s to look at"):format(n, n == 1 and "" or "s"), "NimblePanelWarn"
+end
+
+M.list_width = 60
+
+-- Enter opens or closes a category, and on a row inside one closes it. When narrow, it opens and
+-- closes the details of the other rows, under them.
+local function toggle(ctx, item)
+  if type(item) ~= "table" then
+    return
+  end
+  local st = ctx.state
+  if item.category then
+    if #item.rows > 0 then
+      st.sections[item.id] = not st.sections[item.id] or nil
+    end
+  elseif item.parent and not ctx.narrow then
+    local parent = item.parent
+    st.sections[parent] = nil
+    ctx.select(function(it)
+      return type(it) == "table" and it.id == parent
+    end)
+  elseif ctx.narrow then
+    ctx.open(item, not ctx.is_open(item))
+  end
 end
 
 local function install(ctx, item)
@@ -262,6 +460,19 @@ local function again(ctx)
 end
 
 M.keys = {
+  ["<CR>"] = {
+    desc = function(ctx)
+      local item = ctx.item()
+      if type(item) ~= "table" then
+        return nil
+      elseif (item.category and #item.rows > 0) or (item.parent and not ctx.narrow) then
+        return "open/close a section"
+      elseif ctx.narrow and not item.category then
+        return "open/close"
+      end
+    end,
+    fn = toggle,
+  },
   i = {
     desc = function(ctx)
       local item = ctx.item()
@@ -284,6 +495,6 @@ M.keys = {
   r = { desc = "check again", fn = again },
 }
 
-M.footer = { "i", "u", "U", "r", "/" }
+M.footer = { "<CR>", "i", "u", "U", "r", "/" }
 
 return M
