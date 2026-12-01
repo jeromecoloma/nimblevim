@@ -214,6 +214,7 @@ function M.by_plugin(p)
     DropBarIconKindMarkdownH5 = "@markup.heading.5",
     DropBarIconKindMarkdownH6 = "@markup.heading.6",
     DropBarIconKindEnumMember = "@constant",
+    DropBarIconUISeparator = "NimbleCrumb",
   }
 
   -- Floating terminal, as in the tokyonight tweaks: raised, with no visible border.

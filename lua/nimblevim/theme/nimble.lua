@@ -86,6 +86,11 @@ function M.groups(p)
     TabLineSel = { fg = p.fg_bright, bg = p.bg, bold = true },
     WinBar = { fg = p.muted, bg = p.bg },
     WinBarNC = { fg = p.muted, bg = p.bg },
+    -- The path row in the window bar: crumbs muted, the last one in text colour, bright in the
+    -- current window of a split.
+    NimbleCrumb = { fg = p.muted, bg = p.bg },
+    NimbleCrumbLast = { fg = p.fg, bg = p.bg },
+    NimbleCrumbActive = { fg = p.fg_bright, bg = p.bg, bold = true },
 
     -- Spelling: quiet squiggles
     SpellBad = { undercurl = true, sp = p.error_dim },
@@ -390,6 +395,9 @@ M.links = {
   NimbleList = "NormalFloat",
   NimbleListTitle = "Title",
   NimbleListMeta = "Comment",
+  NimbleCrumb = "WinBar",
+  NimbleCrumbLast = "WinBar",
+  NimbleCrumbActive = "Title",
 }
 
 function M.defaults()

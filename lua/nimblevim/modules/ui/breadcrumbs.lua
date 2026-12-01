@@ -7,6 +7,40 @@ local function now_if_live(spec)
   return spec
 end
 
+-- More than one window in the tab page has a path row.
+local function split(win)
+  local count = 0
+  for _, w in ipairs(vim.api.nvim_tabpage_list_wins(vim.api.nvim_win_get_tabpage(win))) do
+    if vim.api.nvim_win_get_config(w).relative == "" and vim.wo[w].winbar ~= "" then
+      count = count + 1
+    end
+  end
+  return count > 1
+end
+
+-- The path row: folders, file, then the symbols around the cursor, all muted but the last. A
+-- window that is not current shows the path only. The last crumb is plain text in a window on its
+-- own, bright and bold in the current window of a split.
+local function crumbs(sources)
+  local path = require("dropbar.sources").path
+  return {
+    get_symbols = function(buf, win, cursor)
+      local current = win == vim.api.nvim_get_current_win()
+      local symbols = {}
+      for _, source in ipairs(sources) do
+        if current or source == path then
+          vim.list_extend(symbols, source.get_symbols(buf, win, cursor))
+        end
+      end
+      local last = not current and "NimbleCrumb" or split(win) and "NimbleCrumbActive" or "NimbleCrumbLast"
+      for i, symbol in ipairs(symbols) do
+        symbol.name_hl = i == #symbols and last or "NimbleCrumb"
+      end
+      return symbols
+    end,
+  }
+end
+
 return {
   id = "ui.breadcrumbs",
   name = "Breadcrumb bar",
@@ -17,12 +51,14 @@ return {
       now_if_live({
         "Bekaboo/dropbar.nvim",
         event = { "BufReadPost", "BufNewFile" },
-        dependencies = { "nvim-tree/nvim-web-devicons" },
         -- Only on files: not on terminals, panels or the panes of diffview://, fugitive:// and the like.
         -- dropbar's own rule decides the rest.
         opts = function()
-          local default = require("dropbar.configs").opts.bar.enable
+          local configs = require("dropbar.configs")
+          local default = configs.opts.bar.enable
+          local sources = configs.opts.bar.sources
           return {
+            icons = { enable = false, ui = { bar = { separator = " › ", extends = "…" } } },
             bar = {
               enable = function(buf, win, info)
                 buf = (buf == nil or buf == 0) and vim.api.nvim_get_current_buf() or buf
@@ -34,8 +70,25 @@ return {
                 end
                 return default(buf, win, info)
               end,
+              -- Lined up with the text after the 10-cell gutter.
+              padding = { left = 10, right = 3 },
+              sources = function(buf, win)
+                return { crumbs(sources(buf, win)) }
+              end,
             },
           }
+        end,
+        config = function(_, opts)
+          require("dropbar").setup(opts)
+          -- Another window became current, or a split came or went: the rows change look.
+          vim.api.nvim_create_autocmd({ "WinEnter", "WinNew", "WinClosed" }, {
+            group = vim.api.nvim_create_augroup("nimblevim.breadcrumbs", { clear = true }),
+            callback = function()
+              vim.schedule(function()
+                require("dropbar.utils").bar.exec("update")
+              end)
+            end,
+          })
         end,
       }),
     }
