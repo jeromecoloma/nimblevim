@@ -31,7 +31,12 @@ if vim.env.SESSION_PROBE_OUT then
         bufs[vim.fn.fnamemodify(vim.api.nvim_buf_get_name(b), ":t")] = vim.bo[b].filetype
       end
     end
-    return { alpha = alpha_lines() or vim.NIL, bufs = bufs, current = vim.fn.expand("%:t") }
+    return {
+      alpha = alpha_lines() or vim.NIL,
+      bufs = bufs,
+      current = vim.fn.expand("%:t"),
+      panel = require("nimblevim.panel").is_open(),
+    }
   end
   local session = require("nimblevim.modules").get("editor.session")
   local out = {
@@ -134,12 +139,20 @@ t.check(
 )
 t.check("and shows no start screen", other.before.alpha == vim.NIL, vim.inspect(other))
 
-local none = start("empty folder", {}, { cwd = empty })
+-- A folder with nothing saved still offers it, as the place to look: s then says so and opens nothing.
+local none = start("empty folder", {}, { cwd = empty, keys = "s" })
 t.check(
-  "no session, no Restore session",
-  none.before.alpha ~= vim.NIL and not none.before.alpha:find("Restore session", 1, true),
+  "no session, Restore session is still offered",
+  none.before.alpha ~= vim.NIL and none.before.alpha:find("Restore session", 1, true),
   vim.inspect(none)
 )
+t.check("s restores nothing there", vim.tbl_isempty(none.after.bufs), vim.inspect(none.after))
+t.check("and leaves the start screen up", none.after.alpha ~= vim.NIL, vim.inspect(none.after))
+
+local panel = start("modules", {}, { cwd = empty, keys = "m" })
+t.check("the start screen offers Modules", panel.before.alpha:find("Modules", 1, true), panel.before.alpha)
+t.check("the panel is closed before m", panel.before.panel == false, vim.inspect(panel.before))
+t.check("m opens the panel", panel.after.panel == true, vim.inspect(panel.after))
 
 -- A restart from the panel: its own session reopens, and neither the start screen nor this module
 -- gets in the way.

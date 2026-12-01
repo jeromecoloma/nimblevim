@@ -49,10 +49,10 @@ local function buttons(dashboard)
   if running("editor.terminal") then
     add("t", "", "Terminal", "<cmd>FloatermToggle<cr>")
   end
-  local session = running("editor.session") and require("nimblevim.modules").get("editor.session")
-  if session and session.saved() then
+  if running("editor.session") then
     add("s", "", "Restore session", "<cmd>NimbleSession<cr>")
   end
+  add("m", "", "Modules", "<cmd>Nimble<cr>")
   add("q", "", "Quit", "<cmd>qa<cr>")
   for _, button in ipairs(list) do
     button.opts.hl = "AlphaButtons"
