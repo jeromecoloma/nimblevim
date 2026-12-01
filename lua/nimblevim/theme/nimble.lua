@@ -176,7 +176,8 @@ function M.groups(p)
     -- Nimble Vim's own, shared by its windows; M.links gives each one under another scheme.
     NimbleBackdrop = { bg = p.backdrop },
     NimbleFrame = { fg = p.fg, bg = p.bg_raised },
-    NimbleFrameBorder = { fg = p.border, bg = p.bg_raised },
+    NimbleFrameBorder = { fg = p.border, bg = p.bg },
+    NimbleFrameBorderDim = { fg = p.border, bg = p.backdrop_dim },
     NimbleFrameTitle = { fg = p.fg_bright, bg = p.bg_raised, bold = true },
     NimbleFrameCount = { fg = p.muted, bg = p.bg_raised },
     NimbleRule = { fg = p.rule },
@@ -184,9 +185,12 @@ function M.groups(p)
     NimbleKeyLabel = { fg = p.muted },
     NimbleSelect = { fg = p.fg_bright, bg = p.selection, bold = true },
     NimbleSelectBar = { fg = p.leaf, bg = p.selection },
+    NimbleSelectLine = { bg = p.selection, bold = true },
     NimbleField = { fg = p.fg, bg = p.bg_deep },
     NimblePrompt = { fg = p.leaf, bold = true },
     NimbleMatch = { fg = p.number, bold = true },
+    NimbleKeyRow = { fg = p.muted, bg = p.bg_deep },
+    NimbleKeyTitle = { fg = p.fg_bright, bold = true },
 
     -- Tree-sitter (:help treesitter-highlight-groups)
     ["@variable"] = { fg = p.fg },
@@ -366,6 +370,7 @@ M.links = {
   NimbleBackdrop = "NormalFloat",
   NimbleFrame = "NormalFloat",
   NimbleFrameBorder = "FloatBorder",
+  NimbleFrameBorderDim = "FloatBorder",
   NimbleFrameTitle = "FloatTitle",
   NimbleFrameCount = "FloatFooter",
   NimbleRule = "NonText",
@@ -373,9 +378,12 @@ M.links = {
   NimbleKeyLabel = "Comment",
   NimbleSelect = "PmenuSel",
   NimbleSelectBar = "String",
+  NimbleSelectLine = "Visual",
   NimbleField = "StatusLine",
   NimblePrompt = "String",
   NimbleMatch = "WarningMsg",
+  NimbleKeyRow = "StatusLine",
+  NimbleKeyTitle = "Title",
 }
 
 function M.defaults()
