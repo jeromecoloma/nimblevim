@@ -270,6 +270,54 @@ vim.cmd([[
 t.keys("A<C-]><Esc>")
 t.check("<C-]> dismisses through copilot.vim", vim.g.dismissed == 1, vim.g.dismissed)
 
+-- While a suggestion shows (copilot.vim's extmark, faked here), the last screen row lists its keys.
+local sidebar = require("nimblevim.ui.sidebar")
+local suggestion = vim.api.nvim_create_namespace("github-copilot")
+local own = require("nimblevim.theme.plugins").by_plugin(require("nimblevim.theme.palette"))["copilot.vim"]
+t.check("the suggestion text is muted and italic", own.CopilotSuggestion.italic, vim.inspect(own))
+t.check("no key row before a suggestion", sidebar.current() ~= "copilot")
+local columns = vim.o.columns
+vim.o.columns = 150
+vim.api.nvim_buf_set_extmark(buf, suggestion, 0, 0, {
+  id = 1,
+  virt_text = { { "pty(): bool", "CopilotSuggestion" } },
+  virt_text_pos = "overlay",
+})
+vim.cmd.redraw()
+t.check(
+  "a suggestion brings up its key row",
+  t.wait(2000, function()
+    return sidebar.current() == "copilot"
+  end)
+)
+local row = sidebar.text() or ""
+local alt = vim.fn.has("mac") == 1 and "Option" or "Alt"
+t.check(
+  "with the title and the four keys",
+  row:find(
+    "^   Copilot suggestion    Ctrl%-e accept    Ctrl%-%] dismiss    "
+      .. alt
+      .. "%-right accept one word    "
+      .. alt
+      .. "%-%] next suggestion"
+  ),
+  row
+)
+t.check(
+  "on the editor's background",
+  vim.wo[sidebar.win()].winhighlight:find("Normal:Normal", 1, true),
+  vim.wo[sidebar.win()].winhighlight
+)
+vim.api.nvim_buf_del_extmark(buf, suggestion, 1)
+vim.cmd.redraw()
+t.check(
+  "and it goes with the suggestion",
+  t.wait(2000, function()
+    return sidebar.current() ~= "copilot"
+  end)
+)
+vim.o.columns = columns
+
 -- ai.claudecode on mid-session: its commands load it, the first starts the server, no keys.
 local res = modules.enable("ai.claudecode")
 t.check("switching ai.claudecode on works live", res.ok and res.live, res.message)

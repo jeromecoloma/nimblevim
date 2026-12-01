@@ -293,9 +293,9 @@ function M.by_plugin(p)
   -- The REPL's last sent lines (tools.repl asks italic).
   g["iron.nvim"] = { IronLastSent = { italic = true } }
 
-  -- AI: Copilot's suggestion text, as in the tokyonight tweaks (comment colour).
+  -- AI: Copilot's suggestion text, in the comment colour and italic.
   g["copilot.vim"] = {
-    CopilotSuggestion = { fg = p.muted },
+    CopilotSuggestion = { fg = p.muted, italic = true },
     CopilotAnnotation = { fg = p.muted3 },
   }
 
