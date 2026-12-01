@@ -9,7 +9,9 @@
 --   tests.toggle()
 local M = {}
 
-M.width = 54
+-- Drawn 54 wide at the right, its first column the separator of the window beside it. The text
+-- starts 3 cells in from there, after a 2-cell padding with the selected row's bar.
+M.width = 53
 M.filetype = "nimbletests"
 -- The output frame as drawn at 150 x 42: 84 x 16, 10 cells from the left, its last row 2 rows
 -- above the screen's last.
@@ -23,6 +25,7 @@ M.box_cols = 3
 local list = require("nimblevim.ui.plugin_list")
 
 local PAD = list.pad
+local LEAD = PAD - 1
 local ns = vim.api.nvim_create_namespace("nimblevim.tests")
 local sel_ns = vim.api.nvim_create_namespace("nimblevim.tests.selected")
 local group = vim.api.nvim_create_augroup("nimblevim.tests", { clear = true })
@@ -336,7 +339,7 @@ local function render()
     vim.api.nvim_buf_set_extmark(buf, ns, FIRST, 0, { end_col = #lines[2], hl_group = "NimbleListMeta" })
   end
   -- Under the last row: a blank row, then the last run.
-  local width = (valid(st.win) and vim.api.nvim_win_get_width(st.win) or M.width) - PAD
+  local width = (valid(st.win) and vim.api.nvim_win_get_width(st.win) or M.width) - LEAD
   local done = M.last_run(st.runs[#st.runs])
   local gap = math.max(1, width - #"Last run" - vim.api.nvim_strwidth(done) - PAD)
   vim.api.nvim_buf_set_extmark(buf, ns, #lines - 1, 0, {
@@ -776,11 +779,23 @@ function M.open(stay)
   wo.winfixbuf = true
   wo.winbar = " "
   list.window(st.win)
+  wo.statuscolumn = "%{%v:lua.require'nimblevim.ui.tests'.column()%}"
   if not stay then
     vim.api.nvim_set_current_win(st.win)
   end
   render()
   refresh()
+end
+
+-- The left padding of the sidebar (ui/plugin_list.lua's, one cell narrower), with the bar on the
+-- cursor row.
+function M.column()
+  if vim.v.relnum == 0 and vim.v.virtnum == 0 then
+    return "%#NimbleSelectBar#" .. require("nimblevim.ui.mark").bar .. "%#NimbleSelectLine#" .. (" "):rep(LEAD - 1)
+  elseif vim.v.relnum == 0 and vim.v.virtnum > 0 then
+    return "%#NimbleSelectLine#" .. (" "):rep(LEAD)
+  end
+  return "%#NimbleList#" .. (" "):rep(LEAD)
 end
 
 function M.close()

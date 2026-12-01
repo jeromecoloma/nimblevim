@@ -908,14 +908,14 @@ checks["tools.test"] = function(p)
     return i ~= nil and vim.fn.strdisplaywidth(s:sub(1, i - 1)) == col, s
   end
   local function blank(row)
-    return vim.trim(screen(row, 96)) == "", screen(row, 96)
+    return vim.trim(screen(row, 97)) == "", screen(row, 97)
   end
   vim.api.nvim_win_set_cursor(0, { 8, 4 })
   t.keys("<leader>ts")
   local side = tests.win()
   t.check(
-    p .. "space ts opens the test sidebar on the right, 54 wide",
-    side and vim.api.nvim_win_get_width(side) == 54 and vim.fn.win_screenpos(side)[2] == 97,
+    p .. "space ts opens the test sidebar on the right, 53 wide",
+    side and vim.api.nvim_win_get_width(side) == 53 and vim.fn.win_screenpos(side)[2] == 98,
     side and vim.fn.win_screenpos(side)
   )
   if not side then
@@ -952,6 +952,11 @@ checks["tools.test"] = function(p)
     p .. "the title bold and bright on the deep background",
     title.char == "T" and title.bold and title.fg == t.hex("NimbleListTitle") and title.bg == t.hex("NimbleList", "bg"),
     vim.inspect(title)
+  )
+  t.check(
+    p .. "drawn 54 wide with the separator beside it, on the same background",
+    t.hex("WinSeparator", "bg") == t.hex("NimbleList", "bg") and t.cell(2, 97).bg == t.hex("NimbleList", "bg"),
+    vim.inspect(t.cell(2, 97))
   )
   local sidebar = require("nimblevim.ui.sidebar")
   t.check(
