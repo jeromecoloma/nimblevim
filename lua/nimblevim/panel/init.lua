@@ -1,40 +1,74 @@
 --[[
-The Nimble panel: one floating window that shows one tab at a time.
+The Nimble panel: a framed window that shows one tab at a time.
 
   require("nimblevim.panel").open(tab?, arg?)   -- ,m  ,k  :Nimble [tab]; switches tab when open
   require("nimblevim.panel").close()
 
-The frame draws the window, the tab bar (in the title), the filter and message line (the window
-bar) and the footer (keys that work on this tab). It owns the cursor, scrolling, the "/" filter,
-the redraw after every key, and closing. A tab only says what to show and what its keys do.
+  ╭──────────────────────────────────────────────────────────────────────╮
+  │   Nimble Vim    1 Modules    2 Keys   3 Settings ...    37 of 45 on   │  header: tabs, summary
+  ├──────────────────────────┬───────────────────────────────────────────┤
+  │  ▒/ type to filter▒▒▒▒▒  │    Finder                            ● on  │  filter | details
+  │                          │    editor.finder · Editor · on by default  │
+  │   EDITOR  15 of 15 on    │                                           │
+  │   ● Finder               │    Keys  7                                │  list   | the row under
+  │   ● File tree            │    ...                                    │           the cursor
+  │   ↓ 16 more              │                                           │
+  ├──────────────────────────┴───────────────────────────────────────────┤
+  │   space toggle   s settings   / filter            ? help   q close   │  footer
+  ╰──────────────────────────────────────────────────────────────────────╯
+
+Three windows over a plain backdrop: the frame (border, header, rules, filter field, "N more" line
+and footer, drawn as text), the list (the only one that takes the cursor) and the details. When
+the panel is narrower than the list and M.details_min cells of details, the list takes the whole
+width and Enter opens the details of a row inline, under it.
+
+The frame owns the cursor, scrolling, the "/" filter, the redraw after every key, the message
+(shown in the footer's left side until the next key) and closing. A tab only says what to show and
+what its keys do.
 
 TABS. lua/nimblevim/panel/<id>.lua returns:
 
   {
     id = "settings",                 -- what open() and :Nimble take; listed in M.tabs
     title = "Settings",              -- the name in the tab bar
-    render = function(ctx) return lines, opts end,
+    render = function(ctx) return lines, opts end,     -- the list
+    details = function(ctx, item) return lines end,    -- optional: the details of a row
+    inline = function(ctx, item) return lines end,     -- optional: the narrow block (default details)
+    summary = function(ctx) return text, hl? end,      -- optional: the header's right side
     keys = { [lhs] = key, ... },     -- or function(ctx) returning that table
     footer = { lhs, ... },           -- or function(ctx): which keys the footer lists, in order
     match = function(item, query) return boolean end,  -- optional, see FILTER
+    list_width = 52,                 -- optional: the list column's width when details show beside it
+    list_min = 60,                   -- optional: narrower list column allowed to keep the details
+    placeholder = "type to filter",  -- optional: the filter field's text while it is empty
   }
 
-render(ctx) returns a list of lines, top to bottom. A line is a string, or a table:
+render(ctx) returns the list's lines, top to bottom. A line is a string, or a table:
 
   { "text", hl = "Group" }                        -- one piece of text, optional highlight
-  { { "[x] ", "NimblePanelOn" }, { "Finder" } }   -- pieces, each { text, highlight? }
+  { { "● ", "NimblePanelOn" }, { "Finder" } }     -- pieces, each { text, highlight?, selected? }
 
 and a table line may also carry:
 
-  item = <any value>  -- makes the line an item: the cursor stops on it, keys get it, the filter
-                      -- applies to it. Give a table item an `id` field: after a redraw the
-                      -- cursor goes back to the item with the same id.
-  heading = true      -- a group heading: the filter keeps it only while an item under it is kept
+  right = { { "off", "NimblePanelDim" } }  -- pieces (or a string) put against the right edge
+  item = <any value>  -- makes the line an item: the cursor stops on it, keys get it, the details
+                      -- show it, the filter applies to it. Give a table item an `id` field: after
+                      -- a redraw the cursor goes back to the item with the same id.
+  heading = true      -- a group heading: the filter keeps it only while an item under it is kept;
+                      -- [ and ] jump between headings
   search = "text"     -- what the filter looks in for the typed text, ignoring case (default: the
                       -- line's text)
 
-opts (optional): { filter = false } shows these lines unfiltered (a details view, say). The query
-is kept and applies again on the next render without it.
+The frame pads list lines: 3 cells on the left, 2 on the right, so ctx.width is the room for the
+text. Details lines (from details() and inline()) take the same form, without item; the details
+pane gives them ctx.details_width cells.
+
+The cursor row is shown selected: its pieces in NimblePanelSel (bright, bold), key pieces
+(NimblePanelKey) in NimblePanelSelKey, coloured marks (On, Live, Pending, Warn, Chosen) as they are.
+A piece's third value overrides that: a group, or false to keep the piece as it is.
+
+opts (optional): { filter = false } shows these lines unfiltered. The query is kept and applies
+again on the next render without it.
 
 FILTER. "/" then typing narrows the lines as you type; Enter keeps the filter, Esc clears it. The
 frame keeps the items whose `search` (or text) contains the typed text, ignoring case, and the
@@ -43,32 +77,30 @@ that test. Tabs never filter themselves; ctx.query is only for showing it.
 
 A key is { desc = "toggle", fn = function(ctx, item) end, label = "space", saves = true }:
   desc   the footer text; a function(ctx) returning the text, or nil to hide it for now. The footer
-         is worked out again whenever the cursor moves, so desc can look at ctx.item(): list a key
-         only where it does something.
+         is worked out again whenever the cursor moves, so desc can look at ctx.item().
   fn     runs with the item under the cursor (nil when the cursor is on no item). An error in it
          is shown as the message, never raised. The frame redraws after it returns.
   label  how the footer names the key (default: "<Space>" -> "space", "<CR>" -> "enter")
   saves  the key writes nimble.json: while that file cannot be read, the frame refuses the key and
          says why, so a broken file is never overwritten
 
-The same key does the same thing in every tab: Space switches or changes the row, Enter opens it
-(details, a review) or changes it where there is nothing to open, d puts it back to its default,
-Esc and q go back from a details view or close the panel.
+A footer list may also name the frame's keys: "/" (filter), "[" ("[ ] group"), "<C-d>" ("Ctrl-d
+Ctrl-u scroll details", only beside the details) and "<CR>" ("enter open/close", only narrow). "/
+filter" is added when the list does not name it. "? help" and "q close" sit at the right.
 
 Rows: build item rows with ui.row(width, { lead?, name, detail, state }), or lay out a tab's rows
 together with ui.rows(width, lines) (each row given as { row = { ... } }), and headings with
-ui.section(lines, title, summary), so every tab has the same columns: the state sits in the
-right-hand column, as wide as the longest state, in the same words ("on", "off", "off after
-restart", "in use", ...).
+ui.section(lines, title, summary). Details: ui.title("Keys", 7), ui.field(label, width, value).
 lhs is written as in vim.keymap.set: "<Space>", "<CR>", "s", "R". A tab key wins over a frame key
 with the same lhs.
 
-Frame keys: j k <Down> <Up> gg G move between items; <Tab> <S-Tab> and 1-5 switch tabs; "/" filters;
-R restarts when something waits for a restart (footer "R restart (N pending)"; with a job still
-running in a terminal it asks for a second R; started without bin/nv, the footer says
-"N pending: quit and start again" instead); q closes; <Esc> clears the filter, or closes when
-there is none; editing keys (x d i p u ...) say the panel cannot be edited. The window bar shows the filter, else the message, else what is wrong with
-nimble.json.
+Frame keys: j k <Down> <Up> gg G move between items; [ ] to the previous and next group; <Tab>
+<S-Tab> and 1-5 switch tabs; "/" filters; <C-d> <C-u> scroll the details; <CR> opens and closes a
+row's details when narrow; ? shows every key of the tab; R restarts when something waits for a
+restart (footer "R restart (N pending)"; with a job still running in a terminal it asks for a second
+R; started without bin/nv, the footer says "N pending: quit and start again" instead); q closes;
+<Esc> closes the help, else clears the filter, else closes; editing keys (x d i p u ...) say the
+panel cannot be edited.
 
 ctx is the same table for every call while the panel is open:
   ctx.tab                 id of the tab shown
@@ -77,10 +109,13 @@ ctx is the same table for every call while the panel is open:
                           ctx.arg = the module id)
   ctx.state               a table kept for this tab until the panel closes
   ctx.query               the filter text, "" when there is none
-  ctx.width, ctx.height   size of the body in cells
+  ctx.width, ctx.height   room for a list line's text, and the list's rows
+  ctx.details_width       room for a details line (the list's width when narrow)
+  ctx.narrow              true when the details open inline instead of beside the list
+  ctx.is_open(item)       true when item's details are open inline
   ctx.item()              the item under the cursor, or nil
-  ctx.message(text, level?)  one line under the tab bar; level "warn" shows it as a warning.
-                          Cleared when the next key with an fn runs or the tab changes.
+  ctx.message(text, level?)  shown in the footer; level "warn" shows it as a warning. Cleared by
+                          the next key or a tab change.
   ctx.switch(tab, arg?)   show another tab
   ctx.select(fn)          after the next redraw, put the cursor on the first item for which
                           fn(item) is true
@@ -96,19 +131,37 @@ unmark). The R count and the module states ("on", "on, live", "on, needed", "on 
 "off", "off after restart") come from there: restart.module_state(id), restart.pending().
 panel/modules.lua has grouped(): the modules under the plan's groups, in the plan's order.
 
-Highlight groups (each links to a standard group, see panel/ui.lua): NimblePanelHeading, Key, Dim,
-On, Live, Pending, Off, Warn, Message, Filter. panel/ui.lua also has row, rows, columns, section, pad,
-trunc, label, key, modes.
+Highlight groups: see panel/ui.lua (M.groups) and theme/nimble.lua.
 ]]
 local ui = require("nimblevim.panel.ui")
+local keyrow = require("nimblevim.ui.keyrow")
 
 local M = {}
 
 M.tabs = { "modules", "keys", "settings", "presets", "health" }
 
+-- The panel's largest size, and the cells the details need to show beside the list.
+M.max_width, M.max_height = 150, 44
+M.details_min = 56
+
+local LIST_WIDTH = 52
+local LEFT, RIGHT = 3, 2 -- list padding
+local DETAILS_PAD = 4
+
 local READ_ONLY = vim.split("x X d D c C s S r J u U p P o O i I a A ~ > < = <Del> <Insert> <C-r>", " ")
 
+-- How the cursor row shows a piece of each group: nil -> NimblePanelSel, false -> as it is.
+local SELECTED = {
+  NimblePanelKey = "NimblePanelSelKey",
+  NimblePanelOn = false,
+  NimblePanelLive = false,
+  NimblePanelPending = false,
+  NimblePanelWarn = false,
+  NimblePanelChosen = false,
+}
+
 local ns = vim.api.nvim_create_namespace("nimblevim.panel")
+local ns_sel = vim.api.nvim_create_namespace("nimblevim.panel.sel")
 local P -- the open panel, nil when closed
 local ctx
 
@@ -151,31 +204,51 @@ local function tab_footer(tab)
   return footer or {}
 end
 
--- Lines as { chunks = { { text, hl }, ... }, text, item, heading, search }.
+local function spaces(n)
+  return string.rep(" ", math.max(0, n))
+end
+
+local function pieces(value, hl)
+  if value == nil then
+    return {}
+  elseif type(value) ~= "table" then
+    return { { tostring(value), hl } }
+  elseif type(value[1]) == "table" then
+    return value
+  end
+  return { value }
+end
+
+-- Lines as { chunks = { { text, hl, sel }, ... }, right = chunks, text, item, heading, search }.
 local function normalise(lines)
   local out = {}
   for _, line in ipairs(lines or {}) do
     local n
     if type(line) == "string" then
-      n = { chunks = { { line } } }
+      n = { chunks = { { line } }, right = {} }
     elseif type(line) == "table" then
-      n = { item = line.item, heading = line.heading, search = line.search }
+      n = { item = line.item, heading = line.heading, search = line.search, right = {} }
       if type(line[1]) == "table" then
         n.chunks = {}
         for _, c in ipairs(line) do
-          n.chunks[#n.chunks + 1] = { tostring(c[1] or ""), c[2] }
+          n.chunks[#n.chunks + 1] = { tostring(c[1] or ""), c[2], c[3] }
         end
       else
         n.chunks = { { tostring(line[1] or ""), line.hl } }
       end
+      for _, c in ipairs(pieces(line.right)) do
+        n.right[#n.right + 1] = { tostring(c[1] or ""), c[2], c[3] }
+      end
     end
     if n then
       local parts = {}
-      for i, c in ipairs(n.chunks) do
-        c[1] = c[1]:gsub("\n", " ")
-        parts[i] = c[1]
+      for _, list in ipairs({ n.chunks, n.right }) do
+        for _, c in ipairs(list) do
+          c[1] = c[1]:gsub("\n", " ")
+          parts[#parts + 1] = c[1]
+        end
       end
-      n.text = table.concat(parts)
+      n.text = table.concat(parts, " ")
       out[#out + 1] = n
     end
   end
@@ -205,162 +278,170 @@ local function filtered(tab, lines, query)
     end
   end
   if #out == 0 then
-    local text = (' Nothing matches "%s"'):format(query)
-    out[1] = { chunks = { { text, "NimblePanelDim" } }, text = text }
+    local text = ('Nothing matches "%s"'):format(query)
+    out[1] = { chunks = { { text, "NimblePanelDim" } }, right = {}, text = text }
   end
   return out
 end
 
-local function size()
-  local cols = vim.o.columns
-  local rows = vim.o.lines - vim.o.cmdheight
-  local width = math.max(1, math.min(cols - 4, 160))
-  local height = math.max(2, math.min(rows - 4, 40))
-  height = math.max(1, math.min(height, rows - 2))
-  return width,
-    height,
-    math.max(0, math.floor((rows - height - 2) / 2)),
-    math.max(0, math.floor((cols - width - 2) / 2))
-end
-
--- The title: " Nimble Vim ───── [Modules]  Keys  Settings  Presets  Health ", cut to the width.
-local function title(width)
-  local cur = tab_index(P.tab)
-  local function tabs(sep)
-    local chunks, w = {}, 0
-    for i, id in ipairs(M.tabs) do
-      local name = tab_module(id).title or id
-      local text = (i == 1 and " " or sep) .. (i == cur and "[" .. name .. "]" or name)
-      chunks[#chunks + 1] = { text, i == cur and "NimblePanelTitle" or "NimblePanelTab" }
-      w = w + ui.width(text)
-    end
-    chunks[#chunks + 1] = { " ", "NimblePanelTab" }
-    return chunks, w + 1
-  end
-  local name = " Nimble Vim "
-  for _, sep in ipairs({ "  ", " " }) do
-    local chunks, w = tabs(sep)
-    if ui.width(name) + w + 1 <= width then
-      table.insert(chunks, 1, { name, "NimblePanelTitle" })
-      table.insert(chunks, 2, { string.rep("─", width - ui.width(name) - w - 1), "NimblePanelBorder" })
-      return chunks
-    end
-  end
-  for _, sep in ipairs({ "  ", " " }) do
-    local chunks, w = tabs(sep)
-    if w <= width then
-      return chunks
-    end
-  end
-  local short = ("[%s] %d/%d"):format(tab_module(P.tab).title or P.tab, cur, #M.tabs)
-  return { { ui.trunc(short, width), "NimblePanelTitle" } }
-end
-
-local function footer(width)
-  local tab = tab_module(P.tab)
-  local keys = tab_keys(tab)
-  local hints = {}
-  for _, lhs in ipairs(tab_footer(tab)) do
-    local key = keys[lhs]
-    local desc = key and key.desc
-    if type(desc) == "function" then
-      desc = desc(ctx)
-    end
-    if desc then
-      hints[#hints + 1] = { key.label or ui.label(lhs), desc }
-    end
-  end
-  if not keys["/"] and P.filter_on then
-    hints[#hints + 1] = { "/", "filter" }
-  end
-  local tail = {}
-  local r = require("nimblevim.panel.restart")
-  local pending = #r.pending()
-  if pending > 0 and not keys.R then
-    if r.can() then
-      tail[#tail + 1] = { "R", ("restart (%d pending)"):format(pending), "NimblePanelPending" }
+-- Pieces cut to w cells, ending in "…" when something was cut.
+local function cut(chunks, w)
+  local out, used = {}, 0
+  for _, c in ipairs(chunks) do
+    local cw = ui.width(c[1])
+    if used + cw <= w then
+      out[#out + 1] = c
+      used = used + cw
     else
-      tail[#tail + 1] = { "", ("%d pending: quit and start again"):format(pending), "NimblePanelPending" }
-    end
-  end
-  if P.query ~= "" and P.filter_on and not keys["<Esc>"] then
-    tail[#tail + 1] = { "esc", "clear filter" }
-  end
-  if not keys.q then
-    tail[#tail + 1] = { "q", "close" }
-  end
-  -- A hint with no key ("") is a note: only its text.
-  local function width_of(list)
-    local w = 2
-    for i, h in ipairs(list) do
-      w = w + ui.width(h[1]) + (h[1] ~= "" and 1 or 0) + ui.width(h[2]) + (i > 1 and 3 or 0)
-    end
-    return w
-  end
-  while #hints > 0 and width_of(vim.list_extend(vim.list_slice(hints), tail)) > width do
-    table.remove(hints)
-  end
-  vim.list_extend(hints, tail)
-  local chunks = { { " ", "NimblePanelFooter" } }
-  for i, h in ipairs(hints) do
-    if h[1] ~= "" then
-      chunks[#chunks + 1] = { h[1], "NimblePanelKey" }
-    end
-    local text = (h[1] ~= "" and " " or "") .. h[2] .. (i < #hints and "   " or " ")
-    chunks[#chunks + 1] = { text, h[3] or "NimblePanelFooter" }
-  end
-  local used = 0
-  for i, c in ipairs(chunks) do
-    local left = width - used
-    if ui.width(c[1]) > left then
-      c[1] = ui.trunc(c[1], left)
-      for j = #chunks, i + 1, -1 do
-        chunks[j] = nil
+      local text = ui.trunc(c[1], w - used)
+      if text ~= "" then
+        out[#out + 1] = { text, c[2], c[3] }
+        used = used + ui.width(text)
       end
       break
     end
-    used = used + ui.width(c[1])
   end
-  return chunks
+  return out, used
 end
 
-local function winbar(width)
-  local parts, used = {}, 0
-  local function add(text, hl)
-    text = ui.trunc(text, width - used)
-    if text ~= "" then
-      parts[#parts + 1] = "%#" .. hl .. "#" .. text:gsub("%%", "%%%%")
-      used = used + ui.width(text)
+-- A line's pieces in width cells: left padding, the text, and its right part against the right
+-- padding. Nothing for an empty line, so no line ends in blanks.
+local function lay(n, width, left, right)
+  local room = math.max(0, width - left - right)
+  local rchunks, rw = cut(n.right, room)
+  local lchunks, lw = cut(n.chunks, math.max(0, room - (rw > 0 and rw + 1 or 0)))
+  if rw == 0 and vim.trim(table.concat(vim.tbl_map(function(c)
+    return c[1]
+  end, lchunks))) == "" then
+    return {}
+  end
+  local out = { { spaces(left) } }
+  vim.list_extend(out, lchunks)
+  if rw > 0 then
+    out[#out + 1] = { spaces(room - lw - rw) }
+    vim.list_extend(out, rchunks)
+  end
+  return out
+end
+
+-- Pieces to a string and their highlights { col_start, col_end, hl, sel } in bytes.
+local function join(chunks)
+  local text, hls, at = {}, {}, 0
+  for _, c in ipairs(chunks) do
+    text[#text + 1] = c[1]
+    if #c[1] > 0 then
+      hls[#hls + 1] = { at, at + #c[1], c[2], c[3] }
+    end
+    at = at + #c[1]
+  end
+  return table.concat(text), hls
+end
+
+local function set_lines(buf, text)
+  vim.bo[buf].modifiable = true
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, text)
+  vim.bo[buf].modifiable = false
+  vim.bo[buf].modified = false
+end
+
+-- Writes laid-out lines to buf with their highlights. Each line gets .text and .hls.
+local function write(buf, lines, width, left, right)
+  local text = {}
+  vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+  for i, n in ipairs(lines) do
+    text[i], n.hls = join(lay(n, width, left, right))
+  end
+  set_lines(buf, text)
+  for i, n in ipairs(lines) do
+    if n.block then
+      vim.api.nvim_buf_set_extmark(buf, ns, i - 1, 0, {
+        end_row = i,
+        hl_group = "NimblePanelOpen",
+        hl_eol = true,
+        priority = 50,
+      })
+    end
+    for _, h in ipairs(n.hls) do
+      if h[3] then
+        vim.api.nvim_buf_set_extmark(buf, ns, i - 1, h[1], { end_col = h[2], hl_group = h[3], priority = 100 })
+      end
     end
   end
-  local text, level = P.message, P.level
-  if not text and M.problem() then
-    text, level = M.problem() .. ": fix it first, nothing is saved until then", "warn"
+  return text
+end
+
+-- Where everything goes, for the editor's size and the tab. Rows count from the first row inside
+-- the border, columns from the first column inside it.
+local function layout(tab)
+  local cols = vim.o.columns
+  local rows = vim.o.lines - vim.o.cmdheight
+  local mc = cols >= 40 and math.max(1, math.min(5, math.floor((cols - 80) / 4))) or 0
+  local mr = rows >= 20 and 1 or 0
+  local w = math.max(math.min(3, cols), math.min(cols - 2 * mc, M.max_width))
+  local h = math.max(math.min(3, rows), math.min(rows - 2 * mr, M.max_height))
+  local l = {
+    width = w,
+    height = h,
+    row = math.max(0, math.floor((rows - h) / 2)),
+    col = math.max(0, math.floor((cols - w) / 2)),
+    iw = math.max(1, w - 2),
+    ih = math.max(1, h - 2),
+  }
+  -- Header, rule, field, a blank row, the list, rule, footer; on a small screen the parts go in
+  -- this order until the list has a row.
+  local want = { header = true, top_rule = true, field = true, gap = true, bottom_rule = true, footer = true }
+  local function fixed()
+    local n = 0
+    for _, v in pairs(want) do
+      n = n + (v and 1 or 0)
+    end
+    return n
   end
-  if P.filter_on then
-    if P.filtering then
-      add(" / " .. P.query .. "_", "NimblePanelFilter")
-    elseif P.query ~= "" then
-      add(" / " .. P.query, "NimblePanelFilter")
-    elseif not text then
-      add(" / type to filter", "NimblePanelDim")
+  for _, part in ipairs({ "gap", "top_rule", "bottom_rule", "field", "header", "footer" }) do
+    if l.ih - fixed() >= 1 then
+      break
+    end
+    want[part] = false
+  end
+  local r = 0
+  for _, part in ipairs({ "header", "top_rule", "field", "gap" }) do
+    if want[part] then
+      l[part] = r
+      r = r + 1
     end
   end
-  if text then
-    add((used > 0 and "   " or " ") .. text, level == "warn" and "NimblePanelWarn" or "NimblePanelMessage")
+  l.list = r
+  local bottom = l.ih
+  if want.footer then
+    bottom = bottom - 1
+    l.footer = bottom
   end
-  return table.concat(parts) .. "%#NimblePanelBar#"
+  if want.bottom_rule then
+    bottom = bottom - 1
+    l.bottom_rule = bottom
+  end
+  l.list_rows = math.max(1, bottom - l.list)
+  l.body = l.field or l.list
+  l.body_end = l.list + l.list_rows - 1
+
+  local lw = tab.list_width or LIST_WIDTH
+  if tab.list_min then
+    lw = math.max(tab.list_min, math.min(lw, l.iw - 1 - M.details_min))
+  end
+  l.wide = l.iw >= lw + 1 + M.details_min
+  l.list_w = l.wide and lw or l.iw
+  if l.wide then
+    l.details = { col = lw + 1 + DETAILS_PAD, width = l.iw - lw - 1 - 2 * DETAILS_PAD }
+  end
+  return l
 end
 
 local function valid()
-  return P and vim.api.nvim_win_is_valid(P.win) and vim.api.nvim_buf_is_valid(P.buf)
-end
-
--- Footer keys can depend on the item under the cursor, so the footer follows the cursor.
-local function refresh_footer()
-  if valid() then
-    vim.api.nvim_win_set_config(P.win, { footer = footer((size())), footer_pos = "left" })
-  end
+  return P
+    and vim.api.nvim_win_is_valid(P.win)
+    and vim.api.nvim_buf_is_valid(P.buf)
+    and vim.api.nvim_win_is_valid(P.fwin)
+    and vim.api.nvim_win_is_valid(P.dwin)
 end
 
 local function item_lines()
@@ -377,12 +458,374 @@ local function cursor_row()
   return vim.api.nvim_win_get_cursor(P.win)[1]
 end
 
+local function current_item()
+  if not valid() then
+    return nil
+  end
+  local line = P.lines[cursor_row()]
+  return line and line.item
+end
+
+-- Items below the last row the list shows.
+local function more()
+  local bottom = vim.api.nvim_win_call(P.win, function()
+    return vim.fn.line("w$")
+  end)
+  local n = 0
+  for i = bottom + 1, #P.lines do
+    if P.lines[i].item ~= nil then
+      n = n + 1
+    end
+  end
+  return n
+end
+
+local function summary()
+  local tab = tab_module(P.tab)
+  if not tab.summary then
+    return "", nil
+  end
+  local ok, text, hl = pcall(tab.summary, ctx)
+  if not ok or type(text) ~= "string" then
+    return "", nil
+  end
+  return text, hl
+end
+
+-- The header: "Nimble Vim", the tabs (the current one as a chip), the tab's summary at the right.
+-- On a narrow panel the name goes first, then the summary, then the names of the other tabs.
+local function header(iw)
+  local cur = tab_index(P.tab)
+  local text, hl = summary()
+  local function build(pad, gap, name, full, with_summary)
+    local chunks, w = {}, 0
+    local function add(s, group)
+      chunks[#chunks + 1] = { s, group }
+      w = w + ui.width(s)
+    end
+    add(spaces(pad))
+    if name then
+      add("Nimble Vim", "NimblePanelTitle")
+      add(spaces(gap))
+    end
+    for i, id in ipairs(M.tabs) do
+      if i > 1 then
+        add(spaces(gap))
+      end
+      local title = tab_module(id).title or id
+      if i == cur then
+        add((" %d %s "):format(i, title), "NimblePanelTabActive")
+      else
+        add(tostring(i), "NimblePanelKey")
+        if full then
+          add(" " .. title, "NimblePanelTab")
+        end
+      end
+    end
+    if with_summary and text ~= "" then
+      local room = iw - pad - w - ui.width(text)
+      if room < gap then
+        return nil
+      end
+      add(spaces(room))
+      add(text, hl or "NimblePanelDim")
+    end
+    return w + pad <= iw and chunks or nil
+  end
+  local gap = P.l.wide and 3 or 2
+  return build(3, gap, true, true, true)
+    or build(3, gap, false, true, true)
+    or build(3, gap, false, true, false)
+    or build(1, 1, false, true, false)
+    or build(1, 1, false, false, false)
+    or { { ui.trunc((" %d %s "):format(cur, tab_module(P.tab).title or P.tab), iw), "NimblePanelTabActive" } }
+end
+
+local FRAME_HINTS = {
+  ["/"] = { "/", "filter" },
+  ["["] = { "[ ]", "group" },
+  ["<C-d>"] = {
+    "Ctrl-d Ctrl-u",
+    function()
+      return P.l.wide and "scroll details" or nil
+    end,
+  },
+  ["<CR>"] = {
+    "enter",
+    function()
+      local tab = tab_module(P.tab)
+      return not P.l.wide and (tab.details or tab.inline) and "open/close" or nil
+    end,
+  },
+}
+
+-- The footer: the message, or the keys that work on this tab, and help and close at the right.
+local function footer(iw)
+  local tab = tab_module(P.tab)
+  local keys = tab_keys(tab)
+  local gap = P.l.wide and 3 or 2
+  local right = {}
+  right[#right + 1] = { "?", "help", right = true, keep = true }
+  if not keys.q then
+    right[#right + 1] = { "q", "close", right = true, keep = true }
+  end
+  local opts = { gap = gap, pad = 3, key_hl = "NimblePanelKey", label_hl = "NimblePanelDim" }
+  local items = {}
+  local function note(text, hl)
+    local room = iw - keyrow.width(right, opts) - gap
+    items[#items + 1] = { text = ui.trunc(text, room), hl = hl, keep = true }
+  end
+  if P.message then
+    note(P.message, P.level == "warn" and "NimblePanelWarn" or "NimblePanelMessage")
+    return keyrow.chunks(vim.list_extend(items, right), iw, opts)
+  end
+  if M.problem() then
+    note(M.problem() .. ": fix it first, nothing is saved until then", "NimblePanelWarn")
+  end
+  local listed = {}
+  for _, lhs in ipairs(tab_footer(tab)) do
+    listed[lhs] = true
+    local key, label, desc = keys[lhs], nil, nil
+    if key then
+      label, desc = key.label or ui.label(lhs), key.desc
+    elseif FRAME_HINTS[lhs] then
+      label, desc = FRAME_HINTS[lhs][1], FRAME_HINTS[lhs][2]
+    end
+    if type(desc) == "function" then
+      desc = desc(ctx)
+    end
+    if desc then
+      items[#items + 1] = { label, desc }
+    end
+  end
+  if P.filter_on and not listed["/"] and not keys["/"] then
+    items[#items + 1] = { "/", "filter" }
+  end
+  if P.query ~= "" and P.filter_on and not keys["<Esc>"] then
+    items[#items + 1] = { "esc", "clear filter" }
+  end
+  local r = require("nimblevim.panel.restart")
+  local pending = #r.pending()
+  if pending > 0 and not keys.R then
+    if r.can() then
+      items[#items + 1] = { "R", ("restart (%d pending)"):format(pending), label_hl = "NimblePanelPending", keep = true }
+    else
+      items[#items + 1] = { text = ("%d pending: quit and start again"):format(pending), hl = "NimblePanelPending", keep = true }
+    end
+  end
+  return keyrow.chunks(vim.list_extend(items, right), iw, opts)
+end
+
+-- Pieces filled or cut to exactly w cells.
+local function fill(chunks, w)
+  local out, used = cut(chunks, w)
+  out[#out + 1] = { spaces(w - used) }
+  return out
+end
+
+-- The frame's buffer: border, header, rules, filter field, divider, "N more" and footer.
+local function draw_frame()
+  local l = P.l
+  local B, R = "NimblePanelBorder", "NimblePanelRule"
+  local lw = l.list_w
+  local function rule(joint)
+    local out = { { "├", B } }
+    if l.wide then
+      vim.list_extend(out, { { string.rep("─", lw), R }, { joint, R }, { string.rep("─", l.iw - lw - 1), R } })
+    else
+      out[#out + 1] = { string.rep("─", l.iw), R }
+    end
+    out[#out + 1] = { "┤", B }
+    return out
+  end
+  local overflow = P.overflow and l.list + l.list_rows - 1
+  local function list_part(r)
+    if r == l.field then
+      local fw = math.max(0, lw - 4)
+      local text, hl = P.query, nil
+      if P.filtering then
+        text = P.query .. "▏"
+      elseif P.query == "" then
+        text, hl = P.placeholder, "NimblePanelDim"
+      end
+      local field = fill({ { " " }, { "/", "NimblePanelKey" }, { " " }, { text, hl } }, fw)
+      for _, c in ipairs(field) do
+        c[3] = true
+      end
+      local out = { { spaces(math.min(2, lw)) } }
+      vim.list_extend(out, field)
+      out[#out + 1] = { spaces(lw - 2 - fw) }
+      return fill(out, lw)
+    elseif r == overflow then
+      local n = more()
+      return fill({ { spaces(LEFT) }, { n > 0 and ("↓ %d more"):format(n) or "", "NimblePanelDim" } }, lw)
+    end
+    return { { spaces(lw) } }
+  end
+  local rows = { { { "╭" .. string.rep("─", l.iw) .. "╮", B } } }
+  for r = 0, l.ih - 1 do
+    local row
+    if r == l.top_rule then
+      row = rule("┬")
+    elseif r == l.bottom_rule then
+      row = rule("┴")
+    else
+      local inner
+      if r == l.header then
+        inner = fill(header(l.iw), l.iw)
+      elseif r == l.footer then
+        inner = fill(footer(l.iw), l.iw)
+      elseif l.wide and r >= l.body and r <= l.body_end then
+        inner = list_part(r)
+        vim.list_extend(inner, { { "│", R }, { spaces(l.iw - lw - 1) } })
+      elseif r >= l.body and r <= l.body_end then
+        inner = list_part(r)
+      else
+        inner = { { spaces(l.iw) } }
+      end
+      row = { { "│", B } }
+      vim.list_extend(row, inner)
+      row[#row + 1] = { "│", B }
+    end
+    rows[#rows + 1] = row
+  end
+  rows[#rows + 1] = { { "╰" .. string.rep("─", l.iw) .. "╯", B } }
+
+  local text, all = {}, {}
+  for i, row in ipairs(rows) do
+    text[i], all[i] = join(row)
+  end
+  set_lines(P.fbuf, text)
+  vim.api.nvim_buf_clear_namespace(P.fbuf, ns, 0, -1)
+  for i, hls in ipairs(all) do
+    for _, h in ipairs(hls) do
+      if h[4] == true then
+        vim.api.nvim_buf_set_extmark(P.fbuf, ns, i - 1, h[1], { end_col = h[2], hl_group = "NimblePanelField", priority = 90 })
+      end
+      if h[3] then
+        vim.api.nvim_buf_set_extmark(P.fbuf, ns, i - 1, h[1], { end_col = h[2], hl_group = h[3], priority = 100 })
+      end
+    end
+  end
+end
+
+-- The cursor row's pieces in their selected look.
+local function select_row(row)
+  vim.api.nvim_buf_clear_namespace(P.buf, ns_sel, 0, -1)
+  local line = P.lines[row]
+  if not (line and line.item ~= nil) then
+    return
+  end
+  for _, h in ipairs(line.hls or {}) do
+    local group = h[4]
+    if group == nil then
+      group = SELECTED[h[3] or ""]
+      if group == nil then
+        group = "NimblePanelSel"
+      end
+    end
+    if group then
+      vim.api.nvim_buf_set_extmark(P.buf, ns_sel, row - 1, h[1], { end_col = h[2], hl_group = group, priority = 150 })
+    end
+  end
+end
+
+local function help_lines()
+  local tab = tab_module(P.tab)
+  local keys = tab_keys(tab)
+  local lines = { ui.title("Keys in " .. (tab.title or P.tab)), "" }
+  local function add(label, desc)
+    lines[#lines + 1] = { { ui.pad(label, 16), "NimblePanelKey" }, { desc } }
+  end
+  local order = vim.tbl_keys(keys)
+  table.sort(order)
+  for _, lhs in ipairs(order) do
+    local key = keys[lhs]
+    local desc = key.desc
+    if type(desc) == "function" then
+      desc = desc(ctx)
+    end
+    if desc and key.fn then
+      add(key.label or ui.label(lhs), desc)
+    end
+  end
+  lines[#lines + 1] = ""
+  add("j k", "move")
+  add("gg G", "first, last row")
+  add("[ ]", "previous, next group")
+  add("/", "filter")
+  if P.l.wide then
+    add("Ctrl-d Ctrl-u", "scroll the details")
+  elseif tab.details or tab.inline then
+    add("enter", "open or close the details")
+  end
+  add("tab shift-tab", "next, previous tab")
+  add("1-" .. #M.tabs, "go to a tab")
+  if #require("nimblevim.panel.restart").pending() > 0 then
+    add("R", "restart")
+  end
+  add("?", "close this help")
+  add("esc", "close the help, clear the filter, or close")
+  add("q", "close")
+  return lines
+end
+
+-- The details pane: the help, or the details of the row under the cursor.
+local function draw_details()
+  local l = P.l
+  if not l.wide then
+    return
+  end
+  local lines, key = {}, nil
+  if P.help then
+    lines, key = help_lines(), "\0help"
+  else
+    local item = current_item()
+    local tab = tab_module(P.tab)
+    if item ~= nil and tab.details then
+      key = key_of(item)
+      local ok, res = xpcall(tab.details, debug.traceback, ctx, item)
+      lines = ok and res or { { "The details could not be shown: " .. first_line(res), hl = "NimblePanelWarn" } }
+    end
+  end
+  local view = P.details_key == key and vim.api.nvim_win_call(P.dwin, vim.fn.winsaveview)
+  write(P.dbuf, normalise(lines), l.details.width, 0, 0)
+  vim.api.nvim_win_call(P.dwin, function()
+    vim.fn.winrestview(view or { topline = 1, lnum = 1 })
+  end)
+  P.details_key = key
+end
+
+-- What follows the cursor: the selected look, the details, the footer and the "N more" line.
+local function refresh()
+  if not valid() then
+    return
+  end
+  local row = cursor_row()
+  local line = P.lines[row]
+  if line and line.item ~= nil then
+    P.cursor[P.tab] = key_of(line.item)
+  end
+  select_row(row)
+  draw_details()
+  draw_frame()
+end
+
 local function set_row(row)
   row = math.max(1, math.min(row, #P.lines))
   vim.api.nvim_win_set_cursor(P.win, { row, 0 })
   local key = P.lines[row] and P.lines[row].item ~= nil and key_of(P.lines[row].item)
   if key ~= nil then
     P.cursor[P.tab] = key
+  end
+end
+
+-- Shows the first rows too, when the cursor is on the first item, so its heading shows.
+local function top_if_first(row, rows)
+  if row == rows[1] then
+    vim.api.nvim_win_call(P.win, function()
+      vim.fn.winrestview({ topline = 1 })
+    end)
   end
 end
 
@@ -407,12 +850,40 @@ local function move(step)
     end) or rows[1]
   end
   set_row(target)
-  refresh_footer()
-  -- Moving to the first item also shows the heading above it.
-  if target == rows[1] then
-    vim.api.nvim_win_call(P.win, function()
-      vim.fn.winrestview({ topline = 1 })
+  top_if_first(target, rows)
+  refresh()
+end
+
+-- The first item under each heading.
+local function group_starts()
+  local starts, after = {}, true
+  for i, line in ipairs(P.lines) do
+    if line.heading and line.text ~= "" then
+      after = true
+    elseif line.item ~= nil and after then
+      starts[#starts + 1] = i
+      after = false
+    end
+  end
+  return starts
+end
+
+local function jump_group(step)
+  local starts, cur = group_starts(), cursor_row()
+  local target
+  if step > 0 then
+    target = vim.iter(starts):find(function(r)
+      return r > cur
     end)
+  else
+    target = vim.iter(starts):rev():find(function(r)
+      return r < cur
+    end)
+  end
+  if target then
+    set_row(target)
+    top_if_first(target, item_lines())
+    refresh()
   end
 end
 
@@ -441,6 +912,33 @@ local function map_keys()
   end
 end
 
+local function place(win, config)
+  config.relative = "editor"
+  vim.api.nvim_win_set_config(win, config)
+end
+
+local function place_windows(l)
+  local list_h = l.list_rows
+  P.overflow = #P.lines > l.list_rows and l.list_rows > 1
+  if P.overflow then
+    list_h = l.list_rows - 1
+  end
+  place(P.bwin, require("nimblevim.ui.frame").cover())
+  place(P.fwin, { row = l.row, col = l.col, width = l.width, height = l.height })
+  place(P.win, { row = l.row + 1 + l.list, col = l.col + 1, width = l.list_w, height = list_h })
+  if l.wide then
+    place(P.dwin, {
+      row = l.row + 1 + l.body,
+      col = l.col + 1 + l.details.col,
+      width = math.max(1, l.details.width),
+      height = l.body_end - l.body + 1,
+      hide = false,
+    })
+  else
+    place(P.dwin, { row = 0, col = 0, width = 1, height = 1, hide = true })
+  end
+end
+
 local function draw()
   if not valid() then
     return
@@ -454,62 +952,66 @@ local function draw()
       P.cursor[P.tab] = key_of(line.item)
     end
   end
-  local width, height = size()
+  local l = layout(tab)
+  P.l = l
+  P.placeholder = tab.placeholder or "type to filter"
   ctx.tab, ctx.query = P.tab, P.query
   ctx.arg = P.args[P.tab]
   P.args[P.tab] = nil
   P.state[P.tab] = P.state[P.tab] or {}
   ctx.state = P.state[P.tab]
-  ctx.width, ctx.height = width, math.max(1, height - 1)
+  ctx.width = math.max(1, l.list_w - LEFT - RIGHT)
+  ctx.height = l.list_rows
+  ctx.narrow = not l.wide
+  ctx.details_width = l.wide and l.details.width or math.max(1, l.list_w - LEFT - RIGHT - 3)
 
-  local ok, lines, opts = xpcall(tab.render, debug.traceback, ctx)
-  if not ok then
-    lines, opts =
-      { { "This tab could not be shown: " .. first_line(lines), hl = "NimblePanelWarn" } }, { filter = false }
-  end
-  opts = type(opts) == "table" and opts or {}
-  P.filter_on = opts.filter ~= false
-  lines = normalise(lines)
-  if P.filter_on and P.query ~= "" then
-    lines = filtered(tab, lines, P.query)
-  end
-  if #lines == 0 then
-    lines = { { chunks = { { "" } }, text = "" } }
-  end
-  P.lines = lines
-
-  local text = vim.tbl_map(function(l)
-    return l.text
-  end, lines)
-  vim.bo[P.buf].modifiable = true
-  vim.api.nvim_buf_set_lines(P.buf, 0, -1, false, text)
-  vim.bo[P.buf].modifiable = false
-  vim.bo[P.buf].modified = false
-  vim.api.nvim_buf_clear_namespace(P.buf, ns, 0, -1)
-  for i, line in ipairs(lines) do
-    local col = 0
-    for _, c in ipairs(line.chunks) do
-      if c[2] and #c[1] > 0 then
-        vim.api.nvim_buf_set_extmark(P.buf, ns, i - 1, col, { end_col = col + #c[1], hl_group = c[2] })
-      end
-      col = col + #c[1]
+  local lines
+  if P.help and not l.wide then
+    lines = normalise(help_lines())
+    P.filter_on = false
+  else
+    local ok, res, opts = xpcall(tab.render, debug.traceback, ctx)
+    if not ok then
+      res, opts = { { "This tab could not be shown: " .. first_line(res), hl = "NimblePanelWarn" } }, { filter = false }
+    end
+    opts = type(opts) == "table" and opts or {}
+    P.filter_on = opts.filter ~= false
+    lines = normalise(res)
+    if P.filter_on and P.query ~= "" then
+      lines = filtered(tab, lines, P.query)
     end
   end
-
-  local config = vim.api.nvim_win_get_config(P.win)
-  if config.width ~= width or config.height ~= height or P.resized then
-    P.resized = false
-    local _, _, row, col = size()
-    vim.api.nvim_win_set_config(P.win, { relative = "editor", width = width, height = height, row = row, col = col })
+  -- Narrow: the open row's details, inline under it.
+  local open = P.open[P.tab]
+  if not l.wide and open ~= nil and not P.help and (tab.inline or tab.details) then
+    for i, line in ipairs(lines) do
+      if line.item ~= nil and key_of(line.item) == open then
+        local ok, res = xpcall(tab.inline or tab.details, debug.traceback, ctx, line.item)
+        if not ok then
+          res = { { "The details could not be shown: " .. first_line(res), hl = "NimblePanelWarn" } }
+        end
+        local block = normalise(res)
+        for _, b in ipairs(block) do
+          table.insert(b.chunks, 1, { "   " })
+          b.block = true
+        end
+        local next_line = lines[i + 1]
+        if next_line and next_line.text ~= "" then
+          block[#block + 1] = { chunks = {}, right = {}, text = "" }
+        end
+        for j, b in ipairs(block) do
+          table.insert(lines, i + j, b)
+        end
+        break
+      end
+    end
   end
-  vim.api.nvim_win_set_config(P.win, {
-    title = title(width),
-    title_pos = "left",
-    footer = footer(width),
-    footer_pos = "left",
-  })
-  vim.wo[P.win].winbar = height >= 2 and winbar(width) or ""
-
+  if #lines == 0 then
+    lines = { { chunks = {}, right = {}, text = "" } }
+  end
+  P.lines = lines
+  write(P.buf, lines, l.list_w, LEFT, RIGHT)
+  place_windows(l)
   map_keys()
 
   -- Back to the item the cursor was on, else the next item from the same row, else the first.
@@ -538,13 +1040,11 @@ local function draw()
     end) or rows[1]
   end
   set_row(target or 1)
-  if target and target == rows[1] then
-    vim.api.nvim_win_call(P.win, function()
-      vim.fn.winrestview({ topline = 1 })
-    end)
+  if target then
+    top_if_first(target, rows)
   end
   P.drawn = P.tab
-  refresh_footer()
+  refresh()
 end
 
 local function message(text, level)
@@ -554,7 +1054,7 @@ local function message(text, level)
   P.message = text and first_line(text) or nil
   P.level = level
   if valid() then
-    vim.wo[P.win].winbar = winbar((size()))
+    draw_frame()
   end
 end
 
@@ -565,20 +1065,13 @@ local function switch(id, arg)
   if id ~= P.tab then
     P.query = ""
     P.message = nil
+    P.help = false
   end
   P.tab = id
   if arg ~= nil then
     P.args[id] = arg
   end
   draw()
-end
-
-local function current_item()
-  if not valid() then
-    return nil
-  end
-  local line = P.lines[cursor_row()]
-  return line and line.item
 end
 
 local function cycle(step)
@@ -651,16 +1144,31 @@ local function restart()
   end
 end
 
+local function scroll_details(key)
+  if P.l.wide then
+    vim.api.nvim_win_call(P.dwin, function()
+      vim.cmd("normal! " .. vim.keycode(key))
+    end)
+  end
+end
+
 local function frame_keys()
   local keys = {
     q = M.close,
     ["<Esc>"] = function()
-      if P.query ~= "" and P.filter_on then
+      if P.help then
+        P.help = false
+        draw()
+      elseif P.query ~= "" and P.filter_on then
         P.query = ""
         draw()
       else
         M.close()
       end
+    end,
+    ["?"] = function()
+      P.help = not P.help
+      draw()
     end,
     ["<Tab>"] = function()
       cycle(1)
@@ -681,6 +1189,28 @@ local function frame_keys()
     end,
     G = function()
       move("last")
+    end,
+    ["]"] = function()
+      jump_group(1)
+    end,
+    ["["] = function()
+      jump_group(-1)
+    end,
+    ["<C-d>"] = function()
+      scroll_details("<C-d>")
+    end,
+    ["<C-u>"] = function()
+      scroll_details("<C-u>")
+    end,
+    ["<CR>"] = function()
+      local tab = tab_module(P.tab)
+      local item = current_item()
+      if P.l.wide or item == nil or not (tab.details or tab.inline) then
+        return
+      end
+      local key = key_of(item)
+      P.open[P.tab] = P.open[P.tab] ~= key and key or nil
+      draw()
     end,
   }
   keys["<Down>"], keys["<Up>"] = keys.j, keys.k
@@ -709,12 +1239,12 @@ function M.press(lhs)
   if lhs ~= "R" then
     P.restart_ok = nil
   end
+  P.message = nil
   if key and key.fn and key.saves and M.problem() then
     P.message, P.level = "Not saved: " .. M.problem() .. ", fix it first", "warn"
     return draw()
   end
   if key and key.fn then
-    P.message = nil
     local ok, err = xpcall(key.fn, debug.traceback, ctx, current_item())
     if not ok then
       P.message, P.level = first_line(err), "warn"
@@ -724,6 +1254,9 @@ function M.press(lhs)
     end
   elseif P.frame[lhs] then
     P.frame[lhs]()
+  end
+  if valid() then
+    draw_frame()
   end
 end
 
@@ -751,12 +1284,51 @@ function M.close()
   end
   require("nimblevim.state").shown(false)
   pcall(vim.api.nvim_del_augroup_by_id, p.group)
-  if vim.api.nvim_win_is_valid(p.win) then
-    pcall(vim.api.nvim_win_close, p.win, true)
+  for _, win in ipairs({ p.win, p.dwin, p.fwin, p.bwin }) do
+    if win and vim.api.nvim_win_is_valid(win) then
+      pcall(vim.api.nvim_win_close, win, true)
+    end
   end
-  if vim.api.nvim_buf_is_valid(p.buf) then
-    pcall(vim.api.nvim_buf_delete, p.buf, { force = true })
+  for _, buf in ipairs({ p.buf, p.dbuf, p.fbuf, p.bbuf }) do
+    if buf and vim.api.nvim_buf_is_valid(buf) then
+      pcall(vim.api.nvim_buf_delete, buf, { force = true })
+    end
   end
+end
+
+local function scratch(filetype)
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.bo[buf].bufhidden = "wipe"
+  vim.bo[buf].swapfile = false
+  vim.bo[buf].filetype = filetype
+  vim.b[buf].miniindentscope_disable = true
+  return buf
+end
+
+local function window(buf, enter, config, normal)
+  local win = vim.api.nvim_open_win(
+    buf,
+    enter,
+    vim.tbl_extend("force", {
+      relative = "editor",
+      row = 0,
+      col = 0,
+      width = 1,
+      height = 1,
+      style = "minimal",
+      border = "none",
+      focusable = enter,
+      noautocmd = not enter,
+    }, config)
+  )
+  vim.wo[win].wrap = false
+  vim.wo[win].winhighlight = table.concat({
+    "Normal:" .. normal,
+    "NormalFloat:" .. normal,
+    "EndOfBuffer:" .. normal,
+    "CursorLine:NimblePanelCursorLine",
+  }, ",")
+  return win
 end
 
 ---@param tab? string one of M.tabs, default "modules"
@@ -774,53 +1346,46 @@ function M.open(tab, arg)
   M.close()
   ui.highlights()
 
-  local buf = vim.api.nvim_create_buf(false, true)
-  vim.bo[buf].bufhidden = "wipe"
-  vim.bo[buf].swapfile = false
-  vim.bo[buf].filetype = "nimblepanel"
+  local buf = scratch("nimblepanel")
   pcall(vim.api.nvim_buf_set_name, buf, "Nimble panel")
-  vim.b[buf].miniindentscope_disable = true
-  local width, height, row, col = size()
-  local ok, win = pcall(vim.api.nvim_open_win, buf, true, {
-    relative = "editor",
-    width = width,
-    height = height,
-    row = row,
-    col = col,
-    style = "minimal",
-    border = "rounded",
-    zindex = 50,
-  })
+  local bbuf, fbuf, dbuf = scratch("nimblepanelframe"), scratch("nimblepanelframe"), scratch("nimblepaneldetails")
+  local ok, err = pcall(function()
+    local bwin = window(bbuf, false, require("nimblevim.ui.frame").cover(48), "NimblePanelBackdrop")
+    local fwin = window(fbuf, false, { zindex = 50 }, "NimblePanelNormal")
+    local dwin = window(dbuf, false, { zindex = 51 }, "NimblePanelNormal")
+    local win = window(buf, true, { zindex = 51 }, "NimblePanelNormal")
+    return { win = win, fwin = fwin, dwin = dwin, bwin = bwin }
+  end)
   if not ok then
-    pcall(vim.api.nvim_buf_delete, buf, { force = true })
-    vim.notify("Nimble Vim: could not open the panel: " .. tostring(win), vim.log.levels.WARN)
+    for _, b in ipairs({ buf, bbuf, fbuf, dbuf }) do
+      pcall(vim.api.nvim_buf_delete, b, { force = true })
+    end
+    vim.notify("Nimble Vim: could not open the panel: " .. tostring(err), vim.log.levels.WARN)
     return
   end
+  local wins = err
+  local win = wins.win
   vim.wo[win].cursorline = true
-  vim.wo[win].wrap = false
   vim.wo[win].scrolloff = 1
   vim.wo[win].sidescrolloff = 0
-  vim.wo[win].winhighlight = table.concat({
-    "Normal:NimblePanelNormal",
-    "NormalFloat:NimblePanelNormal",
-    "FloatBorder:NimblePanelBorder",
-    "FloatTitle:NimblePanelTitle",
-    "FloatFooter:NimblePanelFooter",
-    "CursorLine:NimblePanelCursorLine",
-    "WinBar:NimblePanelBar",
-    "WinBarNC:NimblePanelBar",
-  }, ",")
 
   local group = vim.api.nvim_create_augroup("nimblevim_panel", { clear = true })
   P = {
     win = win,
     buf = buf,
+    fwin = wins.fwin,
+    fbuf = fbuf,
+    dwin = wins.dwin,
+    dbuf = dbuf,
+    bwin = wins.bwin,
+    bbuf = bbuf,
     group = group,
     tab = tab,
     query = "",
     args = { [tab] = arg },
     state = {},
     cursor = {},
+    open = {},
     mapped = {},
     lines = {},
   }
@@ -841,18 +1406,29 @@ function M.open(tab, arg)
         P.pick = fn
       end
     end,
+    is_open = function(item)
+      return P ~= nil and item ~= nil and P.open[P.tab] == key_of(item)
+    end,
   }
 
   vim.api.nvim_create_autocmd("VimResized", {
     group = group,
     callback = function()
       if P then
-        P.resized = true
         draw()
       end
     end,
   })
-  vim.api.nvim_create_autocmd("CursorMoved", { group = group, buffer = buf, callback = refresh_footer })
+  vim.api.nvim_create_autocmd("CursorMoved", { group = group, buffer = buf, callback = refresh })
+  vim.api.nvim_create_autocmd("WinScrolled", {
+    group = group,
+    pattern = tostring(win),
+    callback = function()
+      if valid() then
+        draw_frame()
+      end
+    end,
+  })
   vim.api.nvim_create_autocmd("WinLeave", {
     group = group,
     buffer = buf,
@@ -869,12 +1445,15 @@ function M.open(tab, arg)
       vim.schedule(M.close)
     end
   end
-  vim.api.nvim_create_autocmd("WinClosed", { group = group, pattern = tostring(win), callback = closed })
+  for _, w in pairs(wins) do
+    vim.api.nvim_create_autocmd("WinClosed", { group = group, pattern = tostring(w), callback = closed })
+  end
   vim.api.nvim_create_autocmd("BufWipeout", { group = group, buffer = buf, callback = closed })
   draw()
 end
 
--- For tests: the body as text, the panel's window and buffer, and the filter.
+-- For tests: the list as text, the header, footer, filter field and details as shown, the
+-- panel's windows and buffers, and the filter.
 function M.lines()
   if not valid() then
     return {}
@@ -882,11 +1461,63 @@ function M.lines()
   return vim.api.nvim_buf_get_lines(P.buf, 0, -1, false)
 end
 
+local function frame_row(r)
+  if not (valid() and r) then
+    return nil
+  end
+  local line = vim.api.nvim_buf_get_lines(P.fbuf, r + 1, r + 2, false)[1] or ""
+  return vim.fn.strcharpart(line, 1, vim.fn.strchars(line) - 2)
+end
+
+function M.header()
+  return vim.trim(frame_row(P and P.l.header) or "")
+end
+
+function M.footer()
+  return vim.trim(frame_row(P and P.l.footer) or "")
+end
+
+function M.field()
+  local row = frame_row(P and P.l.field)
+  return row and vim.trim(vim.fn.strcharpart(row, 0, P.l.list_w)) or ""
+end
+
+-- The details as shown: the pane beside the list, or the block open under a row when narrow.
+function M.details()
+  if not valid() then
+    return {}
+  end
+  if P.l.wide then
+    return vim.api.nvim_buf_get_lines(P.dbuf, 0, -1, false)
+  end
+  local out = {}
+  local text = vim.api.nvim_buf_get_lines(P.buf, 0, -1, false)
+  for i, line in ipairs(P.lines) do
+    if line.block then
+      out[#out + 1] = text[i]:sub(LEFT + 4)
+    end
+  end
+  return out
+end
+
 function M.info()
   if not P then
     return nil
   end
-  return { win = P.win, buf = P.buf, tab = P.tab, query = P.query, message = P.message, level = P.level }
+  return {
+    win = P.win,
+    buf = P.buf,
+    frame = P.fwin,
+    frame_buf = P.fbuf,
+    details = P.dwin,
+    details_buf = P.dbuf,
+    tab = P.tab,
+    query = P.query,
+    message = P.message,
+    level = P.level,
+    narrow = P.l and not P.l.wide,
+    layout = P.l,
+  }
 end
 
 function M.filter(query)

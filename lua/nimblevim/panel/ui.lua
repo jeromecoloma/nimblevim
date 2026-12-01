@@ -1,23 +1,32 @@
--- Small helpers the panel's tabs share: text width, padding, key and mode names, highlight groups.
+-- Small helpers the panel's tabs share: text width, padding, rows, headings, key and mode names,
+-- highlight groups.
 local M = {}
 
--- Each links to a standard group, so the panel follows the colour scheme. Defined on every open,
--- because :colorscheme clears groups that are not its own.
+-- Each links to a standard group, so the panel follows any colour scheme. The Nimble scheme gives
+-- them the drawn colours (theme/nimble.lua). Linked on every open, because :colorscheme clears
+-- groups that are not its own.
 M.groups = {
   NimblePanelNormal = "NormalFloat",
   NimblePanelBorder = "FloatBorder",
+  NimblePanelRule = "NimbleRule",
+  NimblePanelBackdrop = "Normal",
   NimblePanelTitle = "FloatTitle",
-  NimblePanelFooter = "FloatFooter",
-  NimblePanelBar = "NormalFloat",
-  NimblePanelTab = "Comment",
+  NimblePanelTab = "NormalFloat",
+  NimblePanelTabActive = "PmenuSel",
   NimblePanelCursorLine = "Visual",
+  NimblePanelSel = "NimbleKeyTitle",
+  NimblePanelSelKey = "Special",
   NimblePanelHeading = "Title",
+  NimblePanelField = "Normal",
   NimblePanelKey = "Special",
-  NimblePanelDim = "Comment",
+  NimblePanelDim = "NimbleKeyLabel",
   NimblePanelOn = "DiagnosticOk",
   NimblePanelLive = "DiagnosticInfo",
   NimblePanelPending = "DiagnosticWarn",
-  NimblePanelOff = "Comment",
+  NimblePanelOff = "NimbleKeyLabel",
+  NimblePanelValue = "Number",
+  NimblePanelChosen = "Function",
+  NimblePanelOpen = "CursorLine",
   NimblePanelFilter = "Question",
   NimblePanelMessage = "MoreMsg",
   NimblePanelWarn = "WarningMsg",
@@ -59,6 +68,9 @@ function M.pad(s, w)
   return s .. string.rep(" ", math.max(0, w - M.width(s)))
 end
 
+-- The dot that leads a row: filled when on, a ring when off.
+M.ON, M.OFF = "●", "○"
+
 local function pieces_of(detail, w)
   if type(detail) == "function" then
     detail = detail(w)
@@ -66,15 +78,15 @@ local function pieces_of(detail, w)
   return type(detail) == "table" and detail or { { detail or "" } }
 end
 
--- The widths of the columns for rows shown together: the state column as wide as the longest
--- state, the names as wide as the longest name, the detail the rest, or less when no detail needs
--- it all. The detail is the least important: cut first, and dropped when next to nothing is left,
--- before a name is cut.
+-- The widths of the columns for rows shown together: the state at the right edge, the names as
+-- wide as the longest name, the detail the rest, or less when no detail needs it all. The detail
+-- is the least important: cut first, and dropped when next to nothing is left, before a name is
+-- cut.
 function M.columns(width, rows)
   local c = { lead = 0, name = 1, state = 0 }
   local detail_need = 0
   for _, r in ipairs(rows) do
-    c.lead = math.max(c.lead, M.width((r.lead or { "  " })[1]))
+    c.lead = math.max(c.lead, M.width((r.lead or { "" })[1]))
     c.state = math.max(c.state, M.width(r.state or ""))
     local name = M.width(r.name or "")
     c.name = math.max(c.name, r.name_w and math.min(name, r.name_w) or name)
@@ -84,36 +96,37 @@ function M.columns(width, rows)
     end
     detail_need = math.max(detail_need, need)
   end
-  c.state = math.min(c.state, math.max(0, width - 2 - c.lead - 6))
-  local room = math.max(1, width - 2 - c.lead - (c.state > 0 and c.state + 2 or 0))
+  c.state = math.min(c.state, math.max(0, width - c.lead - 6))
+  local room = math.max(1, width - c.lead - (c.state > 0 and c.state + 2 or 0))
   c.name = math.min(c.name, room)
   c.detail = room - c.name - 2
-  if c.detail < 4 then
+  if c.detail < 4 or detail_need == 0 then
     c.name, c.detail = room, 0
   end
   c.detail = math.min(c.detail, detail_need)
   return c
 end
 
----One item row, laid out the same in every tab: " " lead name "  " detail "  " state " ".
----r = { lead = { text, hl }?, name, name_hl?, name_w? (the most the name gets), detail = text,
+---One item row, laid out the same in every tab: lead name "  " detail, and the state at the
+---right edge. The frame adds the padding on both sides.
+---r = { lead = { text, hl, sel? }?, name, name_hl?, name_w? (the most the name gets), detail = text,
 ---{ { text, hl? }, ... } or function(w) returning those pieces for w cells, state?, state_hl?, item,
 ---search }. cols: M.columns() of the rows shown with it (default: this row alone). The detail is
----cut to the room left; a row without a state lets the detail run into the state column.
+---cut to the room left; a row without a state lets the detail run into the state's room.
 function M.row(width, r, cols)
   cols = cols or M.columns(width, { r })
-  local lead = r.lead or { "  " }
+  local lead = r.lead or { "" }
   local state = r.state or ""
   local name_w, detail_w = cols.name, cols.detail
   if state == "" and detail_w > 0 then
-    detail_w = width - 2 - cols.lead - name_w - 2
+    detail_w = width - cols.lead - name_w - 2
   end
-  local pieces = pieces_of(r.detail, detail_w)
-  local line = { { " " }, { M.pad(lead[1], cols.lead), lead[2] }, { M.pad(r.name or "", name_w), r.name_hl } }
+  local name = detail_w > 0 and M.pad(r.name or "", name_w) or M.trunc(r.name or "", name_w)
+  local line = { { M.pad(lead[1], cols.lead), lead[2], lead[3] }, { name, r.name_hl } }
   local used = 0
   if detail_w > 0 then
     line[#line + 1] = { "  " }
-    for i, piece in ipairs(pieces) do
+    for i, piece in ipairs(pieces_of(r.detail, detail_w)) do
       local left = detail_w - used
       -- A later piece with no room for a word is left out rather than shown as a lone "…".
       local text = (i == 1 or left >= 4 or M.width(piece[1] or "") <= left) and M.trunc(piece[1] or "", left) or ""
@@ -124,8 +137,7 @@ function M.row(width, r, cols)
     end
   end
   if state ~= "" and cols.state > 0 then
-    line[#line + 1] = { string.rep(" ", math.max(0, detail_w - used)) .. "  " }
-    line[#line + 1] = { M.trunc(state, cols.state), r.state_hl }
+    line.right = { { M.trunc(state, cols.state), r.state_hl } }
   end
   line.item, line.search = r.item, r.search
   return line
@@ -149,10 +161,10 @@ function M.rows(width, lines)
   return lines
 end
 
----A group heading, the same in every tab: " TITLE   summary".
+---A group heading, the same in every tab: "TITLE  summary".
 function M.heading(title, summary, width)
-  title = " " .. title:upper()
-  local rest = summary and summary ~= "" and ("   " .. summary) or ""
+  title = title:upper()
+  local rest = summary and summary ~= "" and ("  " .. summary) or ""
   return {
     { title, "NimblePanelHeading" },
     { M.trunc(rest, (width or 200) - M.width(title)), "NimblePanelDim" },
@@ -166,6 +178,22 @@ function M.section(lines, title, summary, width)
     lines[#lines + 1] = { "", heading = true }
   end
   lines[#lines + 1] = M.heading(title, summary, width)
+end
+
+---A details row: a bold label w cells wide, then the value ({ text, hl } pieces or a string).
+function M.field(label, w, value, hl)
+  local line = { { M.pad(label, w), "NimblePanelHeading" } }
+  if type(value) == "table" then
+    vim.list_extend(line, value)
+  else
+    line[#line + 1] = { value or "", hl }
+  end
+  return line
+end
+
+---A details title: bold text, then a muted count two cells on ("Keys  7").
+function M.title(text, count)
+  return { { text, "NimblePanelHeading" }, { count and ("  " .. count) or "", "NimblePanelDim" } }
 end
 
 local NAMED = {

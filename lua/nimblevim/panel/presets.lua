@@ -1,4 +1,4 @@
--- The Presets tab: one row per preset, Enter to see what it changes and apply it.
+-- The Presets tab: one row per preset, what it changes beside it, Enter (twice) to apply it.
 -- A preset is a whole set of on and off: the modules it names, every other module at its default.
 -- Switching on goes through modules.enable (live), switching off through modules.disable (after
 -- restart), the same as Space in the Modules tab.
@@ -304,14 +304,10 @@ end
 local function row(p)
   local c = count(M.diff(p))
   return {
-    row = {
-      name = p.name,
-      detail = { { p.desc or "", "NimblePanelDim" } },
-      state = c,
-      state_hl = c == "in use" and "NimblePanelOn" or "NimblePanelPending",
-      item = { id = "preset:" .. p.name, name = p.name },
-      search = p.name .. " " .. (p.desc or ""),
-    },
+    { p.name },
+    right = { { c, c == "in use" and "NimblePanelOn" or "NimblePanelDim" } },
+    item = { id = "preset:" .. p.name, name = p.name },
+    search = p.name .. " " .. (p.desc or ""),
   }
 end
 
@@ -327,139 +323,143 @@ local function list(ctx)
       lines[#lines + 1] = row(p)
     end
   end
-  ui.section(lines, "Yours", #user == 0 and #problems == 0 and ("add your own in " .. USER_FILE) or nil, ctx.width)
-  for _, text in ipairs(problems) do
-    lines[#lines + 1] = { "   " .. text, hl = "NimblePanelWarn" }
+  ui.section(lines, "Yours", nil, ctx.width)
+  for i, text in ipairs(problems) do
+    lines[#lines + 1] = { text, hl = "NimblePanelWarn", item = { id = "problem:" .. i, problem = text } }
+  end
+  if #user == 0 and #problems == 0 then
+    lines[#lines + 1] = { "none yet", hl = "NimblePanelDim" }
+    lines[#lines + 1] = { "add your own in " .. USER_FILE, hl = "NimblePanelDim" }
   end
   for _, p in ipairs(user) do
     lines[#lines + 1] = row(p)
   end
-  return ui.rows(ctx.width, lines)
+  return lines
 end
 
-local function details(ctx, p)
-  local d = M.diff(p)
-  local lines = {}
-  local function add(line)
-    if type(line) == "string" then
-      line = { line }
-    end
-    line.item = { id = "detail:" .. (#lines + 1) }
-    lines[#lines + 1] = line
+local LABEL_W = 16
+
+-- What the preset changes, and the question once Enter was pressed on it.
+function M.details(ctx, item)
+  if type(item) == "table" and item.problem then
+    return { { "Not a preset", hl = "NimblePanelHeading" }, { item.problem, hl = "NimblePanelWarn" } }
   end
-  local function section(title, ids, hl, extra)
+  local p = type(item) == "table" and item.name and find(ctx, item.name)
+  if not p then
+    return {}
+  end
+  if ctx.state.confirm ~= p.name then
+    ctx.state.confirm = nil
+  end
+  local d = M.diff(p)
+  local lines = { { p.name, hl = "NimblePanelHeading" } }
+  if p.desc and p.desc ~= "" then
+    lines[#lines + 1] = { p.desc, hl = "NimblePanelDim" }
+  end
+  if #d.on == 0 and #d.off == 0 then
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = { "Nothing to change: this preset is in use", hl = "NimblePanelOn" }
+  elseif ctx.state.confirm then
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = { ("Apply %s? enter yes, esc no"):format(p.name), hl = "NimblePanelFilter" }
+  end
+  local function section(title, ids, mark, hl, extra)
     if #ids == 0 then
       return
     end
-    add("")
-    add({ (" %s (%d)"):format(title, #ids), hl = hl })
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = ui.title(title, #ids)
     for _, id in ipairs(ids) do
-      local text = extra and extra(id)
-      add({ { "   " .. name_of(type(id) == "table" and id.id or id) }, { text or "", "NimblePanelDim" } })
+      local name = name_of(type(id) == "table" and id.id or id)
+      lines[#lines + 1] = { { mark .. "  ", hl }, { name }, { extra and extra(id) or "", "NimblePanelDim" } }
     end
   end
-  add({ " " .. p.name, hl = "NimblePanelHeading" })
-  if p.desc and p.desc ~= "" then
-    add({ "   " .. p.desc, hl = "NimblePanelDim" })
-  end
-  local nothing = #d.on == 0 and #d.off == 0
-  if nothing then
-    add({ "   Nothing to change: this preset is in use", hl = "NimblePanelOn" })
-  else
-    add({ "   Apply it? enter yes, esc no", hl = "NimblePanelFilter" })
-  end
-  section("Switch on now", d.on, "NimblePanelOn")
-  section("Switch off after restart", d.off, "NimblePanelPending")
-  section("Stays on, another module needs it", d.stays, "NimblePanelHeading", function(s)
-    return "   needed by " .. names(s.by)
+  section("Switches on, now", d.on, "+", "NimblePanelOn")
+  section("Switches off, after a restart", d.off, "-", "NimblePanelPending")
+  section("Stays on, another module needs it", d.stays, "=", "NimblePanelDim", function(st)
+    return "  needed by " .. names(st.by)
   end)
   if #d.unknown > 0 then
-    add("")
-    add({ (" Not a module, skipped (%d)"):format(#d.unknown), hl = "NimblePanelWarn" })
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = ui.title("Not a module, skipped", #d.unknown)
     for _, id in ipairs(d.unknown) do
-      add("   " .. id)
+      lines[#lines + 1] = { id, hl = "NimblePanelWarn" }
     end
   end
-  return lines, nothing
+  local left = #modules.all() - #d.on - #d.off - #d.stays
+  lines[#lines + 1] = ""
+  lines[#lines + 1] = ui.field("Leaves alone", LABEL_W, ("the other %d modules and every setting"):format(left))
+  return lines
 end
 
-function M.render(ctx)
-  local p = ctx.state.detail and find(ctx, ctx.state.detail)
-  if p then
-    return (details(ctx, p)), { filter = false }
+function M.summary(ctx)
+  for _, p in ipairs((presets(ctx))) do
+    if M.in_use(p) then
+      return p.name .. " in use"
+    end
   end
-  ctx.state.detail = nil
-  return list(ctx)
+  return "no preset in use"
 end
 
-local function back(ctx)
-  local name = ctx.state.detail
-  ctx.state.detail = nil
-  ctx.select(function(item)
-    return item.name == name
-  end)
-end
+M.list_width = 52
+M.render = list
 
-local function apply(ctx)
-  local p = find(ctx, ctx.state.detail)
+local function apply(ctx, item)
+  local p = type(item) == "table" and item.name and find(ctx, item.name)
+  ctx.state.confirm = nil
   if not p then
-    return back(ctx)
+    return
   end
   if M.in_use(p) then
-    back(ctx)
     return ctx.message(p.name .. " is already in use")
   end
   ctx.message("Applying " .. p.name .. "…")
   ctx.redraw()
   local text, level = M.report(p, M.apply(p))
-  back(ctx)
   ctx.message(text, level)
 end
 
-local function nothing_to_do(ctx)
-  local p = find(ctx, ctx.state.detail)
-  return p and M.in_use(p)
+-- Enter asks once: the details ask, a second Enter (or y) applies, Esc or n does not.
+local function ask(ctx, item)
+  local p = type(item) == "table" and item.name and find(ctx, item.name)
+  if not p then
+    return
+  end
+  if ctx.state.confirm == p.name then
+    return apply(ctx, item)
+  end
+  if M.in_use(p) then
+    return ctx.message(p.name .. " is already in use")
+  end
+  ctx.state.confirm = p.name
+  if ctx.narrow then
+    ctx.message(("Apply %s? enter yes, esc no"):format(p.name))
+  end
+end
+
+local function cancel(ctx)
+  ctx.state.confirm = nil
 end
 
 function M.keys(ctx)
-  if ctx.state.detail then
-    return {
-      ["<CR>"] = {
-        desc = function(c)
-          return nothing_to_do(c) and "back" or "apply"
-        end,
-        fn = function(c)
-          if nothing_to_do(c) then
-            return back(c)
-          end
-          apply(c)
-        end,
-        saves = true,
-      },
-      y = { fn = apply, saves = true },
-      n = { fn = back },
-      q = { fn = back },
-      ["<BS>"] = { fn = back },
-      ["<Esc>"] = { desc = "back", fn = back },
-      ["/"] = { fn = function() end },
-    }
-  end
-  local review = {
-    desc = "review and apply",
-    fn = function(c, item)
-      if type(item) == "table" and item.name then
-        c.state.detail = item.name
-      end
-    end,
+  local keys = {
+    ["<CR>"] = { desc = "apply (asks once)", fn = ask, saves = true },
+    ["<Space>"] = { fn = ask, saves = true },
   }
-  return { ["<CR>"] = review, ["<Space>"] = { fn = review.fn } }
+  if ctx.state.confirm then
+    keys["<CR>"].desc = "yes"
+    keys.y = { fn = apply, saves = true }
+    keys.n = { fn = cancel }
+    keys["<Esc>"] = { desc = "no", fn = cancel }
+  end
+  return keys
 end
 
 function M.footer(ctx)
-  if ctx.state.detail then
-    return nothing_to_do(ctx) and { "<CR>" } or { "<CR>", "<Esc>" }
+  if ctx.state.confirm then
+    return { "<CR>", "<Esc>" }
   end
-  return { "<CR>" }
+  return { "<CR>", "/" }
 end
 
 return M

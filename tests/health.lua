@@ -332,41 +332,41 @@ local function line_of(pattern)
   end
 end
 local function footer()
-  return table.concat(vim.tbl_map(function(c)
-    return c[1]
-  end, vim.api.nvim_win_get_config(panel.info().win).footer))
+  return panel.footer()
+end
+local function details_at(pattern)
+  vim.api.nvim_win_set_cursor(panel.info().win, { (line_of(pattern)), 0 })
+  vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
+  return table.concat(panel.details(), "\n")
 end
 
 panel.open("health")
 check("the Health tab opens", panel.info().tab == "health")
-for _, h in ipairs({ "^ TOOLS", "^ PROGRAMS ON YOUR PATH", "^ PLUGIN UPDATES", "^ GONE QUIET", "^ NIMBLE VIM" }) do
-  check("it has the section " .. h:sub(3), line_of(h), table.concat(lines(), "\n"))
+for _, h in ipairs({ "^   TOOLS", "^   PROGRAMS ON YOUR PATH", "^   PLUGIN UPDATES", "^   GONE QUIET", "^   NIMBLE VIM" }) do
+  check("it has the section " .. h:sub(5), line_of(h), table.concat(lines(), "\n"))
 end
-local _, tl = line_of("^ TOOLS")
+local _, tl = line_of("^   TOOLS")
 check("a section heading sums up its rows", tl:find("%d+ installed, %d+ missing"), tl)
 local _, l = line_of("badtool")
-check(
-  "a tool row: name, what to do, status",
-  l and l:match("^   badtool%s+switch on Off by default.*%s+missing$") ~= nil,
-  l
-)
+check("a tool row: name, status", l and l:match("^   badtool%s+missing$") ~= nil, l)
+local d = details_at("badtool")
+check("its details: what it is, what to do", d:find("A tool Mason installs", 1, true) and d:find("switch on Off by default", 1, true), d)
 _, l = line_of("nimble%-no%-such%-program")
-check(
-  "a program row",
-  l and l:match("^   nimble%-no%-such%-program%s+install nimble%-no%-such%-program %- does things.*%s+missing$") ~= nil,
-  l
-)
+check("a program row", l and l:match("^   nimble%-no%-such%-program%s+missing$") ~= nil, l)
+d = details_at("nimble%-no%-such%-program")
+check("its details", d:find("A program on your PATH", 1, true) and d:find("install nimble-no-such-program", 1, true) and d:find("does things", 1, true), d)
 _, l = line_of("%s1 update$")
 check("the update count is shown", l ~= nil, table.concat(lines(), "\n"))
 check(
   "the tab fills in once the history is read",
   vim.wait(5000, function()
-    return line_of("^   old%.nvim%s+On by default%s+%d%d%d%d%-%d%d%-%d%d$") ~= nil
+    return line_of("^   old%.nvim%s+%d%d%d%d%-%d%d%-%d%d$") ~= nil
   end, 20),
   table.concat(lines(), "\n")
 )
 _, l = line_of("^   Neovim .*%sok$")
 check("Neovim's version row", l ~= nil)
+check("the header counts what needs a look", panel.header():find("%d+ things? to look at$"), panel.header())
 local f = footer()
 check("footer offers u and U", f:find("u check updates", 1, true) and f:find("U update all", 1, true), f)
 check("footer offers r", f:find("r check again", 1, true), f)
@@ -432,6 +432,9 @@ package.loaded["mason-registry"] = {
   end,
 }
 panel.press("r")
+check("r says it checked again", panel.footer():find("^Checked again"), panel.footer())
+panel.press("j")
+panel.press("k")
 check("i shows in the footer once a tool can be installed", footer():find("i install", 1, true), footer())
 row = line_of("badtool")
 vim.api.nvim_win_set_cursor(panel.info().win, { row, 0 })
@@ -458,9 +461,16 @@ check(
   "a failed install reads failed, and how to try again",
   vim.wait(1000, function()
     local _, x = line_of("badtool")
-    return x and x:match("^   badtool%s+install failed: i tries again.*failed$") ~= nil
+    return x and x:match("^   badtool%s+failed$") ~= nil
   end, 20),
   table.concat(lines(), "\n")
+)
+vim.api.nvim_win_set_cursor(panel.info().win, { (line_of("badtool")), 0 })
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
+check(
+  "its details say how to try again",
+  table.concat(panel.details(), "\n"):find("install failed: i tries again", 1, true),
+  table.concat(panel.details(), "\n")
 )
 check(
   "and the message says so",
@@ -482,7 +492,7 @@ check(
 panel.filter("old.nvim")
 check(
   "the filter finds a quiet plugin",
-  line_of("old%.nvim") and line_of("^ GONE QUIET") and not line_of("^ TOOLS"),
+  line_of("old%.nvim") and line_of("^   GONE QUIET") and not line_of("^   TOOLS"),
   table.concat(lines(), "\n")
 )
 panel.filter("")

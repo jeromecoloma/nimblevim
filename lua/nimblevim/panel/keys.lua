@@ -187,16 +187,34 @@ function M.rows()
 end
 
 local STATUS_HL = {
-  [""] = nil,
-  ["Neovim's own"] = "NimblePanelDim",
+  [""] = "NimblePanelDim",
   ["replaces a key"] = "NimblePanelLive",
   ["off after restart"] = "NimblePanelPending",
   ["on after restart"] = "NimblePanelPending",
 }
 
--- The description keeps this much room before the modes column is dropped.
-local DESC_MIN = 20
-local MODES_W = 16
+local LABEL_W = 13
+
+-- The tag at the right of a row: its modes unless only normal, and its status.
+local function tag(r)
+  local parts = {}
+  local modes = ui.modes(r.modes)
+  if modes ~= "normal" then
+    parts[#parts + 1] = modes
+  end
+  if r.status ~= "" then
+    parts[#parts + 1] = r.status
+  end
+  return table.concat(parts, " · ")
+end
+
+local function item_of(r)
+  return { id = table.concat({ r.owner, r.lhs, r.raw_desc }, "\n"), owner = r.owner, lhs = r.lhs }
+end
+
+local function label_cell(label)
+  return ui.width(label) < LABEL_W and ui.pad(label, LABEL_W) or (label .. " ")
+end
 
 -- Active keys only, unless ctx.state.all ("a" switches).
 function M.render(ctx)
@@ -204,55 +222,124 @@ function M.render(ctx)
   local rows = ctx.state.all and all or vim.tbl_filter(function(r)
     return r.active
   end, all)
-  local w = ctx.width
-  local specs = {}
-  local mode_w, modes = 0, true
+  local count = {}
   for _, r in ipairs(rows) do
-    mode_w = math.max(mode_w, ui.width(ui.modes(r.modes)))
-    local dim = not r.active
-    specs[#specs + 1] = {
-      r = r,
-      name = r.label,
-      name_hl = dim and "NimblePanelOff" or "NimblePanelKey",
-      detail = function()
-        return {
-          { modes and ui.pad(ui.modes(r.modes), mode_w) .. "  " or "", "NimblePanelDim" },
-          { r.desc, dim and "NimblePanelOff" or nil },
-        }
-      end,
-      state = r.status,
-      state_hl = STATUS_HL[r.status] or (dim and "NimblePanelOff" or "NimblePanelDim"),
-      item = { id = table.concat({ r.owner, r.lhs, r.raw_desc }, "\n"), owner = r.owner, lhs = r.lhs },
-      search = table.concat({ r.label, r.lhs, r.desc, owner_name(r.owner) }, " "),
-    }
+    count[r.owner] = (count[r.owner] or 0) + 1
   end
-  local cols = ui.columns(w, specs)
-  -- The modes column is cut to MODES_W before it is dropped.
-  if cols.detail < mode_w + 2 + DESC_MIN then
-    mode_w = math.min(mode_w, MODES_W)
-  end
-  modes = cols.detail >= mode_w + 2 + DESC_MIN
   local lines, owner = {}, nil
-  for _, spec in ipairs(specs) do
-    local r = spec.r
+  for _, r in ipairs(rows) do
     if r.owner ~= owner then
       owner = r.owner
       local s = states[owner]
-      ui.section(lines, owner_name(owner), s ~= "on" and s or nil, w)
+      local summary = ("%d key%s"):format(count[owner], count[owner] == 1 and "" or "s")
+      if owner == "core" then
+        summary = summary .. ", always on"
+      end
+      ui.section(lines, owner_name(owner), s ~= "on" and s or summary, ctx.width)
     end
-    lines[#lines + 1] = ui.row(w, spec, cols)
+    local dim = not r.active
+    lines[#lines + 1] = {
+      { label_cell(r.label), dim and "NimblePanelOff" or "NimblePanelKey" },
+      { r.desc, dim and "NimblePanelOff" or nil },
+      right = { { tag(r), STATUS_HL[r.status] or "NimblePanelDim" } },
+      item = item_of(r),
+      search = table.concat({ r.label, r.lhs, r.desc, owner_name(r.owner) }, " "),
+    }
   end
   if #lines == 0 then
-    local text = #all > 0 and " No key does anything now: a shows them all" or " No keys are registered"
+    local text = #all > 0 and "No key does anything now: a shows them all" or "No keys are registered"
     lines[1] = { text, hl = "NimblePanelDim" }
   end
   return lines
 end
 
+local WORKS = {
+  [""] = "yes, nothing of yours replaces it",
+  ["replaced by yours"] = "no, a key of yours replaces it",
+  ["not built yet"] = "not built yet",
+  ["not set"] = "no, nothing is behind it",
+  ["off"] = "no, its module is off",
+  ["off after restart"] = "until a restart",
+  ["on after restart"] = "after a restart",
+}
+
+local DETAIL_W = 10
+
+-- The details of a key: what it does, its modes, where it comes from, whether it works.
+function M.details(_, item)
+  if type(item) ~= "table" then
+    return {}
+  end
+  local all, states = M.rows()
+  local r = vim.iter(all):find(function(row)
+    return item_of(row).id == item.id
+  end)
+  if not r then
+    return {}
+  end
+  local lines = {
+    { r.label, hl = "NimblePanelKey" },
+    { r.desc },
+    "",
+    ui.field("Mode", DETAIL_W, ui.modes(r.modes)),
+  }
+  local s = states[r.owner]
+  local from = { { owner_name(r.owner) } }
+  if r.owner ~= "core" and r.owner ~= "user" then
+    local on = vim.startswith(s, "on")
+    local hl = on and "NimblePanelOn" or "NimblePanelDim"
+    vim.list_extend(from, { { "  " .. (on and ui.ON or ui.OFF) .. " ", hl }, { s, hl } })
+  end
+  lines[#lines + 1] = ui.field("From", DETAIL_W, from)
+  local works = WORKS[r.status]
+  if not works and r.status == "replaces a key" then
+    local instead = r.desc:match("%((instead of the .-)%)$")
+    works = instead and ("yes, " .. instead) or "yes"
+  elseif not works then
+    works = "yes, " .. r.status .. " key"
+  end
+  lines[#lines + 1] = ui.field("Works", DETAIL_W, works)
+  local others = vim.tbl_filter(function(o)
+    return o.owner == r.owner and o ~= r
+  end, all)
+  if #others > 0 then
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = ui.title("More from " .. owner_name(r.owner), #others)
+    for _, o in ipairs(others) do
+      lines[#lines + 1] = { { ui.pad(o.label, DETAIL_W), "NimblePanelKey" }, { o.desc } }
+    end
+  end
+  return lines
+end
+
+function M.summary(ctx)
+  return ctx.state.all and "every key, working or not" or "keys that work now"
+end
+
+M.list_width = 80
+M.list_min = 60
+M.placeholder = "type a key or what it does"
+
 M.keys = {
+  ["<CR>"] = {
+    desc = "go to its module",
+    fn = function(ctx, item)
+      if type(item) ~= "table" then
+        return
+      end
+      if not modules.get(item.owner) then
+        return ctx.message(owner_name(item.owner) .. " keys belong to no module")
+      end
+      local owner = item.owner
+      ctx.select(function(it)
+        return it.id == owner
+      end)
+      ctx.switch("modules")
+    end,
+  },
   a = {
     desc = function(ctx)
-      return ctx.state.all and "active only" or "all keys"
+      return ctx.state.all and "only keys that work" or "every key, working or not"
     end,
     fn = function(ctx)
       ctx.state.all = not ctx.state.all
@@ -260,6 +347,6 @@ M.keys = {
     end,
   },
 }
-M.footer = { "a" }
+M.footer = { "<CR>", "a", "/", "[" }
 
 return M

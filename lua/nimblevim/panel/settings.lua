@@ -119,34 +119,18 @@ function M.when(id, key, snap)
   return "in use"
 end
 
-local WHEN_HL = {
-  ["in use"] = "NimblePanelOn",
-  ["after restart"] = "NimblePanelPending",
-  ["off"] = "NimblePanelOff",
-}
-
 local function shown_value(s, value)
   return M.show(value), vim.deep_equal(value, s.def.default) and "  (default)" or ""
 end
 
-local function row(group, s, value, when, value_w)
-  local shown, tail = shown_value(s, value)
+local function row(group, s, value, when)
+  local shown = M.show(value)
   local label = M.label(s.key, s.def)
   local desc = type(s.def.desc) == "string" and s.def.desc or ""
-  if not (s.def.apply or s.def.live) then
-    desc = desc .. (desc ~= "" and "; " or "") .. "a change needs a restart"
-  end
-  local gap = string.rep(" ", math.max(0, value_w - ui.width(shown .. tail)))
+  local hl = when == "off" and "NimblePanelDim" or when == "after restart" and "NimblePanelPending" or "NimblePanelValue"
   return {
-    name = label,
-    name_hl = when == "off" and "NimblePanelDim" or nil,
-    detail = {
-      { shown, "NimblePanelKey" },
-      { tail .. gap, "NimblePanelDim" },
-      { desc ~= "" and "  " .. desc or "", "NimblePanelDim" },
-    },
-    state = when,
-    state_hl = WHEN_HL[when],
+    { label, when == "off" and "NimblePanelDim" or nil },
+    right = { { shown, hl } },
     item = { id = group.id .. ":" .. s.key, module = group.id, key = s.key },
     search = table.concat({ label, s.key, group.name, group.id, shown, desc }, " "),
   }
@@ -168,23 +152,85 @@ function M.render(ctx)
       ctx.message(name_of(ctx.arg) .. " has no settings")
     end
   end
-  local value_w = 0
-  for _, g in ipairs(groups) do
-    local values = M.values(g.id)
-    for _, s in ipairs(g.settings) do
-      local shown, tail = shown_value(s, values[s.key])
-      value_w = math.max(value_w, ui.width(shown .. tail))
-    end
-  end
   local lines = {}
   for _, g in ipairs(groups) do
-    ui.section(lines, g.name, not running(g.id, snap) and "off" or nil, ctx.width)
+    ui.section(lines, g.name, not running(g.id, snap) and "module is off" or nil, ctx.width)
     local values = M.values(g.id)
     for _, s in ipairs(g.settings) do
-      lines[#lines + 1] = { row = row(g, s, values[s.key], M.when(g.id, s.key, snap), value_w) }
+      lines[#lines + 1] = row(g, s, values[s.key], M.when(g.id, s.key, snap))
     end
   end
-  return ui.rows(ctx.width, lines)
+  return lines
+end
+
+local LABEL_W = 14
+
+-- The details of a setting: what it does, its choices, when a change takes effect, where it is
+-- saved.
+function M.details(_, item)
+  if type(item) ~= "table" or not item.key then
+    return {}
+  end
+  local def = def_of(item.module, item.key)
+  if not def then
+    return {}
+  end
+  local value = M.values(item.module)[item.key]
+  local lines = { { M.label(item.key, def), hl = "NimblePanelHeading" } }
+  if type(def.desc) == "string" and def.desc ~= "" then
+    lines[#lines + 1] = { def.desc, hl = "NimblePanelDim" }
+  end
+  lines[#lines + 1] = ""
+  local kind = M.kind(def)
+  local choices = kind == "cycle" and def.choices or kind == "flip" and { true, false } or nil
+  if choices then
+    lines[#lines + 1] = { "Choices", hl = "NimblePanelHeading" }
+    for _, choice in ipairs(choices) do
+      local chosen = vim.deep_equal(choice, value)
+      local notes = {}
+      if chosen then
+        notes[#notes + 1] = "in use"
+      end
+      if vim.deep_equal(choice, def.default) then
+        notes[#notes + 1] = "the default"
+      end
+      lines[#lines + 1] = {
+        { (chosen and ui.ON or ui.OFF) .. " ", chosen and "NimblePanelChosen" or "NimblePanelDim" },
+        { ui.pad(M.show(choice), LABEL_W), chosen and "NimblePanelHeading" or nil },
+        { table.concat(notes, " · "), "NimblePanelDim" },
+      }
+    end
+  else
+    local shown, tail = shown_value({ def = def }, value)
+    lines[#lines + 1] = ui.field("Value", LABEL_W, { { shown, "NimblePanelValue" }, { tail, "NimblePanelDim" } })
+    if kind then
+      lines[#lines + 1] = ui.field("", LABEL_W, "enter types a new value", "NimblePanelDim")
+    end
+  end
+  lines[#lines + 1] = ""
+  local effect = (def.apply or def.live) and "at once" or "after a restart"
+  if not running(item.module) then
+    effect = "when " .. name_of(item.module) .. " is switched on"
+  elseif M.when(item.module, item.key) == "after restart" then
+    effect = "after a restart, R restarts"
+  end
+  lines[#lines + 1] = ui.field("Takes effect", LABEL_W, effect)
+  lines[#lines + 1] = ui.field("Saved in", LABEL_W, ("nimble.json, under settings.%s.%s"):format(item.module, item.key))
+  return lines
+end
+
+-- "everything at its default" or how many settings nimble.json changes.
+function M.summary()
+  local changed = 0
+  for _, g in ipairs(M.groups()) do
+    local values = M.values(g.id)
+    for _, s in ipairs(g.settings) do
+      if not vim.deep_equal(values[s.key], s.def.default) then
+        changed = changed + 1
+      end
+    end
+  end
+  return changed == 0 and "everything at its default" or ("%d changed"):format(changed)
 end
 
 -- Saves value, puts it into effect when the setting allows, and says in the message when it applies.
@@ -293,34 +339,22 @@ function M.reset(ctx, item)
   M.set(ctx, it.module, it.key, vim.deepcopy(def.default))
 end
 
-local function changeable(ctx)
-  local it, def = selected(ctx.item())
-  return it and M.kind(def) ~= nil
-end
-
-local function differs(ctx)
-  local it, def = selected(ctx.item())
-  return it and not vim.deep_equal(M.values(it.module)[it.key], def.default)
-end
+local CHANGE = { cycle = "next choice", flip = "switch", number = "type a value", text = "type a value" }
 
 M.keys = {
   ["<Space>"] = {
     desc = function(ctx)
-      return changeable(ctx) and "change" or nil
+      local it, def = selected(ctx.item())
+      return it and CHANGE[M.kind(def)] or nil
     end,
     fn = M.change,
     saves = true,
   },
   ["<CR>"] = { fn = M.change, saves = true },
-  d = {
-    desc = function(ctx)
-      return differs(ctx) and "default" or nil
-    end,
-    fn = M.reset,
-    saves = true,
-  },
+  d = { desc = "default", fn = M.reset, saves = true },
 }
 
-M.footer = { "<Space>", "d" }
+M.footer = { "<Space>", "d", "/", "[" }
+M.list_width = 52
 
 return M
