@@ -151,8 +151,34 @@ local function preview_options(win, shape)
     vim.wo[win].numberwidth = 1
     vim.wo[win].cursorline = true
     vim.wo[win].statuscolumn = "%4{v:virtnum == 0 ? v:lnum : ''}   "
+    vim.w[win].nimble_match_third = true
   end
   vim.wo[win].winhighlight = "Normal:TelescopePreviewNormal"
+end
+
+-- The stacked preview shows the match a third of the way down (the sixth of fifteen rows, as
+-- drawn), where Telescope centres it.
+function M.place_match(win)
+  if not (valid_win(win) and vim.w[win].nimble_match_third) then
+    return
+  end
+  local row = vim.api.nvim_win_get_cursor(win)[1]
+  local above = math.floor(vim.api.nvim_win_get_height(win) / 3)
+  vim.api.nvim_win_call(win, function()
+    vim.fn.winrestview({ topline = math.max(1, row - above) })
+  end)
+end
+
+-- Telescope's buffer_previewer_maker, with the match placed after Telescope has moved to it.
+function M.previewer_maker(path, bufnr, opts)
+  local done = opts.callback
+  if done and opts.winid then
+    opts.callback = function(buf)
+      done(buf)
+      M.place_match(opts.winid)
+    end
+  end
+  require("telescope.previewers").buffer_previewer_maker(path, bufnr, opts)
 end
 
 -- The last cell of the rule under the list pane: the frame draws its rule as wide as its text.

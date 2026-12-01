@@ -81,6 +81,7 @@ function M.opts()
     defaults = {
       create_layout = picker.create(),
       get_status_text = picker.status,
+      buffer_previewer_maker = picker.previewer_maker,
       path_display = { truncate = 1 },
       prompt_prefix = "  >  ",
       selection_caret = "▎ ",
