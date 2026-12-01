@@ -93,10 +93,20 @@ do
   check("the band stays global", vim.go.cursorline)
   vim.cmd("wincmd l")
   check("the band follows the cursor", vim.wo[right].cursorline and not vim.wo[left].cursorline)
-  vim.api.nvim_set_option_value("cursorline", true, { scope = "local", win = left })
-  local _, nc_hl = column(5, left)
-  check("a band left in a window that is not current: no leaf number", nc_hl == "NimbleGutterNrNC", nc_hl)
+  -- A sidebar opens as a new split that shows the file for a moment, then takes it over.
+  local side = vim.api.nvim_create_buf(false, true)
+  vim.cmd("topleft vsplit")
+  vim.api.nvim_win_set_buf(0, side)
+  check(
+    "a sidebar that takes over its split leaves the band in the file's window",
+    vim.wo[right].cursorline and not vim.wo[left].cursorline,
+    tostring(vim.wo[left].cursorline)
+  )
+  check("which counts as the file's window", require("nimblevim.ui.band").file_win() == right)
+  local _, nc_hl = column(5, right)
+  check("with the leaf number while the sidebar has focus, as drawn", nc_hl == "CursorLineNr", nc_hl)
   vim.cmd("only")
+  vim.api.nvim_buf_delete(side, { force = true })
 
   vim.wo.relativenumber = false
   check("without relative numbers: plain line numbers", (column(104)):match("^%s*(%d+) ") == "104")

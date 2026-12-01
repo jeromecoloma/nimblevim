@@ -26,8 +26,6 @@ function M.groups(p)
     CursorLineNr = { fg = p.leaf, bg = p.band, bold = true },
     CursorLineFold = { fg = p.muted3, bg = p.band },
     CursorLineSign = { fg = p.muted3, bg = p.band },
-    -- The cursor line's number in a window that is not the current one.
-    NimbleGutterNrNC = { fg = p.fg, bg = p.band, nocombine = true },
     LineNr = { fg = p.gutter },
     LineNrAbove = { fg = p.gutter },
     LineNrBelow = { fg = p.gutter },
@@ -443,7 +441,6 @@ end
 -- Default links for the shared groups above, so they still show under tokyonight. They are set
 -- before the scheme's own colours: a default link given to a group that already has colours is lost.
 M.links = {
-  NimbleGutterNrNC = "LineNr",
   NimbleHunkAdd = "DiffAdd",
   NimbleHunkDelete = "DiffDelete",
   NimbleSearchCount = "Comment",
