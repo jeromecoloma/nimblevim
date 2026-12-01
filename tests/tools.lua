@@ -89,6 +89,10 @@ check("falls back to the language server", conform and conform.opts.default_form
 local completion = specs("editor.completion")
 check("nvim-cmp loads in Insert mode", completion["hrsh7th/nvim-cmp"].event == "InsertEnter")
 check("LuaSnip is a dependency", vim.list_contains(completion["hrsh7th/nvim-cmp"].dependencies, "L3MON4D3/LuaSnip"))
+check(
+  "no icons in the menu",
+  not vim.list_contains(completion["hrsh7th/nvim-cmp"].dependencies, "onsails/lspkind.nvim")
+)
 check("capabilities only when editor.lsp is on", completion["neovim/nvim-lspconfig"].optional == true)
 
 for _, id in ipairs({ "editor.lsp", "editor.format" }) do

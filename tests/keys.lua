@@ -152,7 +152,7 @@ check("every core key is accepted", #keys.list("core") == core_rows, #keys.list(
 p = keys.clashes({ "core" })
 check("core keys do not clash", #p == 0, vim.inspect(p))
 
-for _, lhs in ipairs({ "grr", "gri", "gra", "grn", "grt", "[d", "]d" }) do
+for _, lhs in ipairs({ "grr", "gri", "gra", "grn", "grt" }) do
   check("builtin " .. lhs .. " is a Neovim default", vim.fn.maparg(lhs, "n") ~= "")
 end
 

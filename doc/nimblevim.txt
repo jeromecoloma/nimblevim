@@ -21,8 +21,8 @@ CONTENTS                                                  *nimblevim-contents*
 Nimble Vim is a Neovim setup built on plain lazy.nvim. Its keys are flat:
 one or two keys after Space or comma, no menus to walk through. Most
 features are modules you switch on and off in a panel. The defaults are
-lean: diagnostic text beside the line is off, format on save is off, and
-indent is 2 spaces.
+lean: diagnostic text shows beside the cursor's line only, format on save
+is off, and indent is 2 spaces.
 
 It comes in two parts:
 

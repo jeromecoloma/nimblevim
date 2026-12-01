@@ -1,6 +1,6 @@
 # Nimble Vim
 
-Nimble Vim is a Neovim setup with flat shortcuts: one or two keys after Space or comma, no menus to walk through. Diagnostic text beside the line is off, format on save is off, and indent is 2 spaces. Most features are modules that you switch on and off in a panel (`,m`). It is built on plain lazy.nvim, with no LazyVim underneath.
+Nimble Vim is a Neovim setup with flat shortcuts: one or two keys after Space or comma, no menus to walk through. Diagnostic text shows beside the cursor's line only, format on save is off, and indent is 2 spaces. Most features are modules that you switch on and off in a panel (`,m`). It is built on plain lazy.nvim, with no LazyVim underneath.
 
 It comes in two folders: this plugin (`nimblevim`) and a starter config (`nimblevim-starter`) that loads it and holds your own settings.
 
@@ -225,10 +225,10 @@ The `Option` keys are for a US Mac keyboard and are set on macOS only (see [Trou
 | `space rn` | normal | Rename | `editor.lsp` |
 | `grn` | normal | Rename (Neovim's own) | `core` |
 | `grt` | normal | Type definition (Neovim's own) | `core` |
-| `K` | normal | Hover docs (Neovim's own) | `core` |
+| `K` | normal | Hover docs in a box under the line (again: go into it) | `core` |
 | `space d` | normal | Show the diagnostic in a popup (`Esc` closes it) | `core` |
-| `[d` | normal | Previous diagnostic (Neovim's own) | `core` |
-| `]d` | normal | Next diagnostic (Neovim's own) | `core` |
+| `[d` | normal | Previous diagnostic, in its popup | `core` |
+| `]d` | normal | Next diagnostic, in its popup | `core` |
 | `space f` | normal, visual | Format | `editor.format` |
 | `space lr` | normal | Restart the language server | `editor.lsp` |
 | `gf` | normal | Go to file, or to the Laravel view, route, component or config under the cursor (set by blade-nav, in Laravel projects) | `lang.php` |
@@ -308,7 +308,7 @@ nvim-surround's own keys, marked "surround's own" in the Keys tab. After the key
 
 ### Completion
 
-nvim-cmp sets these keys; Nimble Vim chooses what they do. The menu opens as you type. Where none of the below applies, `tab` and `Shift-tab` work as usual.
+nvim-cmp sets these keys; Nimble Vim chooses what they do. The menu opens as you type, with the selected item's details in a box beside it. Where none of the below applies, `tab` and `Shift-tab` work as usual.
 
 | Key | Mode | What it does | Module |
 | --- | --- | --- | --- |

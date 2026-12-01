@@ -58,6 +58,27 @@ local function insert(keys, steps)
   t.check("insert steps ran", failed == nil, failed)
 end
 
+-- The menu window, its first row, and the key row window under it.
+local function look()
+  local view = cmp().core.view.custom_entries_view
+  local win = view.entries_win.win
+  local out = {}
+  if win and vim.api.nvim_win_is_valid(win) then
+    local config = vim.api.nvim_win_get_config(win)
+    out.border = config.border
+    out.first = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, 1, false)[1]
+    out.menu_bottom = vim.api.nvim_win_get_position(win)[1] + config.height + 1
+    out.selected = vim.wo[win].cursorline
+  end
+  for _, w in ipairs(vim.api.nvim_list_wins()) do
+    local lines = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(w), 0, -1, false)
+    if w ~= win and vim.api.nvim_win_get_config(w).relative ~= "" and (lines[2] or ""):find("next", 1, true) then
+      out.keys, out.keys_row = lines[2], vim.api.nvim_win_get_position(w)[1]
+    end
+  end
+  return out
+end
+
 local words = t.edit(dir .. "/words.txt")
 vim.api.nvim_buf_set_lines(words, 0, -1, false, { "hello_world", "" })
 vim.api.nvim_win_set_cursor(0, { 2, 0 })
@@ -88,6 +109,7 @@ insert("i", {
     end,
     run = function()
       seen.menu = true
+      seen.look = look()
       return "<Tab>"
     end,
   },
@@ -98,6 +120,7 @@ insert("i", {
     end,
     run = function()
       seen.tab = true
+      seen.selected = look().selected
       return "<S-Tab>"
     end,
   },
@@ -120,6 +143,7 @@ insert("i", {
       return not cmp().visible()
     end,
     run = function()
+      seen.closed = look()
       return "<Tab>"
     end,
   },
@@ -145,6 +169,21 @@ t.check("the completion menu opens in Insert mode", seen.menu)
 t.check("Tab selects the next item", seen.tab)
 t.check("Shift-Tab selects the previous one", seen.stab)
 t.check("Tab after a word with the menu closed opens it", seen.reopen)
+local l = seen.look or {}
+t.check(
+  "the menu: a rounded border with no bottom edge",
+  vim.deep_equal(l.border, { "╭", "─", "╮", "│", "", "", "", "│" }),
+  vim.inspect(l.border)
+)
+t.check(
+  "no icon, no source: the label, then the kind as a word",
+  l.first and l.first:match("^ hello_world%s+text%s*$"),
+  l.first
+)
+t.check("a key row under the menu", l.keys and l.keys:find("tab next   enter accept", 1, true), l.keys)
+t.check("right under it", l.keys_row == l.menu_bottom, vim.inspect(l))
+t.check("the selected row is marked", seen.selected == true)
+t.check("the key row closes with the menu", seen.closed and seen.closed.keys == nil, vim.inspect(seen.closed))
 t.check("nvim-cmp loaded on InsertEnter", require("lazy.core.config").plugins["nvim-cmp"]._.loaded ~= nil)
 
 local php = vim.api.nvim_get_runtime_file("snippets/php.snippets", true)
