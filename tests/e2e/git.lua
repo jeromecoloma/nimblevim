@@ -207,7 +207,7 @@ t.check(
 vim.api.nvim_buf_set_lines(buf, 5, 6, false, { "six" })
 close_floats()
 
--- Who changed the cursor's line, after it, in muted italics.
+-- Who changed the cursor's line, after it, in muted italics, while the change preview is open.
 local function blame()
   for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })) do
     local vt = m[4].virt_text
@@ -219,10 +219,18 @@ end
 vim.api.nvim_win_set_cursor(0, { 4, 0 })
 vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
 t.check(
-  "an uncommitted line says so",
+  "no blame after the line by itself",
+  not t.wait(1500, function()
+    return blame() ~= nil
+  end),
+  vim.inspect({ blame() })
+)
+t.keys("gp")
+t.check(
+  "with the preview open, an uncommitted line says so",
   t.wait(5000, function()
     local row, text = blame()
-    return row == 4 and text == "    you, not committed yet"
+    return preview() ~= nil and row == 4 and text == "    you, not committed yet"
   end),
   vim.inspect({ blame() })
 )
@@ -231,16 +239,25 @@ t.check(
   t.hex("GitSignsCurrentLineBlame") == "#8c99ae"
     and vim.api.nvim_get_hl(0, { name = "GitSignsCurrentLineBlame", link = false }).italic
 )
+t.keys("<Esc>")
+t.check(
+  "closing the preview takes it away",
+  t.wait(3000, function()
+    return preview() == nil and blame() == nil
+  end),
+  vim.inspect({ blame() })
+)
 vim.api.nvim_win_set_cursor(0, { 2, 0 })
 vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
 t.check(
   "a committed line names who and when",
   t.wait(5000, function()
-    local row, text = blame()
-    return row == 2 and text:find("^    Nimble Test, .+ %- first$") ~= nil
+    return vim.b[buf].gitsigns_blame_line_dict ~= nil
+      and vim.b[buf].gitsigns_blame_line:find("^    Nimble Test, .+ %- first$") ~= nil
   end),
-  vim.inspect({ blame() })
+  vim.b[buf].gitsigns_blame_line
 )
+t.check("and gitsigns draws nothing", blame() == nil, vim.inspect({ blame() }))
 
 vim.api.nvim_win_set_cursor(0, { 2, 0 })
 t.keys("gb")
