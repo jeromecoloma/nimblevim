@@ -101,7 +101,9 @@ end
 -- The highlight groups at a cell of the frame (0-based row and column in bytes).
 local function frame_groups(row, col)
   local out = {}
-  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(panel.info().frame_buf, -1, { row, 0 }, { row, -1 }, { details = true })) do
+  for _, m in
+    ipairs(vim.api.nvim_buf_get_extmarks(panel.info().frame_buf, -1, { row, 0 }, { row, -1 }, { details = true }))
+  do
     if m[3] <= col and col < (m[4].end_col or m[3]) then
       out[#out + 1] = m[4].hl_group
     end
@@ -152,7 +154,14 @@ local head = vim.api.nvim_buf_get_lines(info.frame_buf, 1, 2, false)[1]
 local chip = head:find(" 1 Modules ", 1, true)
 check("the tab shown is a chip", vim.list_contains(frame_groups(1, chip), "NimblePanelTabActive"), head)
 local foot = panel.footer()
-for _, hint in ipairs({ "space toggle", "s settings", "d default", "/ filter", "[ ] group", "Ctrl-d Ctrl-u scroll details" }) do
+for _, hint in ipairs({
+  "space toggle",
+  "s settings",
+  "d default",
+  "/ filter",
+  "[ ] group",
+  "Ctrl-d Ctrl-u scroll details",
+}) do
   check("footer lists " .. hint, foot:find(hint, 1, true) ~= nil, foot)
 end
 check("help and close sit at the right", foot:match("%s%s%s%? help   q close$") ~= nil, foot)
@@ -222,7 +231,11 @@ if mac then
     details()
   )
 else
-  check("off a Mac the Option keys details say it maps nothing", details():find("Mac only: maps nothing", 1, true), details())
+  check(
+    "off a Mac the Option keys details say it maps nothing",
+    details():find("Mac only: maps nothing", 1, true),
+    details()
+  )
 end
 on_row("Floating terminal")
 check(
@@ -236,12 +249,12 @@ local function state_ends()
   local width = config().width
   for _, mod in ipairs(require("nimblevim.modules").all()) do
     local _, l = row_of(mod.name)
-    local st = restart.module_state(mod.id)
+    local st = (require("nimblevim.panel.modules").short[restart.module_state(mod.id)] or {})[1]
     if not l then
       return false, mod.name .. " is not shown"
-    elseif st == "on" and l ~= "   ● " .. mod.name then
+    elseif not st and l ~= "   ● " .. mod.name then
       return false, l
-    elseif st ~= "on" and (not vim.endswith(l, "  " .. st) or vim.fn.strdisplaywidth(l) ~= width - 2) then
+    elseif st and (not vim.endswith(l, "  " .. st) or vim.fn.strdisplaywidth(l) ~= width - 2) then
       return false, l
     end
   end
@@ -264,7 +277,9 @@ panel.press("<Space>")
 check("Space switches an off module on", json().modules["fixture.plain"] == true, vim.inspect(json()))
 check("and says so", panel.info().message == "Plain keys is on", panel.info().message)
 local _, plain = row_of("Plain keys")
-check("its row reads on, live", plain:match("^   ● Plain keys .*on, live$") ~= nil, plain)
+check("its row reads on, nothing more", plain == "   ● Plain keys", plain)
+check("its state is on, live", restart.module_state("fixture.plain") == "on, live")
+check("the details say on, live", panel.details()[1]:match("● on, live$") ~= nil, details())
 check("its key is set", vim.fn.maparg(" zp", "n") ~= "")
 check("the cursor stays on the row", vim.api.nvim_get_current_line() == plain)
 
@@ -291,7 +306,8 @@ check(
 )
 check("its key is still set", vim.fn.maparg(" zp", "n") ~= "")
 _, plain = row_of("Plain keys")
-check("its row reads off after restart", plain:match("^   ○ Plain keys .*off after restart$") ~= nil, plain)
+check("its row reads a ring and restart", plain:match("^   ○ Plain keys%s+restart$") ~= nil, plain)
+check("the details say off after restart", panel.details()[1]:match("○ off after restart$") ~= nil, details())
 check(
   "the message says so",
   (panel.info().message or ""):find("off after restart", 1, true) ~= nil,
@@ -319,7 +335,11 @@ restart.set_code(nil)
 panel.press("<Space>")
 check("Space again keeps it on", json().off_after_restart == nil and json().modules["fixture.plain"] == true)
 _, plain = row_of("Plain keys")
-check("its row reads on, live again", plain:match("on, live$") ~= nil, plain)
+check(
+  "its row reads on again",
+  plain == "   ● Plain keys" and restart.module_state("fixture.plain") == "on, live",
+  plain
+)
 next_key()
 foot = panel.footer()
 check("d default is offered", foot:find("d default", 1, true) ~= nil, foot)
@@ -345,7 +365,7 @@ check(
   panel.info().message
 )
 local _, off = row_of("Off by default")
-check("its row reads on after restart", off:match("on after restart$") ~= nil, off)
+check("its row reads a dot and restart", off:match("^   ● Off by default%s+restart$") ~= nil, off)
 next_key()
 foot = panel.footer()
 check(
@@ -361,7 +381,7 @@ check(
   panel.info().message
 )
 local _, extra = row_of("Extra")
-check("its row reads on, live", extra:match("on, live$") ~= nil, extra)
+check("its row reads on", extra == "   ● Extra", extra)
 
 -- Restart refuses plainly when it cannot be done.
 panel.press("R")
@@ -480,7 +500,11 @@ local function key_row(label, desc)
   end
 end
 local _, dup = key_row(",v", "Duplicate the line")
-check("a key row has key and description, no mode for normal", dup and dup:match("^   ,v%s+Duplicate the line$") ~= nil, dup)
+check(
+  "a key row has key and description, no mode for normal",
+  dup and dup:match("^   ,v%s+Duplicate the line$") ~= nil,
+  dup
+)
 local _, dup_x = key_row(",v", "Duplicate the selection")
 check("other modes show at the right", dup_x and dup_x:match("Duplicate the selection%s+visual$") ~= nil, dup_x)
 foot = panel.footer()
@@ -534,7 +558,11 @@ check("an off module's heading is left out too", find("   PYTHON REPL") == nil)
 panel.press("a")
 next_key()
 foot = panel.footer()
-check("a shows every key, and the footer offers a only keys that work", foot:find("a only keys that work", 1, true) ~= nil, foot)
+check(
+  "a shows every key, and the footer offers a only keys that work",
+  foot:find("a only keys that work", 1, true) ~= nil,
+  foot
+)
 check("the header says so", vim.endswith(panel.header(), "every key, working or not"), panel.header())
 local _, core_h = key_row("H", "Toggle search highlight")
 check("a Nimble key you replaced says so", core_h and core_h:match("replaced by yours$") ~= nil, core_h)
@@ -596,7 +624,9 @@ check(
 check("the divider runs down the body", vim.fn.strcharpart(frame_lines[10], 53, 1) == "│", frame_lines[10])
 check(
   "the corners are round",
-  vim.startswith(frame_lines[1], "╭") and vim.endswith(frame_lines[1], "╮") and vim.startswith(frame_lines[#frame_lines], "╰"),
+  vim.startswith(frame_lines[1], "╭")
+    and vim.endswith(frame_lines[1], "╮")
+    and vim.startswith(frame_lines[#frame_lines], "╰"),
   frame_lines[1]
 )
 local more_row = frame_lines[L.list + L.list_rows + 1]
@@ -611,7 +641,13 @@ local more_after = vim.api.nvim_buf_get_lines(info.frame_buf, L.list + L.list_ro
 check("at the end nothing more", not more_after:find("more", 1, true), more_after)
 panel.press("gg")
 check("gg goes back to the first module", vim.api.nvim_get_current_line() == "   ● Finder")
-local sel = vim.api.nvim_buf_get_extmarks(info.buf, vim.api.nvim_create_namespace("nimblevim.panel.sel"), 0, -1, { details = true })
+local sel = vim.api.nvim_buf_get_extmarks(
+  info.buf,
+  vim.api.nvim_create_namespace("nimblevim.panel.sel"),
+  0,
+  -1,
+  { details = true }
+)
 local sel_groups = {}
 for _, m in ipairs(sel) do
   sel_groups[#sel_groups + 1] = m[4].hl_group
@@ -621,14 +657,28 @@ check(
   #sel > 0 and sel[1][2] == 1 and vim.list_contains(sel_groups, "NimblePanelSel"),
   vim.inspect(sel)
 )
-check("the selected row is on the selection colour", vim.wo[info.win].winhighlight:find("CursorLine:NimblePanelCursorLine", 1, true) ~= nil)
+check(
+  "the selected row is on the selection colour",
+  vim.wo[info.win].winhighlight:find("CursorLine:NimblePanelCursorLine", 1, true) ~= nil
+)
 panel.press("]")
-check("] goes to the next group", vim.api.nvim_get_current_line():find("PHP / Laravel / Blade", 1, true) ~= nil, vim.api.nvim_get_current_line())
+check(
+  "] goes to the next group",
+  vim.api.nvim_get_current_line():find("PHP / Laravel / Blade", 1, true) ~= nil,
+  vim.api.nvim_get_current_line()
+)
 panel.press("j")
 panel.press("[")
-check("[ goes back to the start of the group", vim.api.nvim_get_current_line():find("PHP / Laravel / Blade", 1, true) ~= nil)
+check(
+  "[ goes back to the start of the group",
+  vim.api.nvim_get_current_line():find("PHP / Laravel / Blade", 1, true) ~= nil
+)
 panel.press("[")
-check("and again to the group before", vim.api.nvim_get_current_line() == "   ● Finder", vim.api.nvim_get_current_line())
+check(
+  "and again to the group before",
+  vim.api.nvim_get_current_line() == "   ● Finder",
+  vim.api.nvim_get_current_line()
+)
 vim.o.lines = 20
 vim.api.nvim_exec_autocmds("VimResized", {})
 on_row("PHP / Laravel / Blade")
@@ -642,9 +692,17 @@ vim.o.lines = 45
 vim.api.nvim_exec_autocmds("VimResized", {})
 panel.press("?")
 check("? shows the help in the details", panel.details()[1] == "Keys in Modules", details())
-check("the help lists the tab's keys and the frame's", details():find("space%s+toggle") and details():find("%[ %]%s+previous, next group"), details())
+check(
+  "the help lists the tab's keys and the frame's",
+  details():find("space%s+toggle") and details():find("%[ %]%s+previous, next group"),
+  details()
+)
 panel.press("<Esc>")
-check("Esc closes the help first", panel.is_open() and panel.details()[1]:find("PHP / Laravel / Blade", 1, true) == 1, details())
+check(
+  "Esc closes the help first",
+  panel.is_open() and panel.details()[1]:find("PHP / Laravel / Blade", 1, true) == 1,
+  details()
+)
 
 -- Narrow: one column, Enter opens the details under the row.
 vim.o.columns = 100
@@ -653,23 +711,38 @@ info = panel.info()
 check("below the breakpoint the panel is narrow", info.narrow and config().width == frame_config().width - 2)
 check("the details window hides", vim.api.nvim_win_get_config(info.details).hide == true)
 foot = panel.footer()
-check("the narrow footer offers enter open/close", foot:find("enter open/close", 1, true) and not foot:find("Ctrl-d", 1, true), foot)
+check(
+  "the narrow footer offers enter open/close",
+  foot:find("enter open/close", 1, true) and not foot:find("Ctrl-d", 1, true),
+  foot
+)
 local _, syn = row_of("Syntax and text objects")
 check("a row shows its key count at the right", syn and syn:match("  %d+ keys$") ~= nil, syn)
 on_row("Finder")
 panel.press("<CR>")
 local _, open_row = row_of("Finder")
-check("Enter opens the details under the row", open_row:match("▾$") ~= nil and panel.details()[1] == "editor.finder · on by default", details())
+check(
+  "Enter opens the details under the row",
+  open_row:match("▾$") ~= nil and panel.details()[1] == "editor.finder · on by default",
+  details()
+)
 local first_block = vim.fn.line(".", info.win) + 1
 check("the block is indented 6", lines()[first_block]:match("^      editor%.finder") ~= nil, lines()[first_block])
 check(
   "the block is on its own colour",
-  #vim.tbl_filter(function(m)
-    return m[4].hl_group == "NimblePanelOpen"
-  end, vim.api.nvim_buf_get_extmarks(info.buf, -1, { first_block - 1, 0 }, { first_block - 1, -1 }, { details = true })) == 1
+  #vim.tbl_filter(
+      function(m)
+        return m[4].hl_group == "NimblePanelOpen"
+      end,
+      vim.api.nvim_buf_get_extmarks(info.buf, -1, { first_block - 1, 0 }, { first_block - 1, -1 }, { details = true })
+    ) == 1
 )
 panel.press("j")
-check("j skips the block", vim.api.nvim_get_current_line():find("File tree", 1, true) ~= nil, vim.api.nvim_get_current_line())
+check(
+  "j skips the block",
+  vim.api.nvim_get_current_line():find("File tree", 1, true) ~= nil,
+  vim.api.nvim_get_current_line()
+)
 panel.press("k")
 panel.press("<CR>")
 check("Enter again closes it", #panel.details() == 0 and not select(2, row_of("Finder")):find("▾", 1, true))

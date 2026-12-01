@@ -61,7 +61,8 @@ local function open()
 end
 local function row_of(name)
   for i, line in ipairs(panel.lines()) do
-    if line:match("^ %[[ x]%] " .. vim.pesc(name) .. "  ") then
+    local rest = line:match("^   ● (.*)$") or line:match("^   ○ (.*)$")
+    if rest and (rest == name or vim.startswith(rest, name .. "  ")) then
       return i, line
     end
   end
@@ -173,7 +174,7 @@ local function keys_tab(mod)
   local lines = panel.lines()
   local head
   for i, line in ipairs(lines) do
-    if line:match("^ " .. vim.pesc(mod.name:upper()) .. "  ") or line == " " .. mod.name:upper() then
+    if line:match("^   " .. vim.pesc(mod.name:upper()) .. "  ") or line == "   " .. mod.name:upper() then
       head = i
       break
     end
@@ -204,9 +205,14 @@ for _, id in ipairs(vim.list_extend(first, rest)) do
   vim.v.errmsg = ""
   if modules.running(id) then
     pulled[#pulled + 1] = id
-    t.check(name .. " was pulled in by an earlier module's needs", line:match(" on, live$") ~= nil, line)
+    t.check(
+      name .. " was pulled in by an earlier module's needs",
+      line:match("^   ● " .. vim.pesc(name) .. "[%d keys]*$")
+        and require("nimblevim.panel.restart").module_state(id) == "on, live",
+      line
+    )
   else
-    t.check(name .. " reads off", line:match("^ %[ %] .* off$") ~= nil, line)
+    t.check(name .. " reads off", line:match("^   ○ .*%soff$") ~= nil, line)
     vim.api.nvim_win_set_cursor(panel.info().win, { i, 0 })
     t.keys(" ")
     local closed = not panel.is_open()
@@ -217,7 +223,13 @@ for _, id in ipairs(vim.list_extend(first, rest)) do
   end
   t.check(name .. " is running", modules.running(id))
   _, line = row_of(name)
-  t.check(name .. ": its row reads on, live", line and line:match("^ %[x%] .* on, live$") ~= nil, line)
+  t.check(
+    name .. ": its row reads on, live",
+    line
+      and line:match("^   ● " .. vim.pesc(name) .. "[%d keys]*$")
+      and require("nimblevim.panel.restart").module_state(id) == "on, live",
+    line or vim.inspect(panel.lines())
+  )
 
   local plugins, missing = plugins_of(mod)
   t.check(name .. ": lazy.nvim knows every plugin it names", #missing == 0, table.concat(missing, ", "))

@@ -136,14 +136,23 @@ end
 
 -- "● Finder" with the state at the right when it is not plain on. Narrow: the key count there, or
 -- "▾" on the row whose details are open.
+-- The state as the list shows it, short enough to leave the longest name whole: the dot already
+-- says on or off, the details say the rest. Nothing for a module that is simply on.
+M.short = {
+  ["on, needed"] = { "needed", "NimblePanelDim" },
+  ["on after restart"] = { "restart", "NimblePanelPending" },
+  ["off after restart"] = { "restart", "NimblePanelPending" },
+  ["off"] = { "off", "NimblePanelDim" },
+}
+
 local function row(ctx, mod, s)
   local labels = M.key_labels(mod)
   local item = { id = mod.id }
   local right
   if ctx.narrow and ctx.is_open(item) then
     right = { { "▾", "NimblePanelSel" } }
-  elseif s ~= "on" then
-    right = { { s, s == "off" and "NimblePanelDim" or STATE_HL[s] } }
+  elseif M.short[s] then
+    right = { M.short[s] }
   elseif ctx.narrow and #labels > 0 then
     right = { { count(#labels, "key", "keys"), "NimblePanelDim" } }
   end
