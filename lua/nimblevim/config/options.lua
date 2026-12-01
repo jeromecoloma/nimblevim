@@ -91,6 +91,12 @@ function M.setup()
   opt.title = true
   opt.titlestring = "%f // nvim"
   opt.termguicolors = true
+  -- Inside tmux a synchronized redraw leaves the cursor showing wherever Neovim is drawing: for a
+  -- moment the block sits in the number column, rows away. Without it Neovim hides the cursor
+  -- while it draws.
+  if vim.env.TMUX then
+    opt.termsync = false
+  end
   opt.spell = false
   opt.ignorecase = true
   opt.smartcase = true

@@ -55,6 +55,7 @@ do
   )
   check("and stands out", cur_hl == "CursorLineNr", cur_hl)
   check("the current line has its band", o.cursorline)
+  check("synchronized redraw is off inside tmux only", o.termsync == (vim.env.TMUX == nil), o.termsync)
   check(
     "the others count from it",
     below:match("(%d+) $") == "99" and above_hl == "LineNrAbove" and below_hl == "LineNrBelow",
