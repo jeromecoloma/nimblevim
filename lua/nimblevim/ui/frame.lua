@@ -419,10 +419,14 @@ function M.open(opts)
   vim.bo[buf].filetype = opts.filetype or "nimbleframe"
   vim.b[buf].miniindentscope_disable = true
   local enter = opts.enter == true
+  local focusable = opts.focusable
+  if focusable == nil then
+    focusable = enter
+  end
   local config = vim.tbl_extend("force", self.layout.config, {
     style = "minimal",
     zindex = zindex,
-    focusable = opts.focusable == nil and enter or opts.focusable,
+    focusable = focusable,
     noautocmd = true,
   })
   self.win = vim.api.nvim_open_win(buf, enter, config)

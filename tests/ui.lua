@@ -139,6 +139,7 @@ check("chunk highlights land on the text", #marks == 1 and marks[1][3] == 2 and 
 check("a backdrop under it", f.backdrop and vim.api.nvim_win_get_config(f.backdrop).zindex == 49)
 check("the backdrop blends", vim.wo[f.backdrop].winblend == frame.blend)
 check("the border sits on the dim", vim.wo[f.win].winhighlight:find("FloatBorder:NimbleFrameBorderDim", 1, true))
+check("opened without focus, it takes none", vim.api.nvim_win_get_config(f.win).focusable == false)
 f:set_count("2 of 20")
 check("set_count redraws", vim.api.nvim_buf_get_lines(f.buf, 0, 1, false)[1]:sub(-7) == "2 of 20")
 
