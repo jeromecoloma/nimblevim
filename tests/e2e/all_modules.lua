@@ -140,7 +140,9 @@ local WORKS = {
   ["editor.format"] = cmd("ConformInfo"),
   ["editor.editing"] = cmd("Rename"),
   ["editor.session"] = cmd("NimbleSession"),
-  ["editor.terminal"] = cmd("FloatermToggle"),
+  ["editor.terminal"] = function()
+    return vim.fn.maparg("<leader>/", "n") ~= ""
+  end,
   ["editor.outline"] = cmd("Outline"),
   ["editor.buffers"] = function()
     return vim.o.showtabline > 0 and vim.o.tabline ~= ""

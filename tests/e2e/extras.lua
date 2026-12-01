@@ -114,12 +114,12 @@ t.check("<leader>y copies a selection", sent[4] and sent[4].text == "three\nf", 
 t.check("the unnamed register is left alone", vim.fn.getreg('"') ~= "three\nf")
 osc52.copy = copy
 
--- editor.terminal: <leader>/ opens floaterm, Ctrl-/ inside hides it.
+-- editor.terminal: <leader>/ opens the floating terminal, Ctrl-/ inside hides it.
 t.keys("<leader>/")
 t.check(
   "<leader>/ opens the floating terminal",
   t.wait(5000, function()
-    return #windows("floaterm") == 1
+    return #windows("nimbleterminal") == 1
   end)
 )
 local term = vim.api.nvim_get_current_buf()
@@ -132,11 +132,11 @@ t.keys(vim.fn.maparg("<C-_>", "t"))
 t.check(
   "the Ctrl-/ rhs hides it",
   t.wait(5000, function()
-    return #windows("floaterm") == 0
+    return #windows("nimbleterminal") == 0
   end)
 )
 t.check("the terminal is kept for next time", vim.api.nvim_buf_is_valid(term))
-vim.cmd("FloatermKill!")
+vim.fn.jobstop(vim.b[term].terminal_job_id)
 
 -- ui.indent: ii and ai select an indent level, with mini.indentscope.
 sample("indent.lua", { "local function f()", "  if x then", "    a()", "    b()", "  end", "end" }, 3, 4)
