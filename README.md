@@ -42,7 +42,7 @@ Optional. Nimble Vim works without them:
 
 The AI modules also need an account with their service: `ai.copilot` a GitHub Copilot subscription (sign in with `:Copilot setup`), `ai.sidekick` and `ai.claudecode` the AI tool you use.
 
-Mason installs the language servers and formatters itself, Intelephense (the PHP language server) among them. A Nerd Font in your terminal shows the icons in the file tree; without one they show as boxes.
+Mason installs the language servers and formatters itself, Intelephense (the PHP language server) among them. A Nerd Font in your terminal shows the icons in the buffer switcher and the diagnostics list; without one they show as boxes.
 
 Health (`,m` then `5`, or `:checkhealth nimblevim`) lists what is missing for the modules you have on.
 
