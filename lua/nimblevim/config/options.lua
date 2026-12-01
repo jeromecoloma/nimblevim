@@ -171,7 +171,8 @@ function M.setup()
   opt.backupdir = state .. "/backup//"
   vim.fn.mkdir(state .. "/backup", "p")
   opt.autoread = true
-  opt.shortmess:append({ I = true })
+  -- S: the search count is drawn at the end of the line (ui/search_count.lua).
+  opt.shortmess:append({ I = true, S = true })
   opt.wildmode = "longest:full,full"
   opt.completeopt = "menuone,longest,preview"
   -- The change mark is drawn by the gutter (statuscolumn).
@@ -184,6 +185,7 @@ function M.setup()
 
   require("nimblevim.theme").setup()
   require("nimblevim.ui.band").setup()
+  require("nimblevim.ui.search_count").setup()
 
   local severity = vim.diagnostic.severity
   vim.diagnostic.config({

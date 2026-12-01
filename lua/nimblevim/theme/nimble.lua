@@ -47,6 +47,7 @@ function M.groups(p)
     VisualNOS = "Visual",
     Search = { bg = p.search },
     CurSearch = { fg = p.bg, bg = p.number, bold = true },
+    NimbleSearchCount = { fg = p.muted },
     IncSearch = "CurSearch",
     Substitute = { fg = p.bg_deep, bg = p.error },
     QuickFixLine = { bg = p.selection, bold = true },
@@ -373,6 +374,7 @@ end
 -- before the scheme's own colours: a default link given to a group that already has colours is lost.
 M.links = {
   NimbleGutterNrNC = "LineNr",
+  NimbleSearchCount = "Comment",
   NimbleBackdrop = "NormalFloat",
   NimbleFrame = "NormalFloat",
   NimbleFrameBorder = "FloatBorder",
