@@ -201,6 +201,20 @@ local function mapped(win, group)
   return group
 end
 
+-- The groups under a window's text, lowest first. A float takes NormalFloat, unless its
+-- 'winhighlight' maps Normal and not NormalFloat: then the mapped Normal alone, as Neovim draws it.
+local function base(win)
+  local normal = mapped(win, "Normal")
+  if vim.api.nvim_win_get_config(win).relative == "" then
+    return { normal }
+  end
+  local float = mapped(win, "NormalFloat")
+  if normal ~= "Normal" and float == "NormalFloat" then
+    return { normal }
+  end
+  return { normal, float }
+end
+
 -- Combines groups, lowest first: a later one's fg, bg and bold win where it sets them.
 local function combine(groups)
   local out = {}
@@ -226,11 +240,7 @@ end
 function M.text_cell(win, lnum, vcol)
   local buf = vim.api.nvim_win_get_buf(win)
   local line = vim.api.nvim_buf_get_lines(buf, lnum - 1, lnum, false)[1] or ""
-  local float = vim.api.nvim_win_get_config(win).relative ~= ""
-  local groups = { mapped(win, float and "NormalFloat" or "Normal") }
-  if float then
-    table.insert(groups, 1, mapped(win, "Normal"))
-  end
+  local groups = base(win)
   if vim.wo[win].cursorline and vim.api.nvim_win_get_cursor(win)[1] == lnum then
     groups[#groups + 1] = mapped(win, "CursorLine")
   end
@@ -328,7 +338,9 @@ function M.cell(row, col)
           or (tc < 0 and 8 or 4)
         local ch = chars[(i - 1) % math.max(1, #chars) + 1]
         local own = type(ch) == "table" and ch[2]
-        local out = combine({ mapped(w, "NormalFloat"), own or mapped(w, "FloatBorder") })
+        local groups = base(w)
+        groups[#groups + 1] = own or mapped(w, "FloatBorder")
+        local out = combine(groups)
         out.char, out.win = type(ch) == "table" and ch[1] or ch, w
         return out
       end

@@ -298,6 +298,57 @@ for _, lhs in ipairs({ "<leader>nd", "<leader>na", "<leader>nh" }) do
   close_noice()
 end
 require("noice").cmd = noice_cmd
+-- The last message and confirm prompts keep noice's groups and take the shared square border, its
+-- cells on the window's own fill. nui draws a list border in a window of its own, under the text
+-- window; the confirm prompt's title is on its top edge, so the corners, the sides and the cell
+-- inside them are checked. The popup is 120 cells wide: the screen is made wider to show it whole.
+local b = require("nimblevim.ui.frame").border
+local function frame_ok(normal, border)
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    local first = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, 1, false)[1] or ""
+    if vim.wo[win].winhighlight:find("Normal:" .. normal, 1, true) and vim.startswith(first, b[1]) then
+      local r = t.outer(win)
+      local r1, c1 = r.row + r.height - 1, r.col + r.width - 1
+      local fg, fill = t.hex(border), t.hex(normal, "bg")
+      for _, w in ipairs({
+        { r.row, r.col, b[1] },
+        { r.row, c1, b[3] },
+        { r1, c1, b[5] },
+        { r1, r.col, b[7] },
+        { r.row + 1, r.col, b[8] },
+        { r.row + 1, c1, b[4] },
+        { r.row + 1, r.col + 1 },
+      }) do
+        local c = t.cell(w[1], w[2])
+        if not c or c.bg ~= fill or (w[3] and (c.char ~= w[3] or c.fg ~= fg)) then
+          return false, vim.inspect({ row = w[1], col = w[2], want = { w[3], fg, fill }, got = c })
+        end
+      end
+      return true
+    end
+  end
+  return false, "no " .. normal .. " window with a square border"
+end
+local columns = vim.o.columns
+vim.o.columns = 150
+vim.notify("nimble message 6")
+t.keys("<leader>nl")
+t.wait(3000, function()
+  return vim.bo.filetype == "noice" and vim.api.nvim_win_get_config(0).relative ~= ""
+end)
+t.check("the last message has the square border on its fill", frame_ok("NoicePopup", "NoicePopupBorder"))
+close_noice()
+vim.cmd.wincmd("p")
+vim.o.columns = columns
+-- Headless, confirm() does not wait for a key, so noice is handed the two events a real prompt
+-- sends it: the message, then the prompt line.
+require("noice.ui.msg").on_show("msg_show", "confirm", { { 0, "Save changes?\n" } }, false)
+require("noice.ui.cmdline").on_show("cmdline_show", {}, 0, "", "[Y]es, (N)o, (C)ancel: ", 0, 1)
+t.wait(3000, function()
+  return (frame_ok("NoiceConfirm", "NoiceConfirmBorder"))
+end)
+t.check("the confirm prompt has the square border on its fill", frame_ok("NoiceConfirm", "NoiceConfirmBorder"))
+require("noice.ui.cmdline").on_hide("cmdline_hide", 1)
 -- The search count beside the line goes when H switches the highlight off, and Esc still clears a
 -- later count once H has switched it back on.
 local function count_shown()

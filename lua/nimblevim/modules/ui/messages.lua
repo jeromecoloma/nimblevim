@@ -104,6 +104,10 @@ return {
                 },
               },
             },
+            -- The last message (<leader>nl) and confirm prompts keep noice's groups, whose border
+            -- is already on the window's fill; only the corners change.
+            popup = { border = { style = require("nimblevim.ui.frame").border } },
+            confirm = { border = { style = require("nimblevim.ui.frame").border } },
           },
           routes = {
             {
