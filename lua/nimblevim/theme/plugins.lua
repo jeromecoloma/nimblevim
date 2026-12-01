@@ -74,7 +74,7 @@ function M.by_plugin(p)
     TelescopeResultsVariable = "@variable",
     TelescopeResultsField = "@variable.member",
     NimbleFinderSelPath = { fg = p.fg_bright, bg = p.selection, nocombine = true },
-    NimbleFinderSelText = { fg = p.fg, bg = p.selection, nocombine = true },
+    NimbleFinderSelText = { fg = p.fg_bright, bg = p.selection, nocombine = true },
     NimbleFinderSelNumber = { fg = p.fg_bright, bg = p.selection, bold = true, nocombine = true },
   }
 
