@@ -50,6 +50,19 @@ local function pick(wins)
   return ok and by[key:upper()] or false
 end
 
+-- Once a file is open the tree has done its job. neo-tree also reports "opened" after a pick that
+-- was cancelled or failed, so those are noted. Scheduled: neo-tree is still in the open.
+local nothing_opened = false
+local function close_tree()
+  if nothing_opened then
+    nothing_opened = false
+    return
+  end
+  vim.schedule(function()
+    require("neo-tree.command").execute({ action = "close" })
+  end)
+end
+
 local function open_requested(args)
   if not picking or args.open_cmd ~= "edit" then
     return
@@ -69,8 +82,11 @@ local function open_requested(args)
     if ok or tostring(err):find("E325", 1, true) then
       vim.bo.buflisted = true
     else
+      nothing_opened = true
       vim.notify(tostring(err), vim.log.levels.ERROR)
     end
+  else
+    nothing_opened = true
   end
   return { handled = true }
 end
@@ -106,7 +122,10 @@ return {
         },
         opts = {
           close_if_last_window = true,
-          event_handlers = { { event = "file_open_requested", handler = open_requested } },
+          event_handlers = {
+            { event = "file_open_requested", handler = open_requested },
+            { event = "file_opened", handler = close_tree },
+          },
           hide_root_node = true,
           sources = { "filesystem", "buffers", "git_status", "document_symbols" },
           default_component_configs = {

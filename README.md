@@ -415,7 +415,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | Module | Default | What it does | Main plugins |
 | --- | --- | --- | --- |
 | `editor.finder` | on | Find files, text, buffers, recent files, symbols, functions | telescope, live-grep-args, fzf-native |
-| `editor.tree` | on | File tree; Enter asks which window when there are several | neo-tree |
+| `editor.tree` | on | File tree; Enter asks which window when there are several, and the tree closes once the file is open | neo-tree |
 | `editor.syntax` | on | Highlighting, indent, text objects, jumps, grow and shrink the selection, swap parameters | nvim-treesitter, nvim-treesitter-textobjects |
 | `editor.lsp` | on | Language servers; Mason installs every running module's tools | nvim-lspconfig, mason.nvim |
 | `editor.format` | on | Format on `space f`, and on save when that setting is on (off by default) | conform.nvim |

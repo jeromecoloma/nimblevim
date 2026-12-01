@@ -73,6 +73,12 @@ local function name_in(w)
   return vim.fn.fnamemodify(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(w)), ":t")
 end
 local function enter_on(name, keys)
+  if not tree_win() then
+    t.keys("<leader>e")
+    t.wait(5000, function()
+      return tree_win() ~= nil and tree_text():find(name, 1, true) ~= nil
+    end)
+  end
   local win = tree_win()
   vim.api.nvim_set_current_win(win)
   local rows = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false)
@@ -93,6 +99,13 @@ end)
 enter_on("README.md")
 t.check("with one file window, Enter opens there", name_in(left) == "README.md", name_in(left))
 t.check("without asking", #floats() == 0, #floats())
+t.check(
+  "the tree closes once the file is open",
+  t.wait(10000, function()
+    return tree_win() == nil
+  end)
+)
+t.check("and the file has the cursor", vim.api.nvim_get_current_win() == left)
 
 vim.api.nvim_set_current_win(left)
 vim.cmd.edit(vim.fn.fnameescape(project .. "/src/alpha.lua"))
@@ -119,8 +132,19 @@ t.check("with two, J picks the second window", name_in(right) == "README.md", na
 t.check("the first keeps its file", name_in(left) == "alpha.lua", name_in(left))
 t.check("the picked window has the cursor", vim.api.nvim_get_current_win() == right)
 t.check("the letters are gone", #floats() == 0, #floats())
+t.check(
+  "the tree closes after a picked window too",
+  t.wait(10000, function()
+    return tree_win() == nil
+  end)
+)
 enter_on(".env", "f")
 t.check("f, in lower case, picks the first", name_in(left) == ".env", name_in(left))
+t.wait(10000, function()
+  return tree_win() == nil
+end)
 enter_on("README.md", "<Esc>")
 t.check("Esc opens nothing", name_in(left) == ".env" and name_in(right) == "README.md")
 t.check("and leaves no letters", #floats() == 0, #floats())
+vim.wait(300)
+t.check("a cancelled pick leaves the tree open", tree_win() ~= nil)
