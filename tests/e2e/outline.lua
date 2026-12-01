@@ -131,6 +131,13 @@ t.check(
   vim.o.guicursor:find("n-v:block-NimbleCursorHidden", 1, true) ~= nil,
   vim.o.guicursor
 )
+t.check(
+  "the editor's separator beside it is on the editor's background, as drawn",
+  t.wait(2000, function()
+    return vim.wo[source].winhighlight:find("WinSeparator:NimbleSideGap", 1, true) ~= nil
+  end) and t.hex("NimbleSideGap", "bg") == p.bg,
+  vim.wo[source].winhighlight
+)
 
 -- The symbol under the editor's cursor: the leaf bar in the first cell, the row on the band and
 -- the name bright and bold.
@@ -236,3 +243,10 @@ t.check(
 )
 vim.cmd("OutlineClose")
 t.check(":OutlineClose closes it", outline_win() == nil)
+t.check(
+  "and the editor's separator is back",
+  t.wait(2000, function()
+    return vim.wo[lua_win].winhighlight:find("NimbleSideGap", 1, true) == nil
+  end),
+  vim.wo[lua_win].winhighlight
+)
