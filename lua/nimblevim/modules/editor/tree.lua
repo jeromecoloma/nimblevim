@@ -100,6 +100,89 @@ local function open_picked(state)
   end
 end
 
+-- a: neo-tree's add, asked in Nimble's input right under the cursor's row, starting with the
+-- folder the file goes in. That folder's row stands out in the tree while the input is open.
+local target -- the folder's node while the input is open
+local registered = false
+
+local function target_colours()
+  if registered then
+    return
+  end
+  registered = true
+  vim.api.nvim_set_hl(0, "NimbleTreeTarget", { link = "Directory", default = true })
+  vim.api.nvim_set_hl(0, "NimbleTreeTargetLine", { link = "CursorLine", default = true })
+  require("nimblevim.theme").add(function(p)
+    return {
+      NimbleTreeTarget = { fg = p.func, bold = true },
+      NimbleTreeTargetLine = { bg = p.selection },
+    }
+  end)
+end
+
+-- The folder's row on the selection, its name bold. Laid again after each render of the tree.
+local function mark_target(d)
+  local state = require("neo-tree.sources.manager").get_state("filesystem")
+  if not (target and state.tree and state.bufnr == d.buf) then
+    return
+  end
+  local ok, node, lnum = pcall(state.tree.get_node, state.tree, target:get_id())
+  local line = ok and node and lnum and vim.api.nvim_buf_get_lines(d.buf, lnum - 1, lnum, false)[1]
+  if not line then
+    return
+  end
+  d:set(lnum - 1, 0, { end_row = lnum, hl_group = "NimbleTreeTargetLine", hl_eol = true, priority = 10 })
+  local name = vim.fs.basename(node.path)
+  local col = line:find(name, 1, true)
+  if (node.level or 0) > 0 and col then
+    d:set(lnum - 1, col - 1, { end_col = col - 1 + #name, hl_group = "NimbleTreeTarget", priority = 300 })
+  end
+end
+
+local function add(state)
+  local win = vim.api.nvim_get_current_win()
+  local node = state.tree:get_node()
+  if node and node.type ~= "directory" then
+    node = state.tree:get_node(node:get_parent_id())
+  end
+  local inputs = require("neo-tree.ui.inputs")
+  local input = inputs.input
+  inputs.input = function(_, default, callback)
+    local row = vim.fn.screenpos(win, vim.api.nvim_win_get_cursor(win)[1], 1).row - 1
+    local left = vim.fn.getwininfo(win)[1].wincol - 1
+    -- The folder's row takes the place of the cursor's.
+    local cursorline = vim.wo[win].cursorline
+    local function mark(node_)
+      target = node_
+      if vim.api.nvim_win_is_valid(win) then
+        vim.wo[win].cursorline = cursorline and not node_
+      end
+      require("nimblevim.ui.plugin_list").redecorate(state.bufnr)
+    end
+    target_colours()
+    mark(node)
+    require("nimblevim.ui.input").open({
+      title = "Add file",
+      default = default,
+      hint = "End with / to add a folder",
+      -- The frame 4 cells in from the tree's edge, its title 3 more.
+      at = { row = row, col = left + 7 },
+      width = 50,
+      backdrop = false,
+      keys_at = "bottom",
+      keys = { { "<CR>", "add" }, { "<C-w>", "delete a word" }, { "<Esc>", "cancel", right = true } },
+    }, function(text)
+      mark(nil)
+      callback(text)
+    end)
+  end
+  local ok, err = pcall(require("neo-tree.sources.filesystem.commands").add, state)
+  inputs.input = input
+  if not ok then
+    error(err, 0)
+  end
+end
+
 -- The look of the tree: no icons, a header row with the folder and its branch, arrows on folders,
 -- git letters on the right, and the leaf bar on the file shown in the editor.
 local here, here_real -- that file's path, as named and resolved
@@ -243,7 +326,10 @@ local function dress(args)
     if not vim.wo[win].winhighlight:find("WinBar:", 1, true) then
       vim.wo[win].winhighlight = vim.wo[win].winhighlight .. ",WinBar:NeoTreeNormal,WinBarNC:NeoTreeNormal"
     end
-    require("nimblevim.ui.plugin_list").attach(buf, gaps)
+    require("nimblevim.ui.plugin_list").attach(buf, function(d)
+      gaps(d)
+      mark_target(d)
+    end)
   end)
 end
 
@@ -361,6 +447,7 @@ return {
             window = {
               mappings = {
                 ["u"] = "navigate_up",
+                ["a"] = { add, desc = "add a file or folder", config = { show_path = "relative" } },
                 ["c"] = { "copy", config = { show_path = "absolute" } },
                 ["o"] = { "open", nowait = false },
                 ["w"] = false,

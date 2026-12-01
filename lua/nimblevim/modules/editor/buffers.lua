@@ -28,34 +28,6 @@ return {
   },
   plugins = function()
     return {
-      {
-        "nvim-tree/nvim-web-devicons",
-        lazy = true,
-        opts = {
-          override_by_extension = {
-            ["blade.php"] = {
-              icon = "󰫐",
-              color = "#F9332B",
-              name = "LaravelBlade",
-            },
-          },
-        },
-      },
-      {
-        "ghillb/cybu.nvim",
-        lazy = true,
-        dependencies = { "nvim-lua/plenary.nvim", "nvim-tree/nvim-web-devicons" },
-        opts = {
-          position = {
-            relative_to = "win",
-            anchor = "bottomleft",
-            vertical_offset = 0,
-            horizontal_offset = 0,
-            max_win_height = 3,
-            max_win_width = 0.5,
-          },
-        },
-      },
       { "nvim-mini/mini.bufremove", lazy = true, opts = {} },
     }
   end,

@@ -282,13 +282,10 @@ function M.by_plugin(p)
     MasonMutedBlockBold = { fg = p.muted, bg = p.bg_deep, bold = true },
   }
 
-  -- Buffer switcher popup. It sets its groups once, from the scheme it starts under.
-  g["cybu.nvim"] = {
-    CybuBackground = "NormalFloat",
-    CybuBorder = "FloatBorder",
-    CybuInfobar = "StatusLine",
-    CybuFocus = { fg = p.fg_bright, bg = p.selection },
-    CybuAdjacent = { fg = p.muted },
+  -- Jump on screen: the labels on a constant block, the typed pair bright (editor.jump dims the rest).
+  g["leap.nvim"] = {
+    LeapLabel = { fg = p.bg, bg = p.constant, bold = true, nocombine = true },
+    LeapMatch = { fg = p.fg_bright, bold = true, nocombine = true },
   }
 
   -- The REPL's last sent lines (tools.repl asks italic).
@@ -360,23 +357,13 @@ local place = require("nimblevim.theme").add(function(p)
   return out
 end)
 
--- cybu and iron set plain colours once, at load, so a switch to another scheme clears them
+-- iron sets plain colours once, at load, so a switch to another scheme clears them
 -- for good. Under any scheme but Nimble, a cleared one gets back what the plugin itself would set.
 local function refill()
-  local function get(name)
-    return vim.api.nvim_get_hl(0, { name = name, link = false })
-  end
   local function empty(name)
     return vim.tbl_isempty(vim.api.nvim_get_hl(0, { name = name }))
   end
   local fill = {
-    ["cybu.nvim"] = {
-      CybuFocus = { fg = get("Normal").fg, bg = get("Visual").bg },
-      CybuAdjacent = { fg = get("Comment").fg, bg = get("Comment").bg },
-      CybuBackground = { link = "Normal" },
-      CybuBorder = { link = "FloatBorder" },
-      CybuInfobar = { link = "StatusLine" },
-    },
     ["iron.nvim"] = { IronLastSent = { italic = true } },
   }
   for plugin, groups in pairs(fill) do

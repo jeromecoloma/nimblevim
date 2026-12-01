@@ -33,11 +33,11 @@ local function windows(ft)
   end, vim.api.nvim_list_wins())
 end
 
--- editor.jump: s and S with leap. Two characters, then the label if there is more than one match.
+-- editor.jump: s and S with leap. Two characters, then the label of the match (s on the nearest).
 sample("jump.txt", { "alpha beta", "gamma delta zeta" })
-t.keys("sze")
+t.keys("szes")
 t.check("s jumps forward to a pair of characters", vim.deep_equal(cursor(), { 2, 12 }), vim.inspect(cursor()))
-t.keys("Sbe")
+t.keys("Sbes")
 t.check("S jumps back to a pair of characters", vim.deep_equal(cursor(), { 1, 6 }), vim.inspect(cursor()))
 
 -- editor.multicursor: <C-n> starts multicursors.nvim's menu on the word, n adds a cursor on the next

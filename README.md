@@ -42,7 +42,7 @@ Optional. Nimble Vim works without them:
 
 The AI modules also need an account with their service: `ai.copilot` a GitHub Copilot subscription (sign in with `:Copilot setup`), `ai.sidekick` and `ai.claudecode` the AI tool you use.
 
-Mason installs the language servers and formatters itself, Intelephense (the PHP language server) among them. A Nerd Font in your terminal shows the icons in the buffer switcher and the diagnostics list; without one they show as boxes.
+Mason installs the language servers and formatters itself, Intelephense (the PHP language server) among them. A Nerd Font in your terminal shows the icons in the diagnostics list; without one they show as boxes.
 
 Health (`,m` then `5`, or `:checkhealth nimblevim`) lists what is missing for the modules you have on.
 
@@ -429,15 +429,15 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | Module | Default | What it does | Main plugins |
 | --- | --- | --- | --- |
 | `editor.finder` | on | Find files, text, buffers, recent files, symbols, functions | telescope, live-grep-args, fzf-native |
-| `editor.tree` | on | File tree; Enter asks which window when there are several, and the tree closes once the file is open | neo-tree |
+| `editor.tree` | on | File tree; Enter asks which window when there are several, and the tree closes once the file is open; `a` adds a file, or a folder when the name ends with `/` | neo-tree |
 | `editor.syntax` | on | Highlighting, indent, text objects, jumps, grow and shrink the selection, swap parameters | nvim-treesitter, nvim-treesitter-textobjects |
 | `editor.lsp` | on | Language servers; Mason installs every running module's tools | nvim-lspconfig, mason.nvim |
 | `editor.format` | on | Format on `space f`, and on save when that setting is on (off by default) | conform.nvim |
 | `editor.completion` | on | Completion menu and snippets | nvim-cmp, LuaSnip |
 | `editor.editing` | on | Comment, surround, pairs, split and join | ts-comments, nvim-surround, nvim-autopairs, treesj |
-| `editor.jump` | on | Jump anywhere on screen (`s`, `S`) | leap.nvim |
+| `editor.jump` | on | Jump anywhere on screen (`s`, `S`): two characters, then the label of the match | leap.nvim |
 | `editor.multicursor` | on | Multi-cursor on the word, the selection or a pattern, with a menu of its keys | multicursors.nvim (Nimble Vim's fork), hydra.nvim |
-| `editor.buffers` | on | Numbered files in the top bar, go to buffer N, next and previous, close buffers | cybu, mini.bufremove |
+| `editor.buffers` | on | Numbered files in the top bar, go to buffer N, next and previous with a short list of the open files, close buffers | mini.bufremove |
 | `editor.session` | on | Saves the open files of a folder when you quit; the start screen or `:NimbleSession` brings them back | Neovim's own `:mksession` |
 | `editor.terminal` | on | Floating terminal; the shell keeps running while it is hidden | Neovim's own terminal |
 | `editor.outline` | on | Outline sidebar: the file's symbols from its language server (Markdown headings from the file), the one under the cursor marked | none, Nimble Vim's own |

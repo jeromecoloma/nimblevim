@@ -90,8 +90,9 @@ function M.open(opts, on_confirm)
     width = opts.width or M.width,
     title = opts.title or "",
     field = true,
-    body = opts.hint and { { { opts.hint, "NimbleKeyLabel" } } } or nil,
-    body_height = opts.hint and 1 or 0,
+    -- The hint has a blank row under it, as drawn.
+    body = opts.hint and { { { opts.hint, "NimbleKeyLabel" } }, "" } or nil,
+    body_height = opts.hint and 2 or 0,
     keys = not bottom and keys or nil,
     at = opts.at or "cursor",
     backdrop = backdrop,
