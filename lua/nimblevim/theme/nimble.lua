@@ -194,6 +194,14 @@ function M.groups(p)
     NimbleList = { fg = p.fg, bg = p.bg_deep },
     NimbleListTitle = { fg = p.fg_bright, bold = true },
     NimbleListMeta = { fg = p.muted },
+    NimbleHere = { fg = p.leaf },
+    NimbleHereName = { fg = p.fg_bright, bold = true },
+    NimbleHereLine = { bg = p.band },
+    NimbleOutlineName = { fg = p.fg },
+    NimbleOutlineType = { fg = p.type },
+    NimbleOutlineFunction = { fg = p.func },
+    NimbleOutlineProperty = { fg = p.property },
+    NimbleOutlineConstant = { fg = p.constant },
 
     -- Tree-sitter (:help treesitter-highlight-groups)
     ["@variable"] = { fg = p.fg },
@@ -390,6 +398,14 @@ M.links = {
   NimbleList = "NormalFloat",
   NimbleListTitle = "Title",
   NimbleListMeta = "Comment",
+  NimbleHere = "String",
+  NimbleHereName = "Title",
+  NimbleHereLine = "CursorLine",
+  NimbleOutlineName = "Normal",
+  NimbleOutlineType = "Type",
+  NimbleOutlineFunction = "Function",
+  NimbleOutlineProperty = "Identifier",
+  NimbleOutlineConstant = "Constant",
 }
 
 function M.defaults()

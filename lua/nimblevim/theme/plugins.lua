@@ -97,20 +97,20 @@ function M.by_plugin(p)
     NeoTreeSignColumn = { fg = p.muted3, bg = p.bg_deep },
     NeoTreeWinSeparator = { fg = p.bg_deep, bg = p.bg_deep },
     NeoTreeVertSplit = "NeoTreeWinSeparator",
-    NeoTreeCursorLine = { bg = p.bg_raised },
+    NeoTreeCursorLine = { bg = p.selection },
     NeoTreeStatusLine = "StatusLine",
     NeoTreeStatusLineNC = "StatusLineNC",
     NeoTreeRootName = { fg = p.fg_bright, bold = true },
-    NeoTreeDirectoryName = { fg = p.fg },
+    NeoTreeDirectoryName = { fg = p.func },
     NeoTreeDirectoryIcon = { fg = p.func },
     NeoTreeFileName = { fg = p.fg },
     NeoTreeFileIcon = { fg = p.muted },
     NeoTreeFileNameOpened = { fg = p.constant },
     NeoTreeSymbolicLinkTarget = { fg = p.type },
     NeoTreeIndentMarker = { fg = p.line },
-    NeoTreeExpander = { fg = p.muted3 },
+    NeoTreeExpander = { fg = p.muted },
     NeoTreeDimText = { fg = p.muted3 },
-    NeoTreeDotfile = { fg = p.muted },
+    NeoTreeDotfile = { fg = p.fg },
     NeoTreeHiddenByName = "NeoTreeDotfile",
     NeoTreeWindowsHidden = "NeoTreeDotfile",
     NeoTreeIgnored = { fg = p.muted3 },
@@ -134,7 +134,7 @@ function M.by_plugin(p)
     NeoTreeGitDeleted = { fg = p.git_delete },
     NeoTreeGitConflict = { fg = p.error, bold = true },
     NeoTreeGitUnstaged = { fg = p.warn },
-    NeoTreeGitUntracked = { fg = p.number },
+    NeoTreeGitUntracked = { fg = p.git_add },
     NeoTreeGitIgnored = { fg = p.muted3 },
   }
 
@@ -345,9 +345,9 @@ function M.by_plugin(p)
     IlluminatedWordWrite = "LspReferenceWrite",
   }
 
-  -- The window picker of the file tree.
+  -- The window picker of the file tree, as a key cap.
   g.nimblevim = {
-    NimbleWindowPick = { fg = p.bg_deep, bg = p.keyword, bold = true },
+    NimbleWindowPick = { fg = p.type, bg = p.selection, bold = true },
   }
   return g
 end
