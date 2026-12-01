@@ -7,15 +7,27 @@ local function now_if_live(spec)
   return spec
 end
 
+-- The window shows a path row (lists and sidebars have window bars of their own).
+local function has_row(win)
+  return vim.api.nvim_win_get_config(win).relative == "" and vim.wo[win].winbar:find("dropbar", 1, true) ~= nil
+end
+
 -- More than one window in the tab page has a path row.
 local function split(win)
   local count = 0
   for _, w in ipairs(vim.api.nvim_tabpage_list_wins(vim.api.nvim_win_get_tabpage(win))) do
-    if vim.api.nvim_win_get_config(w).relative == "" and vim.wo[w].winbar ~= "" then
+    if has_row(w) then
       count = count + 1
     end
   end
   return count > 1
+end
+
+-- The window is current, or a sidebar, list or float has focus and this window was the last one
+-- current: the band stays on its cursor line then.
+local function is_current(win)
+  local cur = vim.api.nvim_get_current_win()
+  return win == cur or not has_row(cur) and vim.wo[win].cursorline
 end
 
 -- The path row: folders, file, then the symbols around the cursor, all muted but the last. A
@@ -25,7 +37,7 @@ local function crumbs(sources)
   local path = require("dropbar.sources").path
   return {
     get_symbols = function(buf, win, cursor)
-      local current = win == vim.api.nvim_get_current_win()
+      local current = is_current(win)
       local symbols = {}
       for _, source in ipairs(sources) do
         if current or source == path then
