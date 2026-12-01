@@ -239,8 +239,10 @@ The `Option` keys are for a US Mac keyboard and are set on macOS only (see [Trou
 Without an Intelephense licence, PHP has no rename, code actions, implementations or type definition: `space rn` and `grn` say "no matching language servers with rename capability", and `gra`, `gri` and `grt` that the method is not supported. Go to definition, references, hover, completion, symbols and diagnostics work without one. Use phpactor's menu instead (`space pm`, from `tools.php-refactor`, on by default). It shows what it can do for what is under the cursor, each with a letter:
 
 - On a variable, `r` renames it. It asks whether to rename it in the whole file or only locally.
-- On a class, method, property or constant, `r` (replace references) renames it in every file that uses it. It saves the other files it changes and lists the changes in the quickfix list.
+- On a class, method, property or constant, `r` (replace references) renames it in every file of the git tree that uses it, and lists the changes in the quickfix list. See below: it writes those files at once.
 - On a class name, `p` adds its `use` line. Other entries extract a constant, generate a method or go to the type.
+
+`r` (replace references) writes every file it changes to disk at once, the file you are in too, without asking first. Nimble Vim cannot ask for you: phpactor does the writing itself, in one step after you type the new name. `u` takes back only the change in the file you are in, and only in its buffer. Commit or stash your work first. Afterwards `git diff` shows what changed, and `git restore <file>` takes a file back. A changed file that is open in another buffer reloads when you go to it. If that buffer had unsaved changes, Neovim warns (W12): choose Load File (`u` then brings your changes back, with the old name), because OK keeps the old name in the buffer and saving it later writes the old name back. In the same menu, `m` (move the class) asks first, with phpactor's own warning, and `c` (copy the class) writes the new file and adds it to git.
 
 ### Git
 

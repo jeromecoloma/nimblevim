@@ -2,6 +2,10 @@ local t = require("e2e.helper")
 
 local ok, pending = t.wait_lazy()
 t.check("lazy.nvim has nothing left to install", ok, pending)
+-- Intelephense asks through a prompt once it has activated a licence, and headless nvim cannot answer.
+vim.lsp.handlers["window/showMessageRequest"] = function()
+  return vim.NIL
+end
 
 local dir = vim.fn.stdpath("cache") .. "/editing"
 vim.fn.delete(dir, "rf")
@@ -108,6 +112,7 @@ local function parse()
 end
 local round_trips = {
   { "x.php", { "<?php", "", "function f()", "{", "        unset($a[1]);", "}" }, 5, "        // unset($a[1]);" },
+  { "y.php", { "<?php", "function f()", "{", "        unset($a[1]);", "}" }, 4, "        // unset($a[1]);" },
   { "x.blade.php", { "<div>", "    <p>{{ $name }}</p>", "</div>" }, 2, "    <!-- <p>{{ $name }}</p> -->" },
   { "x.lua", { "local function f()", "    return 1", "end" }, 2, "    -- return 1" },
   { "x.js", { "function f() {", "    return 1;", "}" }, 2, "    // return 1;" },
@@ -127,6 +132,9 @@ for _, c in ipairs(round_trips) do
       t.check(("%s comments a line in %s"):format(key, name), got == commented, vim.inspect(got))
     else
       t.check(("%s comments in %s"):format(key, name), not vim.deep_equal(lines(), text), vim.inspect(lines()))
+      if text[1] == "<?php" then
+        t.check(("%s leaves <?php alone in %s"):format(key, name), lines()[1] == "<?php", vim.inspect(lines()))
+      end
     end
     t.keys("^")
     parse()
@@ -134,3 +142,13 @@ for _, c in ipairs(round_trips) do
     t.check(("%s again gives the %s lines back"):format(key, name), same(text))
   end
 end
+
+-- Ctrl-/ s in the middle of a PHP file comments the statements up to the blank lines around them.
+sample("mid.php", { "<?php", "", "$a = 1;", "$b = 2;", "", "$c = 3;", "$d = 4;", "", "$e = 5;" })
+vim.api.nvim_win_set_cursor(0, { 6, 0 })
+parse()
+t.keys("<C-/>s")
+t.check(
+  "<C-/>s in the middle of a PHP file comments that paragraph",
+  same({ "<?php", "", "$a = 1;", "$b = 2;", "", "// $c = 3;", "// $d = 4;", "", "$e = 5;" })
+)

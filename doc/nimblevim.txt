@@ -235,10 +235,24 @@ diagnostics work without one. Use phpactor's menu instead, `space pm`
 (tools.php-refactor, on by default). It lists what it can do for what is
 under the cursor, each with a letter: on a variable `r` renames it, in the
 whole file or only locally; on a class, method, property or constant `r`
-(replace references) renames it in every file that uses it, saves those
-files and lists the changes in the quickfix list; on a class name `p` adds
-its `use` line. Other entries extract a constant, generate a method or go
-to the type.
+(replace references) renames it in every file of the git tree that uses
+it and lists the changes in the quickfix list; on a class name `p` adds its
+`use` line. Other entries extract a constant, generate a method or go to
+the type.
+
+                                                *nimblevim-php-references*
+`r` (replace references) writes every file it changes to disk at once, the
+file you are in too, without asking first. Nimble Vim cannot ask for you:
+phpactor does the writing itself, in one step after you type the new name.
+`u` takes back only the change in the file you are in, and only in its
+buffer. Commit or stash your work first; afterwards `git diff` shows what
+changed and `git restore {file}` takes a file back. A changed file open in
+another buffer reloads when you go to it. If that buffer had unsaved
+changes, Neovim warns (|W12|): choose Load File (`u` then brings your
+changes back, with the old name), because OK keeps the old name in the
+buffer and saving it later writes it back. In the same menu, `m` (move the
+class) asks first, with phpactor's own warning, and `c` (copy the class)
+writes the new file and adds it to git.
 
 ==============================================================================
 6. WRITING A MODULE                                  *nimblevim-module-format*
