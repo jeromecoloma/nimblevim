@@ -787,6 +787,9 @@ checks["tools.test"] = function(p)
     end, 200),
     vim.inspect(counts())
   )
+  -- The output frame and the sidebar below are checked at the drawn 150 x 42.
+  local columns, lines = vim.o.columns, vim.o.lines
+  vim.o.columns, vim.o.lines = 150, 42
   vim.api.nvim_win_set_cursor(0, { 8, 4 })
   t.keys("<leader>tf")
   t.check(
@@ -797,7 +800,171 @@ checks["tools.test"] = function(p)
     end, 200),
     vim.inspect(counts())
   )
+  local tests = require("nimblevim.ui.tests")
+  local f
+  t.check(
+    p .. "the failing test's output shows in the frame",
+    t.wait(10000, function()
+      f = tests.output_frame()
+      return f ~= nil
+    end)
+  )
+  if f then
+    t.check(
+      p .. "titled Test output, the test's name on the right",
+      f.opts.title == "Test output" and f.opts.count == "fails",
+      vim.inspect({ f.opts.title, f.opts.count })
+    )
+    t.check(p .. "with a rounded border", vim.api.nvim_win_get_config(f.win).border[1] == "╭")
+    local _, out = tests.output_frame()
+    local top
+    t.check(
+      p .. "Pest's output in the box, from the failure",
+      t.wait(5000, function()
+        local info = vim.fn.getwininfo(out)[1]
+        top = vim.api.nvim_buf_get_lines(info.bufnr, info.topline - 1, info.topline, false)[1]
+        local text = table.concat(vim.api.nvim_buf_get_lines(info.bufnr, 0, -1, false), "\n")
+        return not vim.api.nvim_win_get_config(out).hide
+          and info.height == 10
+          and info.width == 72
+          and top:find("FAILED", 1, true)
+          and text:find("Failed asserting that 1 is identical to 2.", 1, true)
+          and text:find("Tests:    1 failed, 1 passed", 1, true)
+      end),
+      top
+    )
+    local l = f.layout.outer
+    t.check(
+      p .. "84 x 16 at row 24, 10 cells from the left",
+      l.width == 84 and l.height == 16 and l.col == 10 and l.row == 24,
+      vim.inspect(l)
+    )
+  end
   t.check(p .. "and shows the failing test's output in a popup", output_popup())
+  t.check(
+    p .. "closing the output closes its frame",
+    t.wait(2000, function()
+      return tests.output_frame() == nil
+    end)
+  )
+  local signs = vim.fn.sign_getplaced(buf, { group = "neotest-status" })[1].signs
+  t.check(p .. "no test marks in the gutter", #signs == 0, vim.inspect(signs))
+
+  -- The sidebar. Rows and columns are 0-based screen cells.
+  local function screen(row, from)
+    vim.cmd.redraw()
+    local out = {}
+    for col = (from or 0) + 1, vim.o.columns do
+      out[#out + 1] = vim.fn.screenstring(row + 1, col)
+    end
+    return table.concat(out)
+  end
+  local function at(row, text, col)
+    local s = screen(row)
+    local i = s:find(text, 1, true)
+    return i ~= nil and vim.fn.strdisplaywidth(s:sub(1, i - 1)) == col, s
+  end
+  local function blank(row)
+    return vim.trim(screen(row, 96)) == "", screen(row, 96)
+  end
+  vim.api.nvim_win_set_cursor(0, { 8, 4 })
+  t.keys("<leader>ts")
+  local side = tests.win()
+  t.check(
+    p .. "space ts opens the test sidebar on the right, 54 wide",
+    side and vim.api.nvim_win_get_width(side) == 54 and vim.fn.win_screenpos(side)[2] == 97,
+    side and vim.fn.win_screenpos(side)
+  )
+  if not side then
+    vim.o.columns, vim.o.lines = columns, lines
+    return reset()
+  end
+  t.check(p .. "with focus", vim.api.nvim_get_current_win() == side)
+  t.check(
+    p .. "on the test under the cursor in the file",
+    t.wait(5000, function()
+      return vim.api.nvim_get_current_line() == "      fails"
+    end),
+    vim.api.nvim_get_current_line()
+  )
+  local rows = { "Tests", "▾ tests", "  ▾ Unit", "    ▾ ExampleTest.php", "      adds", "      fails" }
+  t.check(
+    p .. "the tree of tests, folders and the file open",
+    t.wait(5000, function()
+      return vim.deep_equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), rows)
+    end),
+    vim.inspect(vim.api.nvim_buf_get_lines(0, 0, -1, false))
+  )
+  t.check(p .. "row 1 is blank", blank(1))
+  t.check(p .. "the title on row 2, 3 cells in", at(2, "Tests", 99))
+  t.check(p .. "the counts at its right, 3 cells from the edge", at(2, "1 passed  1 failed   ", 129))
+  t.check(p .. "row 3 is blank", blank(3))
+  t.check(p .. "folders from row 4", at(4, "▾ tests", 99))
+  t.check(p .. "the file's status at the right", at(6, "▾ ExampleTest.php", 103) and at(6, "failed   ", 141))
+  t.check(p .. "each test's status", at(7, "adds", 105) and at(7, "passed   ", 141) and at(8, "failed   ", 141))
+  t.check(p .. "a blank row, then the last run", blank(9) and at(10, "Last run", 99))
+  t.check(p .. "how many tests and how long", screen(10):match("2 tests in %d+%.%d%ds   $") ~= nil, screen(10))
+  local title = t.cell(2, 99)
+  t.check(
+    p .. "the title bold and bright on the deep background",
+    title.char == "T" and title.bold and title.fg == t.hex("NimbleListTitle") and title.bg == t.hex("NimbleList", "bg"),
+    vim.inspect(title)
+  )
+  local sidebar = require("nimblevim.ui.sidebar")
+  t.check(
+    p .. "the key row while it has focus",
+    t.wait(2000, function()
+      local s = sidebar.text() or ""
+      return sidebar.current() == "tests"
+        and s:find("Tests    r run    o output    i go to test    J next failed    w watch    enter expand", 1, true)
+        and s:find("? all keys   $")
+    end),
+    sidebar.text()
+  )
+  vim.api.nvim_win_set_cursor(side, { 1, 0 })
+  t.keys("J")
+  t.check(p .. "J goes to the next failed row", vim.api.nvim_win_get_cursor(side)[1] == 4)
+  t.keys("J")
+  t.check(p .. "and the next", vim.api.nvim_win_get_cursor(side)[1] == 6)
+  t.keys("K")
+  t.check(p .. "K goes back", vim.api.nvim_win_get_cursor(side)[1] == 4)
+  t.keys("J")
+  t.keys("o")
+  t.check(
+    p .. "o shows the row's output in the frame, focus kept",
+    t.wait(5000, function()
+      local of = tests.output_frame()
+      return of ~= nil and of.opts.count == "fails" and vim.api.nvim_get_current_win() == side
+    end)
+  )
+  t.keys("k")
+  -- Headless, typed keys do not fire CursorMoved.
+  vim.api.nvim_exec_autocmds("CursorMoved", { buffer = vim.api.nvim_win_get_buf(side) })
+  t.check(
+    p .. "moving to another row closes it",
+    t.wait(2000, function()
+      return tests.output_frame() == nil
+    end)
+  )
+  vim.api.nvim_win_set_cursor(side, { 4, 0 })
+  t.keys("<CR>")
+  t.check(p .. "enter on the file row closes it", vim.api.nvim_buf_line_count(0) == 4)
+  t.keys("<CR>")
+  t.check(p .. "and opens it", vim.api.nvim_buf_line_count(0) == 6)
+  vim.api.nvim_win_set_cursor(side, { 6, 0 })
+  t.keys("i")
+  t.check(
+    p .. "i goes to the test in the file",
+    vim.api.nvim_get_current_buf() == buf and vim.api.nvim_win_get_cursor(0)[1] == 7,
+    vim.inspect(vim.api.nvim_win_get_cursor(0))
+  )
+  t.keys("<leader>ts")
+  t.check(p .. "space ts closes it", tests.win() == nil)
+  vim.cmd("Neotest summary")
+  t.check(p .. ":Neotest summary opens it too", tests.win() ~= nil)
+  t.keys("q")
+  t.check(p .. "q closes it", tests.win() == nil)
+  vim.o.columns, vim.o.lines = columns, lines
   reset()
 end
 

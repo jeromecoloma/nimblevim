@@ -17,6 +17,7 @@ return {
               trouble = true,
               fugitive = true,
               DiffviewFiles = true,
+              nimbletests = true,
             },
           },
           providers = { gitsigns = true },

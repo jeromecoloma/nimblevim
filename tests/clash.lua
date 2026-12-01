@@ -215,6 +215,7 @@ local KEYMAP = {
   { "n", "<leader>ap" },
   { "n", "<leader>tn" },
   { "n", "<leader>tf" },
+  { "n", "<leader>ts" },
   { "n", "<leader>pm" },
   { "n", "<leader>pn" },
   { "n", "<leader>jp" },

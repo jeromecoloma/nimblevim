@@ -4,6 +4,11 @@ local function run(file)
   end
 end
 
+local function sidebar()
+  require("neotest")
+  require("nimblevim.ui.tests").toggle()
+end
+
 return {
   id = "tools.test",
   name = "Test runner (Pest)",
@@ -13,6 +18,7 @@ return {
   keys = {
     { "n", "<leader>tn", run(false), desc = "Run the nearest test" },
     { "n", "<leader>tf", run(true), desc = "Run this file's tests" },
+    { "n", "<leader>ts", sidebar, desc = "Test sidebar" },
   },
   plugins = function()
     return {
@@ -41,7 +47,21 @@ return {
               end
             end,
           })
-          require("neotest").setup({ adapters = { require("neotest-pest") } })
+          -- Nimble's sidebar and output frame take the place of neotest's summary, its output popup
+          -- after a run and its signs. Tests print for the frame's width.
+          local tests = require("nimblevim.ui.tests")
+          local neotest = require("neotest")
+          neotest.setup({
+            adapters = { require("neotest-pest") },
+            consumers = { nimble_tests = tests.consumer },
+            summary = { enabled = false },
+            output = { open_on_run = false },
+            status = { signs = false },
+            floating = { border = "rounded" },
+            strategies = { integrated = { width = tests.output_columns() } },
+          })
+          -- :Neotest summary and neotest.summary open the sidebar.
+          neotest.summary = tests
         end,
       },
     }
