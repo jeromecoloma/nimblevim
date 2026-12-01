@@ -112,6 +112,17 @@ t.check(
 )
 local sbar = t.winbar(win)
 t.check("and its last crumb in the text colour", sbar.at(10 + vim.api.nvim_strwidth(vim.trim(sbar.text)) - 1) == "NimbleCrumbLast")
+local guide_ns = vim.api.nvim_create_namespace("MiniIndentscope")
+vim.api.nvim_exec_autocmds("CursorMoved", {})
+t.check(
+  "and its indent guide",
+  t.wait(3000, function()
+    local wins = vim.api.nvim__ns_get(guide_ns).wins or {}
+    local marks = vim.api.nvim_buf_get_extmarks(vim.api.nvim_win_get_buf(win), guide_ns, 0, -1, {})
+    return vim.tbl_contains(wins, win) and #marks > 0
+  end),
+  vim.inspect(vim.api.nvim__ns_get(guide_ns))
+)
 vim.api.nvim_win_close(side, true)
 vim.api.nvim_set_current_win(win)
 
