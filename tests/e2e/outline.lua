@@ -133,6 +133,18 @@ t.check(
   keyrow:find("Outline", 1, true) and keyrow:find("enter go to", 1, true) and keyrow:find("? all keys", 1, true),
   keyrow
 )
+t.check(
+  "the terminal cursor is hidden while it has focus",
+  vim.o.guicursor:find("n-v:block-NimbleCursorHidden", 1, true) ~= nil,
+  vim.o.guicursor
+)
+t.check(
+  "the editor's separator beside it is on the editor's background, as drawn",
+  t.wait(2000, function()
+    return vim.wo[source].winhighlight:find("WinSeparator:NimbleSideGap", 1, true) ~= nil
+  end) and t.hex("NimbleSideGap", "bg") == p.bg,
+  vim.wo[source].winhighlight
+)
 
 -- The symbol under the editor's cursor: the leaf bar in the first cell, the row on the band and
 -- the name bright and bold.
@@ -153,6 +165,7 @@ t.check("its name bright and bold", name.char == "F" and name.fg == p.fg_bright 
 local other = t.text_cell(win, row_of("Install"), 7)
 t.check("another row is plain", other.char == "I" and other.bg == p.bg_deep and not other.bold, vim.inspect(other))
 t.check("the editor keeps the cursor", vim.api.nvim_get_current_win() == source)
+t.check("the cursor shows again in the editor", vim.o.guicursor:find("NimbleCursorHidden", 1, true) == nil, vim.o.guicursor)
 
 vim.api.nvim_win_set_cursor(source, { 12, 0 })
 vim.api.nvim_exec_autocmds("CursorMoved", { buffer = md })
@@ -237,3 +250,10 @@ t.check(
 )
 vim.cmd("OutlineClose")
 t.check(":OutlineClose closes it", outline_win() == nil)
+t.check(
+  "and the editor's separator is back",
+  t.wait(2000, function()
+    return vim.wo[lua_win].winhighlight:find("NimbleSideGap", 1, true) == nil
+  end),
+  vim.wo[lua_win].winhighlight
+)

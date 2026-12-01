@@ -133,10 +133,30 @@ local function matches(spec, b)
   return vim.tbl_contains(fts, ft)
 end
 
+-- The terminal cursor hidden by a cursor group with blend 100 (:help tui-cursor-shape), in Normal
+-- and Visual mode. Only this entry of 'guicursor' is added or taken away.
+local HIDDEN = "n-v:block-NimbleCursorHidden"
+
+local function cursor(hide)
+  local parts = vim.tbl_filter(function(part)
+    return part ~= HIDDEN
+  end, vim.split(vim.o.guicursor, ",", { plain = true }))
+  if hide then
+    vim.api.nvim_set_hl(0, "NimbleCursorHidden", { blend = 100, nocombine = true })
+    parts[#parts + 1] = HIDDEN
+  end
+  local value = table.concat(parts, ",")
+  if value ~= vim.o.guicursor then
+    vim.o.guicursor = value
+  end
+end
+
 -- Shows or hides every watched row for the windows as they are now.
 local function update()
   local cur = vim.api.nvim_get_current_win()
+  local hide = false
   for owner, spec in pairs(watched) do
+    hide = hide or (spec.hide_cursor and matches(spec, vim.api.nvim_win_get_buf(cur))) or false
     local active
     if spec.when == "visible" then
       active = vim.iter(vim.api.nvim_tabpage_list_wins(0)):any(function(w)
@@ -152,6 +172,7 @@ local function update()
       M.hide(owner)
     end
   end
+  cursor(hide)
 end
 
 local scheduled = false
@@ -167,7 +188,8 @@ local function later()
 end
 
 -- Shows the owner's row by itself: while a window of spec.filetype (a name or a list) has focus,
--- or with spec.when = "visible" while one shows in the tab page. spec as M.show() takes it.
+-- or with spec.when = "visible" while one shows in the tab page. spec as M.show() takes it, plus
+-- hide_cursor = true to hide the terminal cursor while such a window has focus.
 -- Returns a function that stops watching and hides the row.
 function M.watch(owner, spec)
   watched[owner] = spec
@@ -175,8 +197,79 @@ function M.watch(owner, spec)
   return function()
     watched[owner] = nil
     M.hide(owner)
+    later()
   end
 end
+
+-- A sidebar on the right sits beside the editor's background, as drawn: the split separator to its
+-- left, drawn by the window on that side, takes the editor's background, not the deep one.
+local right = {} -- filetype -> true
+local GAP = "WinSeparator:NimbleSideGap"
+
+local function gaps()
+  local wins = vim.tbl_filter(function(w)
+    return vim.api.nvim_win_get_config(w).relative == ""
+  end, vim.api.nvim_tabpage_list_wins(0))
+  local edges = {}
+  for _, w in ipairs(wins) do
+    if right[vim.bo[vim.api.nvim_win_get_buf(w)].filetype] then
+      local pos = vim.api.nvim_win_get_position(w)
+      edges[#edges + 1] = { col = pos[2], top = pos[1], bottom = pos[1] + vim.api.nvim_win_get_height(w) }
+    end
+  end
+  for _, w in ipairs(wins) do
+    local pos = vim.api.nvim_win_get_position(w)
+    local bottom = pos[1] + vim.api.nvim_win_get_height(w)
+    local beside = vim.iter(edges):any(function(e)
+      return e.col == pos[2] + vim.api.nvim_win_get_width(w) + 1 and pos[1] < e.bottom and e.top < bottom
+    end)
+    local parts = vim.tbl_filter(function(part)
+      return part ~= "" and part ~= GAP
+    end, vim.split(vim.wo[w].winhighlight, ",", { plain = true }))
+    local own = vim.iter(parts):any(function(part)
+      return part:match("^WinSeparator:") ~= nil
+    end)
+    if beside and not own then
+      parts[#parts + 1] = GAP
+    end
+    local value = table.concat(parts, ",")
+    if value ~= vim.wo[w].winhighlight then
+      vim.wo[w].winhighlight = value
+    end
+  end
+end
+
+local gaps_scheduled = false
+local function gaps_later()
+  if gaps_scheduled or not next(right) then
+    return
+  end
+  gaps_scheduled = true
+  vim.schedule(function()
+    gaps_scheduled = false
+    gaps()
+  end)
+end
+
+-- Windows of filetype are sidebars on the right: see gaps().
+function M.right(filetype)
+  if not next(right) then
+    vim.api.nvim_set_hl(0, "NimbleSideGap", { link = "Normal", default = true })
+    require("nimblevim.theme").add(function(p)
+      return { NimbleSideGap = { fg = p.bg, bg = p.bg } }
+    end)
+  end
+  right[filetype] = true
+  gaps_later()
+end
+
+vim.api.nvim_create_autocmd(
+  { "WinNew", "WinClosed", "WinResized", "BufWinEnter", "FileType", "TabEnter", "VimResized" },
+  {
+    group = group,
+    callback = gaps_later,
+  }
+)
 
 vim.api.nvim_create_autocmd({ "WinEnter", "BufWinEnter", "FileType", "WinClosed", "TabEnter" }, {
   group = group,

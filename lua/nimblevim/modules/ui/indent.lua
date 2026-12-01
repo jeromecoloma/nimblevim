@@ -53,14 +53,17 @@ local M = {
         end,
         init = function()
           local group = vim.api.nvim_create_augroup("nimblevim.indentscope", { clear = true })
-          -- Only the current window shows the guide, also when a split shows the same file.
-          vim.api.nvim_create_autocmd("WinEnter", {
+          local band = require("nimblevim.ui.band")
+          -- Only the file's window shows the guide, also when a split shows the same file: the
+          -- current one, or the one beside a sidebar or a float that has focus.
+          vim.api.nvim_create_autocmd({ "WinEnter", "BufWinEnter" }, {
             group = group,
             callback = function()
-              local win = vim.api.nvim_get_current_win()
-              if vim.api.nvim_win_get_config(win).relative == "" then
+              local win = band.file_win()
+              if win then
                 pcall(vim.api.nvim__ns_set, vim.api.nvim_create_namespace("MiniIndentscope"), { wins = { win } })
               end
+              require("nimblevim.modules.ui.indent").keep(win)
             end,
           })
           vim.api.nvim_create_autocmd("FileType", {
@@ -88,6 +91,51 @@ local M = {
     }
   end,
 }
+
+-- mini.indentscope takes the guide away once the cursor moves in another window, and draws only
+-- in the current one. While a sidebar or a float has focus, the file's window beside it keeps its
+-- guide, as drawn: the same symbol, laid in a namespace of our own.
+local kept = vim.api.nvim_create_namespace("nimblevim.indent.kept")
+local kept_buf
+
+function M.keep(win)
+  if kept_buf and vim.api.nvim_buf_is_valid(kept_buf) then
+    vim.api.nvim_buf_clear_namespace(kept_buf, kept, 0, -1)
+  end
+  kept_buf = nil
+  if not (win and win ~= vim.api.nvim_get_current_win() and _G.MiniIndentscope) then
+    return
+  end
+  vim.api.nvim_win_call(win, function()
+    if vim.g.miniindentscope_disable or vim.b.miniindentscope_disable then
+      return
+    end
+    local config = MiniIndentscope.config
+    local scope = MiniIndentscope.get_scope()
+    if not config.draw.predicate(scope) then
+      return
+    end
+    -- Where mini.indentscope puts it: at the border's indent, or one cell left of the body's.
+    local indent = scope.border.indent or (scope.body.indent - 1)
+    local col = indent - vim.fn.winsaveview().leftcol
+    if indent < 0 or col < 0 then
+      return
+    end
+    local hl = indent % vim.fn.shiftwidth() == 0 and "MiniIndentscopeSymbol" or "MiniIndentscopeSymbolOff"
+    kept_buf = vim.api.nvim_get_current_buf()
+    for lnum = scope.body.top, scope.body.bottom do
+      vim.api.nvim_buf_set_extmark(kept_buf, kept, lnum - 1, 0, {
+        virt_text = { { config.symbol, hl } },
+        virt_text_win_col = col,
+        virt_text_pos = "overlay",
+        hl_mode = "combine",
+        priority = config.draw.priority,
+        right_gravity = false,
+      })
+    end
+    pcall(vim.api.nvim__ns_set, kept, { wins = { win } })
+  end)
+end
 
 function M.textobject(around)
   local saved = vim.b.miniindentscope_config

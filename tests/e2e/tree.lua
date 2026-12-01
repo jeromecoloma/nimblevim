@@ -391,3 +391,82 @@ t.check(
 vim.wait(300)
 t.check("and adds nothing", vim.fn.filereadable(project .. "/src/gamma.lua") == 0)
 t.check("back in the tree", vim.api.nvim_get_current_win() == tree_win())
+
+-- Beside the focused tree the file's window looks as drawn: its band and leaf number, its last
+-- crumb plain in the path row and its indent guide. The tree hides the terminal cursor, and the
+-- name on its cursor row is bright.
+local block = project .. "/src/block.lua"
+vim.fn.writefile({ "local function f()", "  local a = 1", "  return a", "end", "return f" }, block)
+vim.cmd("Neotree close")
+vim.cmd("only")
+local bbuf = t.edit(block)
+local fw = vim.api.nvim_get_current_win()
+vim.api.nvim_win_set_cursor(fw, { 3, 2 })
+t.keys("<leader>e")
+t.check(
+  "the tree opens with focus",
+  t.wait(5000, function()
+    return tree_win() ~= nil and vim.api.nvim_get_current_win() == tree_win()
+  end)
+)
+t.check(
+  "the terminal cursor is hidden while the tree has focus",
+  t.wait(2000, function()
+    return vim.o.guicursor:find("n-v:block-NimbleCursorHidden", 1, true) ~= nil
+  end),
+  vim.o.guicursor
+)
+t.check("the file's window keeps its band", vim.wo[fw].cursorline)
+t.check("and its leaf number", t.gutter(3, fw).at(5) == "CursorLineNr", t.gutter(3, fw).at(5))
+local kept = vim.api.nvim_buf_get_extmarks(bbuf, vim.api.nvim_create_namespace("nimblevim.indent.kept"), 0, -1, {})
+t.check("and its indent guide", #kept == 2, #kept)
+t.check(
+  "its last crumb is plain: the tree makes no split",
+  t.wait(2000, function()
+    local b = t.winbar(fw)
+    return b.at(10 + vim.api.nvim_strwidth(vim.trim(b.text)) - 1) == "NimbleCrumbLast"
+  end),
+  t.winbar(fw).text
+)
+t.wait(3000, function()
+  return tree_text():find("README.md", 1, true) ~= nil
+end)
+local readme_row = on_row("README.md")
+vim.cmd.redraw()
+local readme_text = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(tree_win()), readme_row - 1, readme_row, false)[1]
+local pos = vim.fn.screenpos(tree_win(), readme_row, (readme_text:find("README", 1, true)))
+local drawn = vim.api.nvim__inspect_cell(1, pos.row - 1, pos.col - 1)
+t.check(
+  "the name on the tree's cursor row is bright",
+  drawn[1] == "R" and drawn[2].foreground == tonumber(p.fg_bright:sub(2), 16),
+  vim.inspect(drawn)
+)
+
+-- A: the same input for a folder.
+on_row(" src")
+t.keys("A")
+t.check("A opens the input", t.wait(2000, input_win))
+local folder_text = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(frame_win()), 0, -1, false)
+t.check("titled Add folder", vim.trim(folder_text[1]) == "Add folder", vim.inspect(folder_text))
+t.check("with no hint", not table.concat(folder_text, "\n"):find("End with", 1, true), vim.inspect(folder_text))
+t.keys("Abin<CR>")
+t.check(
+  "enter adds the folder",
+  t.wait(3000, function()
+    return vim.fn.isdirectory(project .. "/src/bin") == 1
+  end)
+)
+t.check(
+  "focus goes back to the tree",
+  t.wait(2000, function()
+    return vim.api.nvim_get_current_win() == tree_win()
+  end)
+)
+vim.api.nvim_set_current_win(fw)
+t.check(
+  "the cursor shows again in the file",
+  t.wait(2000, function()
+    return vim.o.guicursor:find("NimbleCursorHidden", 1, true) == nil
+  end),
+  vim.o.guicursor
+)

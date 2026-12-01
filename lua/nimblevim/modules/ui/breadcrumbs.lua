@@ -7,11 +7,15 @@ local function now_if_live(spec)
   return spec
 end
 
--- More than one window in the tab page has a path row.
+-- More than one window in the tab page has a path row. A sidebar's blank top row is no path row.
 local function split(win)
   local count = 0
   for _, w in ipairs(vim.api.nvim_tabpage_list_wins(vim.api.nvim_win_get_tabpage(win))) do
-    if vim.api.nvim_win_get_config(w).relative == "" and vim.wo[w].winbar ~= "" then
+    if
+      vim.api.nvim_win_get_config(w).relative == ""
+      and vim.wo[w].winbar ~= ""
+      and vim.bo[vim.api.nvim_win_get_buf(w)].buftype == ""
+    then
       count = count + 1
     end
   end
@@ -19,13 +23,14 @@ local function split(win)
 end
 
 -- The path row: folders, file, then the symbols around the cursor, all muted but the last. A
--- window that is not current shows the path only. The last crumb is plain text in a window on its
--- own, bright and bold in the current window of a split.
+-- window that is not current shows the path only; the file's window beside a sidebar or a float
+-- that has focus counts as current. The last crumb is plain text in a window on its own, bright
+-- and bold in the current window of a split.
 local function crumbs(sources)
   local path = require("dropbar.sources").path
   return {
     get_symbols = function(buf, win, cursor)
-      local current = win == vim.api.nvim_get_current_win()
+      local current = win == require("nimblevim.ui.band").file_win()
       local symbols = {}
       for _, source in ipairs(sources) do
         if current or source == path then

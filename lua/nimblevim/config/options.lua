@@ -77,8 +77,9 @@ local function change_mark(buf, lnum)
 end
 
 -- The gutter, 10 cells: the number right-aligned in 6, a space, the change mark, 2 spaces. The
--- cursor line shows its own number; in the current window it is the leaf number on the band. A
--- group with no background takes the band from CursorLineNr, the base of the cursor line.
+-- cursor line shows its own number; in the window with the band (the current one, or the file's
+-- while a sidebar or a float has focus) it is the leaf number on the band. A group with no
+-- background takes the band from CursorLineNr, the base of the cursor line.
 function M.statuscolumn()
   local win = vim.g.statusline_winid
   local wo = vim.wo[win]
@@ -92,13 +93,7 @@ function M.statuscolumn()
   local num, hl
   if rel == 0 then
     num = wo.number and lnum or 0
-    if not wo.cursorline then
-      hl = "LineNr"
-    elseif win == vim.api.nvim_get_current_win() then
-      hl = "CursorLineNr"
-    else
-      hl = "NimbleGutterNrNC"
-    end
+    hl = wo.cursorline and "CursorLineNr" or "LineNr"
   else
     num = wo.relativenumber and rel or lnum
     hl = lnum < vim.api.nvim_win_get_cursor(win)[1] and "LineNrAbove" or "LineNrBelow"

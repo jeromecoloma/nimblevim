@@ -218,18 +218,27 @@ check("no window changes size", vim.api.nvim_win_get_height(0) == before)
 sidebar.hide("tree")
 check("gone with its last owner", sidebar.win() == nil and sidebar.current() == nil)
 
-local stop = sidebar.watch("outline", { filetype = "nimbletestoutline", title = "Outline", keys = {} })
+local guicursor = vim.o.guicursor
+local stop =
+  sidebar.watch("outline", { filetype = "nimbletestoutline", title = "Outline", keys = {}, hide_cursor = true })
 vim.cmd("vsplit | enew")
 vim.bo.filetype = "nimbletestoutline"
 vim.wait(100, function()
   return sidebar.current() == "outline"
 end)
 check("a watched row shows while its window has focus", sidebar.current() == "outline")
+check(
+  "the terminal cursor is hidden there in Normal and Visual mode",
+  vim.o.guicursor == guicursor .. ",n-v:block-NimbleCursorHidden"
+    and vim.api.nvim_get_hl(0, { name = "NimbleCursorHidden" }).blend == 100,
+  vim.o.guicursor
+)
 vim.cmd.wincmd("p")
 vim.wait(100, function()
   return sidebar.current() == nil
 end)
 check("and goes when focus leaves", sidebar.current() == nil)
+check("the cursor shows again", vim.o.guicursor == guicursor, vim.o.guicursor)
 stop()
 
 vim.cmd("qall!")
