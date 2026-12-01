@@ -180,6 +180,7 @@ function M.groups(p)
     NimbleFrameBorderDim = { fg = p.border, bg = p.backdrop_dim },
     NimbleFrameTitle = { fg = p.fg_bright, bg = p.bg_raised, bold = true },
     NimbleFrameCount = { fg = p.muted, bg = p.bg_raised },
+    NimbleFrameText = { fg = p.fg_bright, bg = p.bg_raised },
     NimbleRule = { fg = p.rule },
     NimbleKey = { fg = p.type, bold = true },
     NimbleKeyLabel = { fg = p.muted },
@@ -344,11 +345,13 @@ function M.groups(p)
 
   for kind, c in pairs({ Error = p.error, Warn = p.warn, Info = p.info, Hint = p.hint, Ok = p.ok }) do
     g["Diagnostic" .. kind] = { fg = c }
-    g["DiagnosticVirtualText" .. kind] = { fg = c, bg = p[kind:lower() .. "_bg"] }
+    -- Beside the line at 0.7 opacity, as drawn: no background.
+    g["DiagnosticVirtualText" .. kind] = { fg = p.mix(c, p.bg, 0.7) }
     g["DiagnosticVirtualLines" .. kind] = "Diagnostic" .. kind
     g["DiagnosticUnderline" .. kind] = { undercurl = true, sp = c }
     g["DiagnosticFloating" .. kind] = "Diagnostic" .. kind
     g["DiagnosticSign" .. kind] = "Diagnostic" .. kind
+    g["NimbleFrame" .. kind] = { fg = c, bg = p.bg_raised, bold = true }
   end
   return g
 end
@@ -376,6 +379,12 @@ M.links = {
   NimbleFrameBorderDim = "FloatBorder",
   NimbleFrameTitle = "FloatTitle",
   NimbleFrameCount = "FloatFooter",
+  NimbleFrameText = "NormalFloat",
+  NimbleFrameError = "DiagnosticError",
+  NimbleFrameWarn = "DiagnosticWarn",
+  NimbleFrameInfo = "DiagnosticInfo",
+  NimbleFrameHint = "DiagnosticHint",
+  NimbleFrameOk = "DiagnosticOk",
   NimbleRule = "NonText",
   NimbleKey = "Special",
   NimbleKeyLabel = "Comment",

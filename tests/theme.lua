@@ -162,7 +162,7 @@ needs(
   words([[
   Normal NormalFloat Pmenu PmenuSel Visual Search CurSearch CursorLine ColorColumn Folded
   StatusLine TabLine TabLineFill TabLineSel MsgArea DiffAdd DiffChange DiffDelete DiffText
-  LspReferenceText QuickFixLine DiagnosticVirtualTextWarn
+  LspReferenceText QuickFixLine
 ]])
 )
 needs(
@@ -171,6 +171,11 @@ needs(
   SpellBad SpellCap SpellLocal SpellRare DiagnosticUnderlineError DiagnosticUnderlineHint
 ]])
 )
+check(
+  "diagnostic text beside the line at 0.7, no background",
+  hl("DiagnosticVirtualTextError").bg == nil and hex(hl("DiagnosticVirtualTextError").fg) == p.error_faded
+)
+check("the error popup's title is red and bold", hex(hl("NimbleFrameError").fg) == p.error and hl("NimbleFrameError").bold)
 check("comments are italic", hl("Comment").italic == true)
 check("search matches keep the text colour", hl("Search").fg == nil and hex(hl("Search").bg) == p.search)
 check("keywords are not italic", hl("@keyword").italic == nil)
