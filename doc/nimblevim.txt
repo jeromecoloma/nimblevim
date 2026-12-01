@@ -170,7 +170,8 @@ Settings tab                                        *nimblevim-panel-settings*
 The core options, then each module's settings. See |nimblevim-settings|.
 
   Space    change the setting (the next choice, or on and off)
-  Enter    the same as Space
+  Enter    the same as Space; in a narrow terminal it opens and closes
+           the details under the row instead
 The details show the choices, when a change takes effect and where it is
 saved.
   d        back to the default
@@ -182,7 +183,8 @@ Writing, Minimal and Defaults, then yours from lua/user/presets.lua. A
 preset names only what it changes from the module defaults. Every module
 it does not name goes back to its default. Settings stay as they are.
 
-The details show what the preset switches on and off.
+The details show what the preset switches on (+) and off (-), and what it
+leaves alone. In a narrow terminal they open under the row when Enter asks.
 
   Enter    asks once: "Apply it? enter yes, esc no"
   Enter    again: apply (or `y`)
