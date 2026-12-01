@@ -153,6 +153,8 @@ vim.api.nvim_win_set_cursor(0, { 3, 4 })
 t.keys("dii")
 t.check("dii deletes the level", vim.deep_equal(lines(), { "local function f()", "  if x then", "  end", "end" }))
 t.check("indent guides are on", package.loaded["ibl"] ~= nil)
+local scope = require("ibl.config").get_config(0).scope
+t.check("no underline on a scope's first and last line", not scope.show_start and not scope.show_end)
 
 -- ui.messages: noice keeps the messages and pops them up; <leader>nl, nh, na open them, <leader>nd
 -- dismisses.
