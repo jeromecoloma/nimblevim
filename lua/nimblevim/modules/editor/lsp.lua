@@ -47,7 +47,7 @@ return {
         "mason-org/mason.nvim",
         event = "VeryLazy",
         cmd = { "Mason", "MasonInstall", "MasonUninstall", "MasonUninstallAll", "MasonUpdate", "MasonLog" },
-        opts = { ui = { height = 0.8 } },
+        opts = { ui = require("nimblevim.ui.managers").mason },
         config = function(_, opts)
           require("mason").setup(opts)
           require("nimblevim.util.mason").start()

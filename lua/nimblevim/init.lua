@@ -87,6 +87,7 @@ function M.setup(opts)
   local keys = require("nimblevim.keys")
   modules.finish_pending()
   require("nimblevim.panel.restart").setup()
+  require("nimblevim.ui.managers").setup()
 
   if vim.g.mapleader == nil then
     vim.g.mapleader = " "
