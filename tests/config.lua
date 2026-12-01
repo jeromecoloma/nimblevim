@@ -124,9 +124,8 @@ check(
 local sign = vim.diagnostic.config().signs.text
 for _, level in ipairs({ "ERROR", "WARN", "INFO", "HINT" }) do
   local text = sign[vim.diagnostic.severity[level]]
-  check(level .. " has an icon in the margin, not a letter", text and not text:match("^%a$"), text)
+  check(level .. " has its first letter in the margin, not an icon", text == level:sub(1, 1), text)
 end
-check("four different icons", #vim.fn.uniq(vim.fn.sort(vim.tbl_values(sign))) == 4, vim.inspect(sign))
 for _, name in ipairs({ ".env", ".env.local", ".env.production" }) do
   local ft = vim.filetype.match({ filename = name })
   check(name .. " detected as conf", ft == "conf", ft)

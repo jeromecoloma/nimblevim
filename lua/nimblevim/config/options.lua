@@ -197,10 +197,10 @@ function M.setup()
     virtual_text = { current_line = true, spacing = 2, prefix = "" },
     signs = {
       text = {
-        [severity.ERROR] = "",
-        [severity.WARN] = "",
-        [severity.INFO] = "",
-        [severity.HINT] = "",
+        [severity.ERROR] = "E",
+        [severity.WARN] = "W",
+        [severity.INFO] = "I",
+        [severity.HINT] = "H",
       },
     },
   })
