@@ -9,7 +9,9 @@ return {
         "petertriho/nvim-scrollbar",
         lazy = false,
         opts = {
-          exclude = { filetypes = { ["neo-tree"] = true, nimblestart = true, Outline = true } },
+          exclude = {
+            filetypes = { ["neo-tree"] = true, nimblestart = true, Outline = true, trouble = true, fugitive = true },
+          },
           providers = { gitsigns = true },
           -- The cursor mark is blank and loses to every other mark. Matches are a heavy line,
           -- changes a thin one, each in its own colour; diagnostics in theirs, not the faded tint

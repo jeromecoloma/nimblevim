@@ -42,7 +42,7 @@ Optional. Nimble Vim works without them:
 
 The AI modules also need an account with their service: `ai.copilot` a GitHub Copilot subscription (sign in with `:Copilot setup`), `ai.sidekick` and `ai.claudecode` the AI tool you use.
 
-Mason installs the language servers and formatters itself, Intelephense (the PHP language server) among them. A Nerd Font in your terminal shows the icons in the diagnostics list; without one they show as boxes.
+Mason installs the language servers and formatters itself, Intelephense (the PHP language server) among them.
 
 Health (`,m` then `5`, or `:checkhealth nimblevim`) lists what is missing for the modules you have on.
 
@@ -262,7 +262,7 @@ Without an Intelephense licence, PHP has no rename, code actions, implementation
 
 The cursor's line says who last changed it, after its end. `gp` opens the change under the cursor in a window under the line; while it is open, `]h` and `[h` move it to the next or previous change, and `gp` again goes into it.
 
-No key stages or throws away a single change. Put the cursor in the change and run `:Gitsigns stage_hunk` to stage it (run it again to unstage it), or `:Gitsigns reset_hunk` to throw it away. With `git.fugitive` on, `:Git` opens the status window: `=` on a file shows its changes, `s` on one of them stages only that change, and `u` on a staged one unstages it.
+No key stages or throws away a single change. Put the cursor in the change and run `:Gitsigns stage_hunk` to stage it (run it again to unstage it), or `:Gitsigns reset_hunk` to throw it away. With `git.fugitive` on, `:Git` opens the status window at the top: `=` on a file shows its changes, `s` on one of them stages only that change, and `u` on a staged one unstages it.
 
 ### Editing
 

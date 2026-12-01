@@ -183,6 +183,106 @@ checks["git.fugitive"] = function(p)
     status:find("Unstaged", 1, true) and status:find("sample.txt", 1, true),
     status
   )
+  if win then
+    local sbuf = vim.api.nvim_win_get_buf(win)
+    local pal = require("nimblevim.theme.palette")
+    t.check(
+      p .. "the status window gets the list look",
+      t.wait(5000, function()
+        return vim.wo[win].winbar == " " and vim.wo[win].statuscolumn:find("plugin_list", 1, true) ~= nil
+      end),
+      vim.wo[win].winbar
+    )
+    local top = math.huge
+    for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if vim.api.nvim_win_get_config(w).relative == "" then
+        top = math.min(top, vim.api.nvim_win_get_position(w)[1])
+      end
+    end
+    t.check(
+      p .. "on top, full width, 12 rows high",
+      vim.api.nvim_win_get_position(win)[1] == top
+        and vim.api.nvim_win_get_width(win) == vim.o.columns
+        and vim.api.nvim_win_get_height(win) == 12
+        and vim.wo[win].winfixheight,
+      vim.inspect({
+        vim.api.nvim_win_get_position(win),
+        vim.api.nvim_win_get_width(win),
+        vim.api.nvim_win_get_height(win),
+      })
+    )
+    t.check(p .. "not a listed buffer", not vim.bo[sbuf].buflisted)
+    local lines = vim.api.nvim_buf_get_lines(sbuf, 0, -1, false)
+    local heading, entry
+    for i, line in ipairs(lines) do
+      heading = heading or (line:match("^Unstaged %(%d+%)$") and i)
+      entry = entry or (line:match("^M sample%.txt$") and i)
+    end
+    t.check(p .. "the cursor starts on the first file", entry and vim.api.nvim_win_get_cursor(win)[1] == entry)
+    local marks = vim.api.nvim_buf_get_extmarks(sbuf, require("nimblevim.ui.plugin_list").ns, 0, -1, { details = true })
+    local function has(row, pred)
+      return vim.iter(marks):any(function(m)
+        return m[2] == row and pred(m[4], m[3])
+      end)
+    end
+    local function chunks(d, key)
+      return table.concat(vim.tbl_map(function(c)
+        return c[1]
+      end, d[key] or {}))
+    end
+    t.check(
+      p .. "the first line shows the title and the repo's folder",
+      has(0, function(d)
+        return d.virt_text_pos == "inline" and chunks(d, "virt_text") == "Git status"
+      end) and has(0, function(d)
+        return d.virt_text_pos == "right_align" and chunks(d, "virt_text") == "repo   "
+      end) and has(0, function(d)
+        return d.conceal == "" and d.end_col == #lines[1]
+      end),
+      vim.inspect(marks)
+    )
+    t.check(
+      p .. "and its header under it as a label column after a blank row",
+      has(0, function(d)
+        local v = d.virt_lines or {}
+        return #v == 2 and chunks(v, 1) == "" and table.concat(vim.tbl_map(function(c)
+          return c[1]
+        end, v[2])):match("^Head  %S") ~= nil
+      end),
+      vim.inspect(marks)
+    )
+    t.check(
+      p .. "a section's count at the right edge",
+      heading and has(heading - 1, function(d)
+        return d.virt_text_pos == "right_align" and chunks(d, "virt_text") == "1   "
+      end) and has(heading - 1, function(d)
+        return d.conceal == "" and d.end_col == #lines[heading]
+      end),
+      vim.inspect(marks)
+    )
+    t.check(
+      p .. "file names start after a 3-cell status column",
+      entry and has(entry - 1, function(d, col)
+        return col == 2 and d.virt_text_pos == "inline" and chunks(d, "virt_text") == " "
+      end),
+      vim.inspect(marks)
+    )
+    t.check(p .. "headings are bright and bold", t.hex("fugitiveUnstagedHeading") == pal.fg_bright)
+    t.check(p .. "status letters are in the change colour", t.hex("fugitiveUnstagedModifier") == pal.number)
+    local sidebar = require("nimblevim.ui.sidebar")
+    vim.api.nvim_set_current_win(win)
+    t.check(
+      p .. "the key row shows while it has focus",
+      t.wait(2000, function()
+        return sidebar.current() == "git-status"
+      end)
+    )
+    local keyrow = sidebar.text() or ""
+    -- At 80 columns the row drops its last keys first; the real editor shows them all at 150.
+    for _, want in ipairs({ "Git status", "s stage", "u unstage", "= show changes inline", "g? all keys" }) do
+      t.check(p .. "the key row has " .. want, keyrow:find(want, 1, true) ~= nil, keyrow)
+    end
+  end
   reset()
   t.edit(file)
   vim.cmd("Gvdiffsplit")
@@ -280,10 +380,17 @@ end
 checks["tools.diagnostics-list"] = function(p)
   t.check(p .. ":Trouble exists", command("Trouble"))
   local buf = t.edit(sample("diag.txt", { "one", "two" }))
+  local other = vim.fn.bufadd(sample("other.txt", { "one", "two", "three" }))
+  vim.fn.bufload(other)
   local ns = vim.api.nvim_create_namespace("nimble-e2e")
   vim.diagnostic.set(ns, buf, {
     { lnum = 1, col = 0, message = "nimble sample problem", severity = vim.diagnostic.severity.ERROR },
   })
+  vim.diagnostic.set(ns, other, {
+    { lnum = 2, col = 4, message = "nimble sample warning", severity = vim.diagnostic.severity.WARN },
+  })
+  local deps = Config.plugins["trouble.nvim"] and Config.plugins["trouble.nvim"].dependencies or {}
+  t.check(p .. "trouble does not bring nvim-web-devicons", not vim.list_contains(deps, "nvim-web-devicons"), deps)
   vim.cmd("Trouble diagnostics open")
   t.check(p .. "trouble loads on :Trouble", loaded("trouble.nvim"))
   local win
@@ -295,9 +402,104 @@ checks["tools.diagnostics-list"] = function(p)
     end),
     win and text(vim.api.nvim_win_get_buf(win))
   )
-  t.check(p .. "at the bottom, 10 lines high", win and vim.api.nvim_win_get_height(win) == 10)
+  t.check(
+    p .. "at the bottom, full width, 12 rows high",
+    win
+      and vim.api.nvim_win_get_height(win) == 12
+      and vim.api.nvim_win_get_width(win) == vim.o.columns
+      and vim.api.nvim_win_get_position(win)[1] + 12 >= vim.o.lines - vim.o.cmdheight - 1,
+    win and vim.inspect({ vim.api.nvim_win_get_position(win), vim.api.nvim_win_get_height(win) })
+  )
   local list = win and vim.api.nvim_win_get_buf(win)
-  for lhs, desc in pairs({ j = "next", k = "prev", ["<Tab>"] = "jump", m = "toggle this buffer" }) do
+  if win then
+    local pal = require("nimblevim.theme.palette")
+    local lines
+    t.check(
+      p .. "a file row with its folder, then the severity word and the message",
+      t.wait(5000, function()
+        lines = vim.api.nvim_buf_get_lines(list, 0, -1, false)
+        return lines[1] == ""
+          and vim.startswith(lines[2], "diag.txt  ")
+          and lines[3] == "  error     nimble sample problem"
+          and vim.startswith(lines[4], "other.txt  ")
+          and lines[5] == "  warning   nimble sample warning"
+      end),
+      vim.inspect(lines)
+    )
+    local glyphs = vim.tbl_filter(function(c)
+      return c >= 0x2500
+    end, vim.fn.str2list(text(list)))
+    t.check(p .. "no icons or tree guides", #glyphs == 0, vim.inspect(glyphs))
+    local bar
+    t.check(
+      p .. "the title row has the counts and the scope",
+      t.wait(5000, function()
+        bar = t.winbar(win).text
+        return bar:match("^   Diagnostics +1 error  1 warning  all files   $") and #bar == vim.o.columns
+      end),
+      bar
+    )
+    local marks = vim.api.nvim_buf_get_extmarks(list, require("nimblevim.ui.plugin_list").ns, 0, -1, { details = true })
+    local function right(row)
+      for _, m in ipairs(marks) do
+        if m[2] == row and m[4].virt_text_pos == "right_align" then
+          return table.concat(vim.tbl_map(function(c)
+            return c[1]
+          end, m[4].virt_text))
+        end
+      end
+    end
+    t.check(p .. "line:col at the right edge", right(2) == "2:1   " and right(4) == "3:5   ", vim.inspect(marks))
+    t.check(p .. "each file's count at the right edge", right(1) == "1   " and right(3) == "1   ", vim.inspect(marks))
+    t.check(
+      p .. "a blank row between files",
+      vim.iter(marks):any(function(m)
+        return m[2] == 2 and m[4].virt_lines ~= nil
+      end),
+      vim.inspect(marks)
+    )
+    local name = t.text_cell(win, 2, 0)
+    t.check(p .. "the file name is bright and bold", name.fg == pal.fg_bright and name.bold, vim.inspect(name))
+    local severity = t.text_cell(win, 3, 2)
+    t.check(p .. "error in the error colour", severity.fg == pal.error, vim.inspect(severity))
+    t.check(p .. "warning in the warning colour", t.text_cell(win, 5, 2).fg == pal.number)
+    local sidebar = require("nimblevim.ui.sidebar")
+    vim.api.nvim_set_current_win(win)
+    t.check(
+      p .. "the key row shows while it has focus",
+      t.wait(2000, function()
+        return sidebar.current() == "diagnostics"
+      end)
+    )
+    local keyrow = sidebar.text() or ""
+    -- At 80 columns the row drops its last keys first; the real editor shows them all at 150.
+    for _, want in ipairs({ "Diagnostics", "enter jump", "Ctrl-x jump in a split", "? all keys" }) do
+      t.check(p .. "the key row has " .. want, keyrow:find(want, 1, true) ~= nil, keyrow)
+    end
+    t.keys("m")
+    t.check(
+      p .. "m shows this file only, the title says so and the blank row stays",
+      t.wait(5000, function()
+        lines = vim.api.nvim_buf_get_lines(list, 0, -1, false)
+        bar = t.winbar(win).text
+        return bar:find("1 error  this file", 1, true)
+          and lines[1] == ""
+          and vim.startswith(lines[2], "diag.txt")
+          and #lines == 3
+      end),
+      vim.inspect({ bar, lines })
+    )
+    t.keys("m")
+    t.check(
+      p .. "m again shows all files",
+      t.wait(5000, function()
+        lines = vim.api.nvim_buf_get_lines(list, 0, -1, false)
+        return t.winbar(win).text:find("all files", 1, true) and lines[1] == "" and #lines == 5
+      end),
+      vim.inspect(lines)
+    )
+  end
+  for lhs, desc in pairs({ j = "next", k = "prev", ["<Tab>"] = "jump", m = "this file or all files" }) do
     local map = {}
     if list then
       map = vim.api.nvim_buf_call(list, function()

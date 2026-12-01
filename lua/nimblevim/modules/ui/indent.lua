@@ -72,6 +72,7 @@ local M = {
               "neo-tree",
               "Trouble",
               "trouble",
+              "fugitive",
               "lazy",
               "mason",
               "notify",
