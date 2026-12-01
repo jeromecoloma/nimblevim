@@ -43,6 +43,8 @@ function M.groups(p)
     -- A blank band of the bar colour between windows.
     WinSeparator = { fg = p.bg_deep, bg = p.bg_deep },
     VertSplit = "WinSeparator",
+    -- In the editor colour left of a sidebar that marks its rows in its first column.
+    NimbleOpenEdge = { fg = p.bg, bg = p.bg },
     Visual = { bg = p.selection },
     VisualNOS = "Visual",
     Search = { bg = p.search },
@@ -327,6 +329,15 @@ function M.groups(p)
     ["@punctuation.special"] = { fg = p.type },
     ["@comment"] = "Comment",
     ["@comment.documentation"] = "Comment",
+    -- PHP doc comments read as one comment, their tags and types included.
+    ["@attribute.phpdoc"] = "Comment",
+    ["@keyword.phpdoc"] = "Comment",
+    ["@type.phpdoc"] = "Comment",
+    ["@variable.phpdoc"] = "Comment",
+    ["@variable.parameter.phpdoc"] = "Comment",
+    ["@variable.member.phpdoc"] = "Comment",
+    ["@function.method.phpdoc"] = "Comment",
+    ["@string.special.url.phpdoc"] = "Comment",
     ["@comment.error"] = { fg = p.error, bold = true },
     ["@comment.warning"] = { fg = p.warn, bold = true },
     ["@comment.todo"] = { fg = p.number, bold = true },
@@ -447,6 +458,7 @@ M.links = {
   NimbleHunkAdd = "DiffAdd",
   NimbleHunkDelete = "DiffDelete",
   NimbleSearchCount = "Comment",
+  NimbleOpenEdge = "Normal",
   NimbleBar = "TabLineFill",
   NimbleBarModeNormal = "Search",
   NimbleBarModeInsert = "PmenuSel",

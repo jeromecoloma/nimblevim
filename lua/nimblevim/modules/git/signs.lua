@@ -70,6 +70,43 @@ end
 
 local nav
 
+local blame_ns = vim.api.nvim_create_namespace("nimblevim.git.blame")
+
+-- While the preview f is open, who last changed the cursor's line, after it. gitsigns works that
+-- out once the cursor rests and draws nothing itself: b:gitsigns_blame_line_dict is set for the
+-- cursor's line and cleared when the cursor moves, b:gitsigns_blame_line is the text.
+local function show_blame(buf, win, f)
+  local row = vim.api.nvim_win_get_cursor(win)[1] - 1
+  local tries = 0
+  local function draw()
+    if not f:valid() or not vim.api.nvim_buf_is_valid(buf) then
+      return
+    end
+    if vim.b[buf].gitsigns_blame_line_dict == nil then
+      tries = tries + 1
+      if tries < 50 then
+        vim.defer_fn(draw, 100)
+      end
+      return
+    end
+    vim.api.nvim_buf_set_extmark(buf, blame_ns, row, 0, {
+      virt_text = { { vim.b[buf].gitsigns_blame_line, "GitSignsCurrentLineBlame" } },
+      virt_text_pos = "eol",
+      hl_mode = "combine",
+    })
+  end
+  vim.api.nvim_create_autocmd("WinClosed", {
+    pattern = tostring(f.win),
+    once = true,
+    callback = function()
+      if vim.api.nvim_buf_is_valid(buf) then
+        vim.api.nvim_buf_clear_namespace(buf, blame_ns, 0, -1)
+      end
+    end,
+  })
+  draw()
+end
+
 local function preview()
   local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
   local lsp = require("nimblevim.util.lsp")
@@ -115,6 +152,7 @@ local function preview()
     on_resize = paint,
   })
   paint()
+  show_blame(buf, win, f)
   f:map("]h", function()
     nav("next")
   end)
@@ -174,12 +212,13 @@ return {
           preview_config = {
             border = { "", "", "", " " },
           },
-          -- Who last changed the cursor's line, five cells after its end.
+          -- Who last changed the cursor's line, five cells after its end. Worked out here and
+          -- shown by the change preview (show_blame), not by gitsigns.
           current_line_blame = true,
           current_line_blame_formatter = "    <author>, <author_time:%R> - <summary>",
           current_line_blame_formatter_nc = "    you, not committed yet",
           current_line_blame_opts = {
-            virt_text = true,
+            virt_text = false,
             virt_text_pos = "eol",
             delay = 1000,
             ignore_whitespace = false,

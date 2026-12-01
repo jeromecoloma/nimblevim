@@ -77,6 +77,13 @@ t.check(
   vim.api.nvim_win_get_position(win)[2] + 40 == vim.o.columns,
   vim.inspect(vim.api.nvim_win_get_position(win))
 )
+t.check(
+  "the column left of it is in the editor colour",
+  t.wait(2000, function()
+    return vim.wo[source].winhighlight:find("WinSeparator:NimbleOpenEdge", 1, true) ~= nil
+  end) and t.hex("NimbleOpenEdge", "bg") == p.bg,
+  vim.wo[source].winhighlight
+)
 t.check("a blank row above the header", vim.wo[win].winbar == " ")
 t.check("no number, sign or status column", not vim.wo[win].number and vim.wo[win].statuscolumn == "")
 

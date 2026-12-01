@@ -776,6 +776,8 @@ function M.open(stay)
   wo.winfixbuf = true
   wo.winbar = " "
   list.window(st.win)
+  -- Its bar sits in its first column, right after the file window's separator (ui/separator.lua).
+  vim.w[st.win].nimble_open_edge = true
   if not stay then
     vim.api.nvim_set_current_win(st.win)
   end

@@ -550,6 +550,8 @@ function M.open(stay)
   wo.fillchars = "eob: "
   wo.winbar = " "
   wo.winhighlight = WINHL
+  -- Its mark sits in its first column, right after the file window's separator (ui/separator.lua).
+  vim.w[st.win].nimble_open_edge = true
   render(st)
   update(st)
 end
