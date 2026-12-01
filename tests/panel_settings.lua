@@ -129,6 +129,11 @@ check(
   d
 )
 check("the choices, the one in use marked", d:find("● 2%s+in use · the default") and d:find("○ 4"), d)
+check(
+  "a choice's note starts a cell after its 14-cell name",
+  d:find("● 2" .. string.rep(" ", 14) .. "in use", 1, true),
+  d
+)
 check("when a change takes effect", effect("Indent width") == "at once", d)
 check("where it is saved", d:find("Saved in      nimble.json, under settings.core.indent_width", 1, true), d)
 check("one line per setting", lines()[4] == "", lines()[4])
@@ -325,6 +330,56 @@ panel.press("k")
 check("and a redraw leaves the cursor alone", vim.api.nvim_get_current_line():find("Format on save", 1, true) ~= nil)
 from_modules("Finder")
 check("a module without settings says so", message() == "Finder has no settings", message())
+panel.close()
+
+-- Narrow: Enter opens a row's details under it, Space changes the row.
+
+panel.open("settings")
+vim.o.columns = 100
+vim.api.nvim_exec_autocmds("VimResized", {})
+check("the panel is narrow at 100 columns", panel.info().narrow)
+on_row("Indent width")
+check("the narrow footer offers enter open/close", footer():find("enter open/close", 1, true) ~= nil, footer())
+check("and space next choice", footer():find("space next choice", 1, true) ~= nil, footer())
+line = press("Indent width", "<CR>")
+check("Enter does not change the row when narrow", line:match("Indent width%s+2  ▾$") ~= nil, line)
+check("nothing saved", state.read().settings == nil, vim.inspect(state.read()))
+local block = table.concat(panel.details(), "\n")
+check(
+  "Enter opens the details under the row, without its name",
+  block:find("^" .. vim.pesc(options.settings.indent_width.desc)) and block:find("● 2%s+in use · the default"),
+  block
+)
+check(
+  "with when and where on one line",
+  block:find("\ntakes effect at once · saved in nimble.json, under settings.core.indent_width$"),
+  block
+)
+local at = row("Indent width")
+check(
+  "the block sits under the row",
+  lines()[at + 1]:find(options.settings.indent_width.desc, 1, true),
+  lines()[at + 1]
+)
+line = press("Indent width", "<Space>")
+check("Space changes the row when narrow", line:match("Indent width%s+4") ~= nil, line)
+press("Indent width", "d")
+press("Indent width", "<CR>")
+check("Enter again closes the details", #panel.details() == 0, table.concat(panel.details(), "\n"))
+answer = "100"
+on_row("Width")
+panel.press("<CR>")
+check(
+  "a number's details say space types a value when narrow",
+  table.concat(panel.details(), "\n"):find("space types a new value", 1, true) ~= nil,
+  table.concat(panel.details(), "\n")
+)
+check("and Enter did not ask", saved("fixture.kinds", "width") == nil, vim.inspect(state.read()))
+panel.press("<CR>")
+vim.o.columns = 160
+vim.api.nvim_exec_autocmds("VimResized", {})
+check("wide again: Enter changes the row", press("Format on save", "<CR>"):match("Format on save%s+yes$") ~= nil)
+press("Format on save", "<CR>")
 panel.close()
 
 -- Every module off: core still shows.

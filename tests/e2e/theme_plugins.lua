@@ -353,7 +353,7 @@ local function choose_theme()
   vim.api.nvim_win_set_cursor(panel.info().win, { row, 0 })
   t.check("the panel has the focus", vim.api.nvim_get_current_win() == panel.info().win, vim.bo.filetype)
   t.check("in normal mode", vim.fn.mode() == "n", vim.fn.mode())
-  t.keys("<CR>")
+  t.keys("<Space>")
   t.check(
     "the theme changed",
     (panel.info().message or ""):find("Colour theme is", 1, true) ~= nil,

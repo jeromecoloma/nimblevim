@@ -123,17 +123,22 @@ local function shown_value(s, value)
   return M.show(value), vim.deep_equal(value, s.def.default) and "  (default)" or ""
 end
 
-local function row(group, s, value, when)
+local function row(ctx, group, s, value, when)
   local shown = M.show(value)
   local label = M.label(s.key, s.def)
   local desc = type(s.def.desc) == "string" and s.def.desc or ""
   local hl = when == "off" and "NimblePanelDim"
     or when == "after restart" and "NimblePanelPending"
     or "NimblePanelValue"
+  local item = { id = group.id .. ":" .. s.key, module = group.id, key = s.key }
+  local right = { { shown, hl } }
+  if ctx.narrow and ctx.is_open(item) then
+    right[2] = { "  ▾", "NimblePanelSel" }
+  end
   return {
     { label, when == "off" and "NimblePanelDim" or nil },
-    right = { { shown, hl } },
-    item = { id = group.id .. ":" .. s.key, module = group.id, key = s.key },
+    right = right,
+    item = item,
     search = table.concat({ label, s.key, group.name, group.id, shown, desc }, " "),
   }
 end
@@ -159,7 +164,7 @@ function M.render(ctx)
     ui.section(lines, g.name, not running(g.id, snap) and "module is off" or nil, ctx.width)
     local values = M.values(g.id)
     for _, s in ipairs(g.settings) do
-      lines[#lines + 1] = row(g, s, values[s.key], M.when(g.id, s.key, snap))
+      lines[#lines + 1] = row(ctx, g, s, values[s.key], M.when(g.id, s.key, snap))
     end
   end
   return lines
@@ -167,57 +172,96 @@ end
 
 local LABEL_W = 14
 
--- The details of a setting: what it does, its choices, when a change takes effect, where it is
--- saved.
-function M.details(_, item)
+-- The choices with the one in use marked, or the value when there are no choices.
+local function choice_lines(ctx, def, value)
+  local lines = {}
+  local kind = M.kind(def)
+  local choices = kind == "cycle" and def.choices or kind == "flip" and { true, false } or nil
+  if not choices then
+    local shown, tail = shown_value({ def = def }, value)
+    lines[#lines + 1] = ui.field("Value", LABEL_W, { { shown, "NimblePanelValue" }, { tail, "NimblePanelDim" } })
+    if kind then
+      local key = ctx and ctx.narrow and "space" or "enter"
+      lines[#lines + 1] = ui.field("", LABEL_W, key .. " types a new value", "NimblePanelDim")
+    end
+    return lines, false
+  end
+  for _, choice in ipairs(choices) do
+    local chosen = vim.deep_equal(choice, value)
+    local notes = {}
+    if chosen then
+      notes[#notes + 1] = "in use"
+    end
+    if vim.deep_equal(choice, def.default) then
+      notes[#notes + 1] = "the default"
+    end
+    lines[#lines + 1] = {
+      { (chosen and ui.ON or ui.OFF) .. " ", chosen and "NimblePanelChosen" or "NimblePanelDim" },
+      { ui.pad(M.show(choice), LABEL_W), chosen and "NimblePanelHeading" or nil },
+      { #notes > 0 and (" " .. table.concat(notes, " · ")) or "", "NimblePanelDim" },
+    }
+  end
+  return lines, true
+end
+
+local function effect_of(item, def)
+  if not running(item.module) then
+    return "when " .. name_of(item.module) .. " is switched on"
+  elseif M.when(item.module, item.key) == "after restart" then
+    return "after a restart, R restarts"
+  end
+  return (def.apply or def.live) and "at once" or "after a restart"
+end
+
+local function saved_in(item)
+  return ("nimble.json, under settings.%s.%s"):format(item.module, item.key)
+end
+
+local function setting(item)
   if type(item) ~= "table" or not item.key then
-    return {}
+    return
   end
   local def = def_of(item.module, item.key)
+  return def, def and M.values(item.module)[item.key]
+end
+
+-- The details of a setting: what it does, its choices, when a change takes effect, where it is
+-- saved.
+function M.details(ctx, item)
+  local def, value = setting(item)
   if not def then
     return {}
   end
-  local value = M.values(item.module)[item.key]
   local lines = { { M.label(item.key, def), hl = "NimblePanelHeading" } }
   if type(def.desc) == "string" and def.desc ~= "" then
     lines[#lines + 1] = { def.desc, hl = "NimblePanelDim" }
   end
   lines[#lines + 1] = ""
-  local kind = M.kind(def)
-  local choices = kind == "cycle" and def.choices or kind == "flip" and { true, false } or nil
+  local rows, choices = choice_lines(ctx, def, value)
   if choices then
     lines[#lines + 1] = { "Choices", hl = "NimblePanelHeading" }
-    for _, choice in ipairs(choices) do
-      local chosen = vim.deep_equal(choice, value)
-      local notes = {}
-      if chosen then
-        notes[#notes + 1] = "in use"
-      end
-      if vim.deep_equal(choice, def.default) then
-        notes[#notes + 1] = "the default"
-      end
-      lines[#lines + 1] = {
-        { (chosen and ui.ON or ui.OFF) .. " ", chosen and "NimblePanelChosen" or "NimblePanelDim" },
-        { ui.pad(M.show(choice), LABEL_W), chosen and "NimblePanelHeading" or nil },
-        { table.concat(notes, " · "), "NimblePanelDim" },
-      }
-    end
-  else
-    local shown, tail = shown_value({ def = def }, value)
-    lines[#lines + 1] = ui.field("Value", LABEL_W, { { shown, "NimblePanelValue" }, { tail, "NimblePanelDim" } })
-    if kind then
-      lines[#lines + 1] = ui.field("", LABEL_W, "enter types a new value", "NimblePanelDim")
-    end
   end
+  vim.list_extend(lines, rows)
   lines[#lines + 1] = ""
-  local effect = (def.apply or def.live) and "at once" or "after a restart"
-  if not running(item.module) then
-    effect = "when " .. name_of(item.module) .. " is switched on"
-  elseif M.when(item.module, item.key) == "after restart" then
-    effect = "after a restart, R restarts"
+  lines[#lines + 1] = ui.field("Takes effect", LABEL_W, effect_of(item, def))
+  lines[#lines + 1] = ui.field("Saved in", LABEL_W, saved_in(item))
+  return lines
+end
+
+-- Narrow: the details under the row, as compact as the Modules tab's: what it does, the choices,
+-- then when and where on one muted line.
+function M.inline(ctx, item)
+  local def, value = setting(item)
+  if not def then
+    return {}
   end
-  lines[#lines + 1] = ui.field("Takes effect", LABEL_W, effect)
-  lines[#lines + 1] = ui.field("Saved in", LABEL_W, ("nimble.json, under settings.%s.%s"):format(item.module, item.key))
+  local lines = {}
+  if type(def.desc) == "string" and def.desc ~= "" then
+    lines[#lines + 1] = { def.desc, hl = "NimblePanelDim" }
+  end
+  vim.list_extend(lines, (choice_lines(ctx, def, value)))
+  local where = ("takes effect %s · saved in %s"):format(effect_of(item, def), saved_in(item))
+  lines[#lines + 1] = { where, hl = "NimblePanelDim" }
   return lines
 end
 
@@ -343,20 +387,26 @@ end
 
 local CHANGE = { cycle = "next choice", flip = "switch", number = "type a value", text = "type a value" }
 
-M.keys = {
-  ["<Space>"] = {
-    desc = function(ctx)
-      local it, def = selected(ctx.item())
-      return it and CHANGE[M.kind(def)] or nil
-    end,
-    fn = M.change,
-    saves = true,
-  },
-  ["<CR>"] = { fn = M.change, saves = true },
-  d = { desc = "default", fn = M.reset, saves = true },
-}
+-- Enter changes the row too, except when narrow, where it opens and closes the row's details.
+function M.keys(ctx)
+  local keys = {
+    ["<Space>"] = {
+      desc = function(c)
+        local it, def = selected(c.item())
+        return it and CHANGE[M.kind(def)] or nil
+      end,
+      fn = M.change,
+      saves = true,
+    },
+    d = { desc = "default", fn = M.reset, saves = true },
+  }
+  if not ctx.narrow then
+    keys["<CR>"] = { fn = M.change, saves = true }
+  end
+  return keys
+end
 
-M.footer = { "<Space>", "d", "/", "[" }
+M.footer = { "<Space>", "<CR>", "d", "/", "[" }
 M.list_width = 52
 
 return M
