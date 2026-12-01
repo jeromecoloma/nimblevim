@@ -270,3 +270,26 @@ t.check(
   float_text()
 )
 close_floats()
+
+-- A line that became three is one change, as in the Git drawing: not split by 'diffopt' linematch.
+local loop = dir .. "/loop.php"
+vim.fn.writefile({ "<?php", "foreach ($lines as $line) $total += $line->price;", "return $total;" }, loop)
+git("add", ".")
+git("-c", "commit.gpgsign=false", "commit", "-q", "-m", "loop")
+vim.fn.writefile({
+  "<?php",
+  "foreach ($lines as $line) {",
+  "    $total += $line->price;",
+  "}",
+  "return $total;",
+}, loop)
+local lbuf = t.edit(loop)
+local hunks
+t.check(
+  "a line that became three is one change",
+  t.wait(10000, function()
+    hunks = vim.b[lbuf].gitsigns_status_dict and require("gitsigns").get_hunks(lbuf)
+    return hunks and #hunks == 1 and hunks[1].removed.count == 1 and hunks[1].added.count == 3
+  end),
+  vim.inspect(hunks)
+)

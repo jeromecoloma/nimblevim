@@ -263,3 +263,61 @@ t.check(
   vim.inspect(sources())
 )
 t.check("the default sources are kept", vim.list_contains(sources(), "luasnip"), vim.inspect(sources()))
+
+-- The details box beside the menu: short docs still get the drawn width, 34 cells with the border.
+cmp().register_source("nimble_docs", {
+  complete = function(_, _, callback)
+    callback({
+      {
+        label = "price",
+        kind = 10,
+        documentation = { kind = "markdown", value = "```php\npublic int $price\n```" },
+      },
+    })
+  end,
+})
+t.edit(dir .. "/docs.txt")
+cmp().setup.buffer({ sources = { { name = "nimble_docs" } } })
+local details
+insert("i", {
+  {
+    name = "nvim-cmp is ready for the docs",
+    ready = function()
+      return package.loaded.cmp ~= nil
+    end,
+    run = function()
+      return "pri"
+    end,
+  },
+  {
+    name = "typed",
+    ready = function()
+      return line() == "pri"
+    end,
+    run = function()
+      cmp().complete()
+      return ""
+    end,
+  },
+  {
+    name = "the menu with the docs item",
+    ready = function()
+      return cmp().visible()
+    end,
+    run = function()
+      cmp().select_next_item()
+      return ""
+    end,
+  },
+  {
+    name = "the details box opens",
+    ready = function()
+      local win = cmp().core.view.docs_view.window.win
+      if win and vim.api.nvim_win_is_valid(win) then
+        details = vim.api.nvim_win_get_config(win)
+        return true
+      end
+    end,
+  },
+})
+t.check("the details box is 34 cells wide with its border", details and details.width == 32, vim.inspect(details))

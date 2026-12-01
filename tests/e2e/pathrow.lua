@@ -192,6 +192,14 @@ t.check(
   vim.fn.getreg('"')
 )
 
+-- A language server's variables get no crumb, as drawn: the crumbs end at the function.
+local symbols = require("dropbar.configs").opts.sources.lsp.valid_symbols
+t.check(
+  "no crumb for a variable from the language server",
+  not vim.list_contains(symbols, "Variable") and vim.list_contains(symbols, "Method"),
+  vim.inspect(symbols)
+)
+
 -- Split: the current window's last crumb bright and bold, the other window the path only, muted,
 -- with its own empty row and no guide.
 vim.api.nvim_win_set_cursor(win, { 8, 2 })

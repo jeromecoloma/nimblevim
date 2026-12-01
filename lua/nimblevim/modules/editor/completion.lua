@@ -155,6 +155,8 @@ end
 -- room): the docs as util/lsp.lua draws them, padded. nvim-cmp (checked against fe29aba) fills
 -- and sizes the window inside docs_view.open(), so its content and size are replaced after it.
 local details_ns = vim.api.nvim_create_namespace("nimblevim.completion.details")
+-- The box is at least this wide inside its border (34 cells with it), as drawn for short docs.
+local DETAILS_WIDTH = 32
 
 local function details()
   local lsp = require("nimblevim.util.lsp")
@@ -181,7 +183,7 @@ local function details()
       pcall(vim.treesitter.stop, buf)
       vim.api.nvim_buf_clear_namespace(buf, -1, 0, -1)
       local width = lsp.put_docs(buf, details_ns, lsp.docs(e:get_documentation()), frame.pad)
-      self.nimblevim_size = width + 2 * frame.pad + lsp.slack
+      self.nimblevim_size = math.max(DETAILS_WIDTH, width + 2 * frame.pad + lsp.slack)
     end
     local config = vim.api.nvim_win_get_config(win)
     local left = config.col < view.col

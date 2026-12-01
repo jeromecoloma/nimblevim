@@ -39,6 +39,20 @@ return {
         opts = {
           lsp = {
             message = { view = "nimble_message" },
+            -- Plain text: noice's own formats add a spinner and a tick glyph.
+            progress = {
+              format = {
+                { "{progress} ", key = "progress.percentage", contents = { { "{data.progress.message} " } } },
+                "({data.progress.percentage}%) ",
+                { "{data.progress.title} ", hl_group = "NoiceLspProgressTitle" },
+                { "{data.progress.client}", hl_group = "NoiceLspProgressClient" },
+              },
+              format_done = {
+                { "{data.progress.title} ", hl_group = "NoiceLspProgressTitle" },
+                { "{data.progress.client} ", hl_group = "NoiceLspProgressClient" },
+                { "done", hl_group = "NoiceLspProgressSpinner" },
+              },
+            },
             override = {
               ["vim.lsp.util.convert_input_to_markdown_lines"] = true,
               ["vim.lsp.util.stylize_markdown"] = true,
