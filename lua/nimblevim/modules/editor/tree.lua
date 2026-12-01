@@ -19,7 +19,7 @@ local function pick(wins)
   if #wins <= 1 then
     return wins[1]
   end
-  vim.api.nvim_set_hl(0, "NimbleWindowPick", { fg = "#1e2030", bg = "#9d7cd8", bold = true, default = true })
+  vim.api.nvim_set_hl(0, "NimbleWindowPick", { link = "PmenuSel", default = true })
   local by, labels = {}, {}
   for i, win in ipairs(vim.list_slice(wins, 1, #LETTERS)) do
     local letter = LETTERS:sub(i, i)
@@ -100,6 +100,187 @@ local function open_picked(state)
   end
 end
 
+-- The look of the tree: no icons, a header row with the folder and its branch, arrows on folders,
+-- git letters on the right, and the leaf bar on the file shown in the editor.
+local here, here_real -- that file's path, as named and resolved
+
+local function is_here(node)
+  return here ~= nil and node.type == "file" and (node.path == here or node.path == here_real)
+end
+
+-- The branch checked out at path, read from git's HEAD file: a short commit when detached.
+local function branch(path)
+  local git = vim.fs.find(".git", { upward = true, path = path })[1]
+  if not git then
+    return nil
+  end
+  if vim.fn.isdirectory(git) == 0 then
+    local dir = (vim.fn.readfile(git, "", 1)[1] or ""):match("^gitdir:%s*(.-)%s*$")
+    if not dir then
+      return nil
+    end
+    git = dir:sub(1, 1) == "/" and dir or vim.fs.joinpath(vim.fs.dirname(git), dir)
+  end
+  local head = vim.fn.filereadable(git .. "/HEAD") == 1 and vim.fn.readfile(git .. "/HEAD", "", 1)[1] or ""
+  return head:match("^ref: refs/heads/(.+)$") or (head:match("^%x+$") and head:sub(1, 7)) or nil
+end
+
+-- Git status codes as one letter and its colour.
+local function git_letter(status)
+  if status == "?" then
+    return "U", "NeoTreeGitUntracked"
+  elseif status == "!" then
+    return nil
+  end
+  local x, y = status:sub(1, 1), status:sub(2, 2)
+  if x == "U" or y == "U" or (x == y and (x == "A" or x == "D")) then
+    return "!", "NeoTreeGitConflict"
+  end
+  local code = (y ~= "." and y ~= " " and y ~= "") and y or x
+  if code == "A" or code == "C" then
+    return "A", "NeoTreeGitAdded"
+  elseif code == "D" then
+    return "D", "NeoTreeGitDeleted"
+  elseif code == "R" then
+    return "R", "NeoTreeGitRenamed"
+  elseif code == "M" or code == "T" then
+    return "M", "NeoTreeGitModified"
+  end
+end
+
+local components = {
+  -- The left padding, with the leaf bar in its first cell on the file shown in the editor, then
+  -- two cells per level and the folder's arrow (two blanks on a file).
+  nimble_lead = function(_, node)
+    local level = node.level or 0
+    local out = {
+      { text = is_here(node) and "▎" or " ", highlight = "NimbleHere", no_padding = true },
+      { text = (" "):rep(2 + 2 * math.max(level - 1, 0)) },
+    }
+    if level > 0 then
+      local expanded = node.type == "directory" and node:is_expanded()
+      out[3] = node.type == "directory" and { text = expanded and "▾ " or "▸ ", highlight = "NeoTreeExpander" }
+        or { text = "  " }
+    end
+    return out
+  end,
+  -- The root row shows the folder's own name; the file shown in the editor is bright and bold.
+  nimble_name = function(config, node, state)
+    if (node.level or 0) == 0 then
+      return { text = vim.fs.basename(node.path), highlight = "NeoTreeRootName" }
+    end
+    local name = require("neo-tree.sources.common.components").name(config, node, state)
+    if is_here(node) then
+      name.highlight = "NimbleHereName"
+    end
+    return name
+  end,
+  -- The branch on the root row, a git letter on the others (none on an open folder).
+  nimble_git = function(_, node, state)
+    if (node.level or 0) == 0 then
+      local name = branch(node.path)
+      return name and { text = name, highlight = "NimbleListMeta" } or {}
+    end
+    if node.type == "directory" and node:is_expanded() then
+      return {}
+    end
+    local status = require("neo-tree.git").find_existing_status_code(node.path, state.git_base_by_worktree)
+    local letter, hl = git_letter(type(status) == "table" and status[1] or status or "")
+    return letter and { text = letter, highlight = hl } or {}
+  end,
+}
+
+local function row()
+  return {
+    { "indent", indent_size = 0, padding = 0, with_markers = false, with_expanders = false },
+    { "nimble_lead" },
+    {
+      "container",
+      right_padding = 2,
+      enable_character_fade = false,
+      content = {
+        { "nimble_name", zindex = 10 },
+        { "nimble_git", zindex = 10, align = "right" },
+      },
+    },
+  }
+end
+
+-- Blank rows the tree cannot draw as lines: under the header, and between the root's folders
+-- and its files. The row above the header is the window bar.
+local function gaps(d)
+  local state = require("neo-tree.sources.manager").get_state("filesystem")
+  if not (state.tree and state.bufnr == d.buf) then
+    return
+  end
+  local folders = false
+  for lnum = 1, vim.api.nvim_buf_line_count(d.buf) do
+    local ok, node = pcall(state.tree.get_node, state.tree, lnum)
+    if ok and node then
+      if node.level == 0 then
+        d:gap(lnum - 1)
+      elseif node.level == 1 and node.type == "directory" then
+        folders = true
+      elseif node.level == 1 and folders then
+        d:gap(lnum - 2)
+        break
+      end
+    end
+  end
+end
+
+local function dress(args)
+  vim.schedule(function()
+    local win = args.winid
+    if not (win and vim.api.nvim_win_is_valid(win)) then
+      return
+    end
+    local buf = vim.api.nvim_win_get_buf(win)
+    if vim.bo[buf].filetype ~= "neo-tree" then
+      return
+    end
+    vim.wo[win].winbar = " "
+    if not vim.wo[win].winhighlight:find("WinBar:", 1, true) then
+      vim.wo[win].winhighlight = vim.wo[win].winhighlight .. ",WinBar:NeoTreeNormal,WinBarNC:NeoTreeNormal"
+    end
+    require("nimblevim.ui.plugin_list").attach(buf, gaps)
+  end)
+end
+
+-- Follows the file shown in the editor, and redraws the tree when it changes.
+local function track(args)
+  local buf = args.buf
+  local name = vim.api.nvim_buf_get_name(buf)
+  if name == "" or name == here or vim.bo[buf].buftype ~= "" or vim.api.nvim_win_get_config(0).relative ~= "" then
+    return
+  end
+  here, here_real = name, vim.uv.fs_realpath(name) or name
+  if package.loaded["neo-tree"] then
+    pcall(require("neo-tree.sources.manager").redraw, "filesystem")
+  end
+end
+
+local function setup(_, opts)
+  require("neo-tree").setup(opts)
+  track({ buf = vim.api.nvim_get_current_buf() })
+  vim.api.nvim_create_autocmd("BufEnter", {
+    group = vim.api.nvim_create_augroup("nimblevim.tree", { clear = true }),
+    desc = "Mark the file shown in the editor in the file tree",
+    callback = track,
+  })
+  require("nimblevim.ui.sidebar").watch("tree", {
+    filetype = "neo-tree",
+    title = "File tree",
+    keys = {
+      { "<CR>", "open" },
+      { "a", "add" },
+      { "r", "rename" },
+      { "d", "delete" },
+      { "?", "all keys", right = true },
+    },
+  })
+end
+
 return {
   id = "editor.tree",
   name = "File tree",
@@ -117,31 +298,65 @@ return {
         lazy = false,
         dependencies = {
           "nvim-lua/plenary.nvim",
-          "nvim-tree/nvim-web-devicons",
           "MunifTanjim/nui.nvim",
         },
+        config = setup,
         opts = {
           close_if_last_window = true,
           event_handlers = {
             { event = "file_open_requested", handler = open_requested },
             { event = "file_opened", handler = close_tree },
+            { event = "neo_tree_window_after_open", handler = dress },
           },
-          hide_root_node = true,
+          hide_root_node = false,
           sources = { "filesystem", "buffers", "git_status", "document_symbols" },
           default_component_configs = {
-            indent = { padding = 0 },
-            name = { use_git_status_colors = false, highlight_opened_files = true },
+            indent = {
+              padding = 0,
+              with_markers = false,
+              expander_collapsed = "▸",
+              expander_expanded = "▾",
+            },
+            icon = {
+              folder_closed = "",
+              folder_open = "",
+              folder_empty = "",
+              folder_empty_open = "",
+              default = "",
+              provider = function() end,
+            },
+            name = { use_git_status_colors = false, highlight_opened_files = false },
+            git_status = {
+              symbols = {
+                added = "A",
+                modified = "M",
+                deleted = "D",
+                renamed = "R",
+                untracked = "U",
+                ignored = "",
+                unstaged = "",
+                staged = "",
+                conflict = "!",
+              },
+            },
           },
           window = {
+            width = 39,
             mappings = {
               ["<cr>"] = { open_picked, desc = "open in a picked window" },
               ["w"] = { open_picked, desc = "open in a picked window" },
             },
           },
           filesystem = {
+            components = components,
+            renderers = {
+              directory = row(),
+              file = row(),
+            },
             filtered_items = {
               hide_dotfiles = false,
               hide_by_name = { ".git" },
+              show_hidden_count = false,
             },
             window = {
               mappings = {

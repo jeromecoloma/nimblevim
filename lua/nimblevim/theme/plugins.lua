@@ -80,20 +80,20 @@ function M.by_plugin(p)
     NeoTreeSignColumn = { fg = p.muted3, bg = p.bg_deep },
     NeoTreeWinSeparator = { fg = p.bg_deep, bg = p.bg_deep },
     NeoTreeVertSplit = "NeoTreeWinSeparator",
-    NeoTreeCursorLine = { bg = p.bg_raised },
+    NeoTreeCursorLine = { bg = p.selection },
     NeoTreeStatusLine = "StatusLine",
     NeoTreeStatusLineNC = "StatusLineNC",
     NeoTreeRootName = { fg = p.fg_bright, bold = true },
-    NeoTreeDirectoryName = { fg = p.fg },
+    NeoTreeDirectoryName = { fg = p.func },
     NeoTreeDirectoryIcon = { fg = p.func },
     NeoTreeFileName = { fg = p.fg },
     NeoTreeFileIcon = { fg = p.muted },
     NeoTreeFileNameOpened = { fg = p.constant },
     NeoTreeSymbolicLinkTarget = { fg = p.type },
     NeoTreeIndentMarker = { fg = p.line },
-    NeoTreeExpander = { fg = p.muted3 },
+    NeoTreeExpander = { fg = p.muted },
     NeoTreeDimText = { fg = p.muted3 },
-    NeoTreeDotfile = { fg = p.muted },
+    NeoTreeDotfile = { fg = p.fg },
     NeoTreeHiddenByName = "NeoTreeDotfile",
     NeoTreeWindowsHidden = "NeoTreeDotfile",
     NeoTreeIgnored = { fg = p.muted3 },
@@ -117,7 +117,7 @@ function M.by_plugin(p)
     NeoTreeGitDeleted = { fg = p.git_delete },
     NeoTreeGitConflict = { fg = p.error, bold = true },
     NeoTreeGitUnstaged = { fg = p.warn },
-    NeoTreeGitUntracked = { fg = p.number },
+    NeoTreeGitUntracked = { fg = p.git_add },
     NeoTreeGitIgnored = { fg = p.muted3 },
   }
 
@@ -279,22 +279,6 @@ function M.by_plugin(p)
     CybuAdjacent = { fg = p.muted },
   }
 
-  -- Outline sidebar; it too sets its groups only once.
-  g["outline.nvim"] = {
-    OutlineCurrent = { fg = p.leaf, bg = p.cursor_line },
-    OutlineGuides = { fg = p.muted3 },
-    OutlineFoldMarker = { fg = p.muted },
-    OutlineDetails = "Comment",
-    OutlineLineno = "LineNr",
-    OutlineJumpHighlight = "Visual",
-    OutlineHelpTip = "Comment",
-    OutlineKeymapHelpKey = "Special",
-    OutlineKeymapHelpDisabled = "Comment",
-    OutlineStatusFt = "Type",
-    OutlineStatusProvider = "Special",
-    OutlineStatusError = "ErrorMsg",
-  }
-
   -- The REPL's last sent lines (tools.repl asks italic).
   g["iron.nvim"] = { IronLastSent = { italic = true } }
 
@@ -325,9 +309,9 @@ function M.by_plugin(p)
     IlluminatedWordWrite = "LspReferenceWrite",
   }
 
-  -- The window picker of the file tree.
+  -- The window picker of the file tree, as a key cap.
   g.nimblevim = {
-    NimbleWindowPick = { fg = p.bg_deep, bg = p.keyword, bold = true },
+    NimbleWindowPick = { fg = p.type, bg = p.selection, bold = true },
   }
   return g
 end
@@ -364,7 +348,7 @@ local place = require("nimblevim.theme").add(function(p)
   return out
 end)
 
--- cybu, outline and iron set plain colours once, at load, so a switch to another scheme clears them
+-- cybu and iron set plain colours once, at load, so a switch to another scheme clears them
 -- for good. Under any scheme but Nimble, a cleared one gets back what the plugin itself would set.
 local function refill()
   local function get(name)
@@ -380,20 +364,6 @@ local function refill()
       CybuBackground = { link = "Normal" },
       CybuBorder = { link = "FloatBorder" },
       CybuInfobar = { link = "StatusLine" },
-    },
-    ["outline.nvim"] = {
-      OutlineCurrent = { fg = get("String").fg, bg = get("CursorLine").bg },
-      OutlineGuides = { fg = get("Comment").fg },
-      OutlineFoldMarker = { fg = get("Normal").fg },
-      OutlineDetails = { link = "Comment" },
-      OutlineLineno = { link = "LineNr" },
-      OutlineJumpHighlight = { link = "Visual" },
-      OutlineHelpTip = { link = "Comment" },
-      OutlineStatusFt = { link = "Type" },
-      OutlineStatusProvider = { link = "Special" },
-      OutlineStatusError = { link = "ErrorMsg" },
-      OutlineKeymapHelpKey = { link = "Special" },
-      OutlineKeymapHelpDisabled = { link = "Comment" },
     },
     ["iron.nvim"] = { IronLastSent = { italic = true } },
   }

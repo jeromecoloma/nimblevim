@@ -31,7 +31,7 @@ t.edit(dir .. "/notes.txt")
 t.keys(",m")
 t.check(",m opens the panel", panel.is_open() and panel.info().tab == "modules")
 t.check("the panel is a float", vim.api.nvim_win_get_config(panel.info().win).relative == "editor")
-t.check("outline is off at start", not modules.is_on("editor.outline") and Config.plugins["outline.nvim"] == nil)
+t.check("outline is off at start", not modules.is_on("editor.outline") and Config.plugins["nimblevim-outline"] == nil)
 local _, row = find("Outline sidebar")
 t.check("its row reads off", row and row:match("^   ○ Outline sidebar%s+off$") ~= nil, row)
 t.check(
@@ -67,7 +67,7 @@ else
     vim.inspect(panel.details())
   )
 end
-t.check("outline.nvim is in lazy.nvim", Config.plugins["outline.nvim"] ~= nil)
+t.check("its setup is in lazy.nvim", Config.plugins["nimblevim-outline"] ~= nil)
 t.check("its key is set", vim.fn.maparg(" o", "n") ~= "")
 
 t.keys("2")

@@ -72,7 +72,7 @@ t.keys("vll<C-n>")
 t.check("<C-n> on a selection starts it too", menu_on() and selections() == 1, selections())
 t.keys("<Esc>")
 
--- editor.outline: <leader>o in a Markdown file, which outline.nvim reads without a server.
+-- editor.outline: <leader>o in a Markdown file, whose headings it reads without a server.
 sample("outline.md", { "# Title", "", "## Part one", "", "## Part two" })
 t.keys("<leader>o")
 t.check(

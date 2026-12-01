@@ -163,6 +163,8 @@ Switching a module on happens now. Switching one off waits for a restart. The fo
 | `:NimbleKeys` | List every key in a split: owner, mode, key, what it does. `q` closes it |
 | `:NimbleSession` | Open the files of the last session in this folder (while `editor.session` is on) |
 | `:NimbleStart` | Show the start screen (while `ui.dashboard` is on) |
+| `:Outline` | Open or close the outline sidebar (while `editor.outline` is on) |
+| `:OutlineClose` | Close the outline sidebar |
 | `:Rfinder` | Show the current file in Finder on macOS; elsewhere open its folder |
 
 `:NimbleOn` saves the module as on in `nimble.json`, lets lazy.nvim install and load its plugins (and those of the modules it needs), and sets its keys, without a restart. If that cannot be done live, the module stays saved as on and the message says to restart.
@@ -432,7 +434,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `editor.buffers` | on | Numbered files in the top bar, go to buffer N, next and previous, close buffers | cybu, mini.bufremove |
 | `editor.session` | on | Saves the open files of a folder when you quit; the start screen or `:NimbleSession` brings them back | Neovim's own `:mksession` |
 | `editor.terminal` | on | Floating terminal | vim-floaterm |
-| `editor.outline` | on | Outline sidebar | outline.nvim |
+| `editor.outline` | on | Outline sidebar: the file's symbols from its language server (Markdown headings from the file), the one under the cursor marked | none, Nimble Vim's own |
 | `editor.remote-copy` | on | Copy through the terminal, for SSH | Neovim's own OSC 52 |
 | `keys.mac-option` | on | Option-key twins of the finder and buffer keys, for a US Mac layout; sets nothing on Linux | none |
 | `lang.php` | on | Intelephense (PHP 8.4), Pint, blade-formatter, Blade parsers, Laravel `gf` | blade-nav |
