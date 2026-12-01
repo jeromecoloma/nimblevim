@@ -200,6 +200,9 @@ return {
             topdelete = { text = "▔" },
             changedelete = { text = "▎" },
           },
+          -- One change per block of lines, as drawn: 'diffopt' linematch would split a line that
+          -- became three into several small changes, in the marks and the preview.
+          diff_opts = { linematch = false },
         },
       },
     }
