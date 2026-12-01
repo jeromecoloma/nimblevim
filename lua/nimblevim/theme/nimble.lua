@@ -194,6 +194,7 @@ function M.groups(p)
     NimbleList = { fg = p.fg, bg = p.bg_deep },
     NimbleListTitle = { fg = p.fg_bright, bold = true },
     NimbleListMeta = { fg = p.muted },
+    NimbleTerm = { fg = p.fg, bg = p.bg_deep },
 
     -- Tree-sitter (:help treesitter-highlight-groups)
     ["@variable"] = { fg = p.fg },
@@ -390,6 +391,7 @@ M.links = {
   NimbleList = "NormalFloat",
   NimbleListTitle = "Title",
   NimbleListMeta = "Comment",
+  NimbleTerm = "NormalFloat",
 }
 
 function M.defaults()
