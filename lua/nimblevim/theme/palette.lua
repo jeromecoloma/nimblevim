@@ -66,7 +66,7 @@ p.diff_text = mix(p.git_change, p.bg, 0.22)
 -- Backgrounds that text sits on.
 p.selection = mix(p.func, p.bg, 0.14)
 p.search = mix(p.number, p.bg, 0.4)
-p.cursor_line = mix(p.line, p.bg, 0.35)
+p.cursor_line = mix(p.line, p.bg, 0.55)
 
 -- p.mix(a, b, amount) for a shade of your own; kept out of pairs(p), which holds only colours.
 return setmetatable(p, { __index = { mix = mix } })

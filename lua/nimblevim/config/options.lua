@@ -58,7 +58,7 @@ local function clipboard_tool()
 end
 
 -- The number column: as Neovim draws it, but the current line's number lines up on the right with
--- the others and takes CursorLineNr, with no need for 'cursorline'.
+-- the others and takes CursorLineNr.
 function M.statuscolumn()
   local win = vim.g.statusline_winid
   local wo = vim.wo[win]
@@ -86,6 +86,7 @@ function M.setup()
   opt.smartindent = true
   opt.number = true
   opt.relativenumber = true
+  opt.cursorline = true
   opt.statuscolumn = "%!v:lua.require'nimblevim.config.options'.statuscolumn()"
   opt.title = true
   opt.titlestring = "%f // nvim"

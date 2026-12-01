@@ -54,6 +54,7 @@ do
     above
   )
   check("and stands out", cur_hl == "CursorLineNr", cur_hl)
+  check("the current line has its band", o.cursorline)
   check(
     "the others count from it",
     below:match("(%d+) $") == "99" and above_hl == "LineNrAbove" and below_hl == "LineNrBelow",
