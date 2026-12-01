@@ -1,0 +1,516 @@
+-- The top bar, drawn as the tab line: the mode, a macro being recorded, the open files, then this
+-- file's errors and warnings, the branch, the changes and the cursor position. There is no status
+-- line at the bottom. ui.statusline owns the mode and everything on the right; editor.buffers owns
+-- the numbered list of files (without it only the current file shows).
+--
+-- M.layout(state, width) is pure: it returns the cells as { text, group, buf? } chunks that fill
+-- exactly width cells, so every state can be tested without a screen. M.render() reads the editor
+-- into a state and turns the chunks into the 'tabline' string.
+local M = {}
+
+-- Which parts show; setup() and a module switched on live update it.
+M.show = { status = true, tabs = true }
+
+local PAD = 3 -- cells around a tab, the recording, "+N" and the right group; also between right items
+local MODE_PAD = 2
+
+-- nvim_get_mode().mode, first character, to the block's label and group suffix.
+local MODES = {
+  n = { "NORMAL", "Normal" },
+  i = { "INSERT", "Insert" },
+  v = { "VISUAL", "Visual" },
+  V = { "VISUAL", "Visual" },
+  ["\22"] = { "VISUAL", "Visual" },
+  s = { "SELECT", "Visual" },
+  S = { "SELECT", "Visual" },
+  ["\19"] = { "SELECT", "Visual" },
+  R = { "REPLACE", "Replace" },
+  c = { "COMMAND", "Command" },
+  ["!"] = { "COMMAND", "Command" },
+  r = { "NORMAL", "Normal" },
+  t = { "TERMINAL", "Terminal" },
+}
+
+-- The label and group of the mode block for a mode as nvim_get_mode() gives it.
+function M.mode(mode)
+  local m = MODES[(mode or "n"):sub(1, 1)] or MODES.n
+  return m[1], "NimbleBarMode" .. m[2]
+end
+
+local function plural(n, word)
+  return ("%d %s%s"):format(n, word, n == 1 and "" or "s")
+end
+
+-- The size of a selection, shown in place of the position: lines over several lines, characters on
+-- one line, rows by columns for a block. Columns are 1-based screen columns.
+function M.selection(mode, l1, c1, l2, c2)
+  local lines = math.abs(l2 - l1) + 1
+  local first = mode:sub(1, 1)
+  if first == "\22" or first == "\19" then
+    return ("%dx%d"):format(lines, math.abs(c2 - c1) + 1)
+  end
+  if (first == "v" or first == "s") and lines == 1 then
+    return plural(math.abs(c2 - c1) + 1, "char")
+  end
+  return plural(lines, "line")
+end
+
+local function width(chunks)
+  local w = 0
+  for _, c in ipairs(chunks) do
+    w = w + vim.api.nvim_strwidth(c[1])
+  end
+  return w
+end
+
+local function append(out, chunks)
+  for _, c in ipairs(chunks) do
+    out[#out + 1] = c
+  end
+  return out
+end
+
+local function pad(n, group)
+  return { (" "):rep(n), group or "NimbleBar" }
+end
+
+-- Cuts text to at most n cells, ending in "…" when cut.
+local function cut(text, n)
+  if vim.api.nvim_strwidth(text) <= n then
+    return text
+  end
+  if n <= 0 then
+    return ""
+  end
+  local out, w = "", 0
+  for _, ch in ipairs(vim.fn.split(text, "\\zs")) do
+    local cw = vim.api.nvim_strwidth(ch)
+    if w + cw > n - 1 then
+      break
+    end
+    out, w = out .. ch, w + cw
+  end
+  return out .. "…"
+end
+
+-- One tab: number, two spaces, name, and " ●" when it has unsaved changes.
+local function tab(t, number, name)
+  local cur = t.current
+  local base = cur and "NimbleBarTabCurrent" or "NimbleBarTab"
+  local out = { pad(PAD, base) }
+  if number then
+    out[#out + 1] = { tostring(number), cur and "NimbleBarTabNumberCurrent" or base, buf = t.buf }
+    out[#out + 1] = { "  ", base, buf = t.buf }
+  end
+  out[#out + 1] = { name or t.name, base, buf = t.buf }
+  if t.modified then
+    out[#out + 1] = { " ", base, buf = t.buf }
+    out[#out + 1] = { "●", cur and "NimbleBarModifiedCurrent" or "NimbleBarModified", buf = t.buf }
+  end
+  out[#out + 1] = pad(PAD, base)
+  return out
+end
+
+local function more(n)
+  return { pad(PAD), { "+" .. n, "NimbleBarMore" }, pad(PAD) }
+end
+
+-- The right group's items in screen order, each a list of chunks.
+local function right_items(s)
+  local items = {}
+  if (s.errors or 0) > 0 or (s.warnings or 0) > 0 then
+    local d = {}
+    if (s.errors or 0) > 0 then
+      d[#d + 1] = { plural(s.errors, "error"), "NimbleBarError" }
+    end
+    if (s.warnings or 0) > 0 then
+      if #d > 0 then
+        d[#d + 1] = pad(2)
+      end
+      d[#d + 1] = { plural(s.warnings, "warning"), "NimbleBarWarn" }
+    end
+    items[#items + 1] = { id = "diagnostics", chunks = d }
+  end
+  if s.branch and s.branch ~= "" then
+    items[#items + 1] = { id = "branch", chunks = { { s.branch, "NimbleBarBranch" } } }
+  end
+  local c = s.changes
+  if c then
+    local d = {}
+    for _, part in ipairs({
+      { c.added, "+", "NimbleBarAdd" },
+      { c.changed, "~", "NimbleBarChange" },
+      { c.removed, "-", "NimbleBarDelete" },
+    }) do
+      if (part[1] or 0) > 0 then
+        if #d > 0 then
+          d[#d + 1] = pad(1)
+        end
+        d[#d + 1] = { part[2] .. part[1], part[3] }
+      end
+    end
+    if #d > 0 then
+      items[#items + 1] = { id = "changes", chunks = d }
+    end
+  end
+  if s.position and s.position ~= "" then
+    items[#items + 1] = { id = "position", chunks = { { s.position, "NimbleBarPos" } } }
+  end
+  return items
+end
+
+-- What gives way first when the bar is too narrow; the position never does.
+M.drop_order = { "changes", "branch", "diagnostics" }
+
+local function right_group(items, dropped)
+  local out = {}
+  for _, item in ipairs(items) do
+    if not dropped[item.id] then
+      out[#out + 1] = pad(PAD)
+      append(out, item.chunks)
+    end
+  end
+  if #out > 0 then
+    out[#out + 1] = pad(PAD)
+  end
+  return out
+end
+
+-- The widest run of tabs that holds the current one, leftmost first, with "+N" for the rest.
+local function window(tabs, widths, cur, avail)
+  local n = #tabs
+  local function cost(i, j)
+    local w = 0
+    for k = i, j do
+      w = w + widths[k]
+    end
+    local hidden = n - (j - i + 1)
+    return w + (hidden > 0 and width(more(hidden)) or 0)
+  end
+  for i = 1, cur do
+    if cost(i, cur) <= avail then
+      local j = cur
+      while j < n and cost(i, j + 1) <= avail do
+        j = j + 1
+      end
+      return i, j
+    end
+  end
+end
+
+-- state: {
+--   mode = "n", recording = "q",              -- nil when ui.statusline is off
+--   tabs = { { name, current, modified, buf }, ... }, numbered = true,
+--   errors = 2, warnings = 1, branch = "main", changes = { added, changed, removed },
+--   position = "26:9" (or "4 lines"),
+-- }
+-- Returns chunks { text, group, buf = number? } that fill exactly width cells.
+function M.layout(s, cols)
+  local left = {}
+  if s.mode then
+    local label, group = M.mode(s.mode)
+    left[#left + 1] = { (" "):rep(MODE_PAD) .. label .. (" "):rep(MODE_PAD), group }
+  end
+  if s.recording and s.recording ~= "" then
+    append(
+      left,
+      {
+        pad(PAD, "NimbleBarRecording"),
+        { "recording @" .. s.recording, "NimbleBarRecording" },
+        pad(PAD, "NimbleBarRecording"),
+      }
+    )
+  end
+
+  local tabs = s.tabs or {}
+  local cur = 1
+  local widths = {}
+  for i, t in ipairs(tabs) do
+    if t.current then
+      cur = i
+    end
+    widths[i] = width(tab(t, s.numbered and i or nil))
+  end
+  local all_tabs = 0
+  for _, w in ipairs(widths) do
+    all_tabs = all_tabs + w
+  end
+
+  local items = right_items(s)
+  local fixed = width(left)
+  local function right_with(k)
+    local dropped = {}
+    for i = 1, k do
+      dropped[M.drop_order[i]] = true
+    end
+    return right_group(items, dropped)
+  end
+
+  -- Every tab, dropping right items in order while that is what it takes; else keep the right
+  -- group whole and fold the tabs that do not fit into "+N", dropping right items only when not even
+  -- the current tab fits.
+  local middle, right
+  for k = 0, #M.drop_order do
+    local r = right_with(k)
+    if fixed + all_tabs + width(r) <= cols then
+      middle, right = {}, r
+      for i, t in ipairs(tabs) do
+        append(middle, tab(t, s.numbered and i or nil))
+      end
+      break
+    end
+  end
+  if not middle and #tabs > 0 then
+    for k = 0, #M.drop_order do
+      local r = right_with(k)
+      local i, j = window(tabs, widths, cur, cols - fixed - width(r))
+      if i then
+        middle, right = {}, r
+        for x = i, j do
+          append(middle, tab(tabs[x], s.numbered and x or nil))
+        end
+        if #tabs - (j - i + 1) > 0 then
+          append(middle, more(#tabs - (j - i + 1)))
+        end
+        break
+      end
+    end
+  end
+  if not middle then
+    -- Only the current tab, its name cut to what is left.
+    right = right_with(#M.drop_order)
+    middle = {}
+    local t = tabs[cur]
+    if t then
+      local hidden = #tabs - 1
+      local room = cols - fixed - width(right) - (widths[cur] - vim.api.nvim_strwidth(t.name))
+      if hidden > 0 and room - width(more(hidden)) >= 2 then
+        room = room - width(more(hidden))
+      else
+        hidden = 0
+      end
+      if room >= 2 then
+        middle = tab(t, s.numbered and cur or nil, cut(t.name, room))
+        if hidden > 0 then
+          append(middle, more(hidden))
+        end
+      end
+    end
+  end
+
+  local out = append(append({}, left), middle)
+  local fill = cols - width(out) - width(right)
+  if fill > 0 then
+    out[#out + 1] = pad(fill)
+  end
+  append(out, right)
+
+  -- Narrower than the mode and the position: cut at the right edge.
+  local w, cutout = 0, {}
+  for _, c in ipairs(out) do
+    local cw = vim.api.nvim_strwidth(c[1])
+    if w + cw > cols then
+      if cols - w > 0 then
+        cutout[#cutout + 1] = { vim.fn.strcharpart(c[1], 0, cols - w), c[2], buf = c.buf }
+      end
+      break
+    end
+    cutout[#cutout + 1] = c
+    w = w + cw
+  end
+  return cutout
+end
+
+-- The bar as plain text, for tests.
+function M.text(chunks)
+  return table.concat(vim.tbl_map(function(c)
+    return c[1]
+  end, chunks))
+end
+
+-- Reading the editor -------------------------------------------------------------------------
+
+local last_file -- the listed buffer last entered, current while a sidebar or a float has focus
+
+-- Read without vim.bo: getting a buffer's option switches to that buffer for a moment, and the bar
+-- is drawn while buffers are being wiped (Neovim then crashes freeing that buffer's options).
+local function is_file(buf)
+  return buf ~= nil and vim.fn.buflisted(buf) == 1
+end
+
+local function current_file()
+  local buf = vim.api.nvim_get_current_buf()
+  if is_file(buf) then
+    last_file = buf
+    return buf
+  end
+  if is_file(last_file) then
+    return last_file
+  end
+end
+
+-- File names, with the parent folder for names that two open files share.
+local function names(infos)
+  local tails, count = {}, {}
+  for i, info in ipairs(infos) do
+    local tail = info.name == "" and "[No Name]" or vim.fn.fnamemodify(info.name, ":t")
+    tails[i] = tail
+    count[tail] = (count[tail] or 0) + 1
+  end
+  for i, info in ipairs(infos) do
+    if info.name ~= "" and count[tails[i]] > 1 then
+      tails[i] = vim.fn.fnamemodify(info.name, ":h:t") .. "/" .. tails[i]
+    end
+  end
+  return tails
+end
+
+local function position(mode)
+  local first = mode:sub(1, 1)
+  if MODES[first] and MODES[first][2] == "Visual" then
+    local v, dot = vim.fn.getpos("v"), vim.fn.getpos(".")
+    local c1 = vim.fn.virtcol({ v[2], v[3] })
+    local c2 = vim.fn.virtcol({ dot[2], dot[3] })
+    return M.selection(mode, v[2], c1, dot[2], c2)
+  end
+  return ("%d:%d"):format(vim.fn.line("."), vim.fn.virtcol("."))
+end
+
+-- The editor's state as M.layout takes it.
+function M.state()
+  local s = {}
+  local file = current_file()
+  -- The listed buffers by number, the order of util/buffers.list() and the <leader>N keys.
+  local infos = {}
+  if M.show.tabs then
+    infos = vim.fn.getbufinfo({ buflisted = 1 })
+    s.numbered = true
+  elseif file then
+    infos = vim.fn.getbufinfo(file)
+  end
+  local labels = names(infos)
+  s.tabs = {}
+  for i, info in ipairs(infos) do
+    s.tabs[i] = { name = labels[i], current = info.bufnr == file, modified = info.changed == 1, buf = info.bufnr }
+  end
+
+  if M.show.status then
+    local mode = vim.api.nvim_get_mode().mode
+    s.mode = mode
+    s.recording = vim.fn.reg_recording()
+    s.position = position(mode)
+    if file then
+      local counts = vim.diagnostic.count(file)
+      s.errors = counts[vim.diagnostic.severity.ERROR] or 0
+      s.warnings = counts[vim.diagnostic.severity.WARN] or 0
+      s.branch = vim.b[file].gitsigns_head
+      local git = vim.b[file].gitsigns_status_dict
+      if type(git) == "table" then
+        s.changes = { added = git.added, changed = git.changed, removed = git.removed }
+      end
+    end
+  end
+  return s
+end
+
+-- Clicking a file's tab shows that file.
+function M.click(buf)
+  if is_file(buf) then
+    vim.api.nvim_set_current_buf(buf)
+  end
+end
+
+-- The 'tabline' value.
+function M.render()
+  local ok, chunks = pcall(function()
+    return M.layout(M.state(), vim.o.columns)
+  end)
+  if not ok then
+    return "%#NimbleBar#"
+  end
+  local out = {}
+  local clicking
+  for _, c in ipairs(chunks) do
+    if c.buf ~= clicking then
+      if clicking then
+        out[#out + 1] = "%X"
+      end
+      if c.buf then
+        out[#out + 1] = ("%%%d@v:lua.NimbleBarClick@"):format(c.buf)
+      end
+      clicking = c.buf
+    end
+    out[#out + 1] = "%#" .. c[2] .. "#" .. c[1]:gsub("%%", "%%%%")
+  end
+  if clicking then
+    out[#out + 1] = "%X"
+  end
+  return table.concat(out)
+end
+
+-- The tab line's click labels call a global function.
+_G.NimbleBarClick = M.click
+
+M.tabline = "%!v:lua.require'nimblevim.ui.bar'.render()"
+
+-- Shown once a UI enters, and only redrawn from then on. Drawn in a script with no screen (nvim -l,
+-- as the headless tests run) after 'columns' grew, any tab line makes Neovim write past the end of
+-- its table of click areas and crash.
+local active = false
+
+local function redraw()
+  if active then
+    pcall(vim.cmd.redrawtabline)
+  end
+end
+
+local function start()
+  active = true
+  vim.o.tabline = M.tabline
+  vim.o.showtabline = 2
+  redraw()
+end
+
+-- Reads which modules show their parts; a module switched on live calls it again.
+function M.refresh()
+  local modules = require("nimblevim.modules")
+  M.show.status = modules.running("ui.statusline")
+  M.show.tabs = modules.running("editor.buffers")
+  redraw()
+end
+
+function M.setup()
+  M.refresh()
+  local group = vim.api.nvim_create_augroup("nimblevim_bar", { clear = true })
+  if #vim.api.nvim_list_uis() > 0 then
+    start()
+  else
+    vim.api.nvim_create_autocmd("UIEnter", { group = group, once = true, callback = start })
+  end
+  vim.api.nvim_create_autocmd({
+    "ModeChanged",
+    "CursorMoved",
+    "CursorMovedI",
+    "BufEnter",
+    "BufAdd",
+    "BufModifiedSet",
+    "BufWritePost",
+    "BufFilePost",
+    "WinEnter",
+    "DiagnosticChanged",
+    "RecordingEnter",
+    "VimResized",
+  }, { group = group, callback = redraw })
+  -- After these the buffer list or the register is only right once the event is over.
+  vim.api.nvim_create_autocmd({ "BufDelete", "BufWipeout", "RecordingLeave" }, {
+    group = group,
+    callback = function()
+      vim.schedule(redraw)
+    end,
+  })
+  vim.api.nvim_create_autocmd("OptionSet", { group = group, pattern = "buflisted", callback = redraw })
+  vim.api.nvim_create_autocmd("User", { group = group, pattern = "GitSignsUpdate", callback = redraw })
+  vim.api.nvim_create_autocmd("User", { group = group, pattern = "NimbleModuleOn", callback = M.refresh })
+end
+
+return M
