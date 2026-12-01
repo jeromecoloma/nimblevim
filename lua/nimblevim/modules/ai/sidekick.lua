@@ -1,5 +1,9 @@
--- sidekick.nvim's AI CLI terminal, as the old config set it up. Its Copilot next-edit suggestions
--- are off: they need the Copilot language server and a <Tab> key the plan does not have.
+-- sidekick.nvim's AI CLI terminal, as the old config set it up, in the sidebar look on the right
+-- with a key row while it shows. Its Copilot next-edit suggestions are off: they need the Copilot
+-- language server and a <Tab> key the plan does not have.
+
+-- Drawn 64 cells wide at 150 columns, separator included.
+local PANEL = 64
 
 -- The AI tools sidekick knows, from its sk/cli folder.
 local TOOLS = { "claude", "codex", "gemini", "copilot", "opencode", "cursor", "aider" }
@@ -48,6 +52,37 @@ local function prompt()
   }
 end
 
+-- The title row and the key row. The space a keys work from the file or Normal mode: in the
+-- terminal's own mode, space goes to the tool.
+local function sidebar()
+  local side = require("nimblevim.ui.termside")
+  vim.api.nvim_create_autocmd("BufWinEnter", {
+    group = vim.api.nvim_create_augroup("nimblevim.sidekick", { clear = true }),
+    callback = function(ev)
+      if vim.bo[ev.buf].filetype ~= "sidekick_terminal" then
+        return
+      end
+      local win = vim.fn.bufwinid(ev.buf)
+      if win ~= -1 and vim.api.nvim_win_get_config(win).relative == "" then
+        local tool = vim.b[ev.buf].sidekick_cli
+        side.dress(win, { title = "AI assistant", meta = tool and tool.name, panel = PANEL })
+      end
+    end,
+  })
+  require("nimblevim.ui.sidebar").watch("ai", {
+    filetype = "sidekick_terminal",
+    when = "visible",
+    title = "AI assistant",
+    keys = {
+      { "<leader>aa", "hide" },
+      { "<leader>af", "send the file" },
+      { "<leader>av", "send the selection" },
+      { "<leader>ap", "pick a prompt" },
+      { "<leader>as", "pick a tool", right = true },
+    },
+  })
+end
+
 return {
   id = "ai.sidekick",
   name = "Sidekick",
@@ -76,14 +111,32 @@ return {
       {
         "folke/sidekick.nvim",
         cmd = "Sidekick",
-        opts = {
-          nes = { enabled = false },
-          cli = {
-            mux = { backend = "tmux", enabled = vim.fn.executable("tmux") == 1 },
-          },
-          -- Its Copilot status handler would replace copilot.vim's own on the same client.
-          copilot = { status = { enabled = false } },
-        },
+        opts = function()
+          local side = require("nimblevim.ui.termside")
+          return {
+            nes = { enabled = false },
+            cli = {
+              mux = { backend = "tmux", enabled = vim.fn.executable("tmux") == 1 },
+              win = {
+                layout = "right",
+                config = function(terminal)
+                  terminal.opts.split.width = side.width(PANEL)
+                end,
+                wo = {
+                  winhighlight = side.winhighlight,
+                  foldcolumn = side.wo.foldcolumn,
+                  fillchars = side.wo.fillchars,
+                },
+              },
+            },
+            -- Its Copilot status handler would replace copilot.vim's own on the same client.
+            copilot = { status = { enabled = false } },
+          }
+        end,
+        config = function(_, opts)
+          require("sidekick").setup(opts)
+          sidebar()
+        end,
       },
     }
   end,
