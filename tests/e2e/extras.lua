@@ -240,6 +240,35 @@ for _, lhs in ipairs({ "<leader>nd", "<leader>na", "<leader>nh" }) do
   close_noice()
 end
 require("noice").cmd = noice_cmd
+-- The search count beside the line goes when H switches the highlight off, and Esc still clears a
+-- later count once H has switched it back on.
+local function count_shown()
+  local marks = vim.api.nvim_buf_get_extmarks(0, require("noice.config").ns, 0, -1, { details = true })
+  return vim.iter(marks):any(function(mark)
+    return mark[4].virt_text ~= nil
+  end)
+end
+vim.cmd("silent! %bwipeout!")
+sample("count.txt", { "tea one", "tea two", "tea three" })
+t.keys("/tea<cr>")
+t.check("a search shows its count", t.wait(3000, count_shown))
+t.keys("H")
+t.check(
+  "H takes the count away with the highlight",
+  t.wait(3000, function()
+    return not count_shown()
+  end)
+)
+t.keys("n")
+t.wait(3000, count_shown)
+t.keys("H")
+t.keys("<Esc>")
+t.check(
+  "Esc clears the count after H is on again",
+  t.wait(3000, function()
+    return not count_shown()
+  end)
+)
 
 -- keys.mac-option: the Option twins run what their partners run. Off a Mac it maps nothing.
 if vim.fn.has("mac") == 0 then

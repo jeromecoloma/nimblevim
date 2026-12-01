@@ -19,6 +19,22 @@ local function noice(name)
   end
 end
 
+-- noice takes the search count ("[8/15]" beside the line) away after :nohlsearch, but only while
+-- 'hlsearch' is on, and it stops checking once the option is off. So H (highlight off) clears the
+-- count here, and H (on again) starts noice's check again for a count that is still showing.
+local function search_count_follows_highlight()
+  if not package.loaded["noice"] then
+    return
+  end
+  pcall(function()
+    if vim.o.hlsearch then
+      require("noice.util.hacks").fix_nohlsearch()
+    else
+      require("noice.message.manager").remove(require("noice.ui.msg").get("msg_show", "search_count"))
+    end
+  end)
+end
+
 return {
   id = "ui.messages",
   name = "Message popups",
@@ -36,6 +52,13 @@ return {
         "folke/noice.nvim",
         event = "VeryLazy",
         dependencies = { "MunifTanjim/nui.nvim" },
+        init = function()
+          vim.api.nvim_create_autocmd("OptionSet", {
+            group = vim.api.nvim_create_augroup("nimblevim_search_count", { clear = true }),
+            pattern = "hlsearch",
+            callback = search_count_follows_highlight,
+          })
+        end,
         opts = {
           lsp = {
             message = { view = "mini" },
