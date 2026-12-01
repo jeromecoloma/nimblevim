@@ -177,6 +177,12 @@ check(
 )
 check("the error popup's title is red and bold", hex(hl("NimbleFrameError").fg) == p.error and hl("NimbleFrameError").bold)
 check("comments are italic", hl("Comment").italic == true)
+check(
+  "PHP doc comment tags and types read as the comment",
+  vim.iter({ "@attribute.phpdoc", "@type.phpdoc", "@variable.parameter.phpdoc" }):all(function(g)
+    return vim.deep_equal(hl(g), hl("Comment"))
+  end)
+)
 check("search matches keep the text colour", hl("Search").fg == nil and hex(hl("Search").bg) == p.search)
 check("keywords are not italic", hl("@keyword").italic == nil)
 check("titles are bold", hl("Title").bold == true)
