@@ -83,6 +83,19 @@ local function menu(selected)
   require("noice.ui.popupmenu").on_show("popupmenu_show", items, selected, 0, #"NimbleOn ", -1)
 end
 
+-- A float's screen cell; nui puts a window inside its border's window.
+local function screen_pos(win)
+  local c = vim.api.nvim_win_get_config(win)
+  if c.relative == "win" then
+    local row, col = screen_pos(c.win)
+    return row + c.row, col + c.col
+  end
+  return c.row, c.col
+end
+local function screen_row(win)
+  return (screen_pos(win))
+end
+
 -- The command line on the bottom row: two blank cells, ":" in the key colour, the command plain;
 -- its completion list above it, the items lined up with the word, the selected row marked, and
 -- "tab next   enter run" under a rule.
@@ -102,7 +115,8 @@ typing(":NimbleOn ", {
       seen.text = text
       seen.key_col = cmdline.key_col(buf)
       local pos = require("noice.ui.cmdline").position
-      seen.win = pos.win
+      -- Read while it shows: once hidden, nui may have closed its border window already.
+      seen.row = screen_row(pos.win)
       menu(0)
     end,
   },
@@ -132,19 +146,7 @@ typing(":NimbleOn ", {
     end,
   },
 })
--- A float's screen cell; nui puts a window inside its border's window.
-local function screen_pos(win)
-  local c = vim.api.nvim_win_get_config(win)
-  if c.relative == "win" then
-    local row, col = screen_pos(c.win)
-    return row + c.row, col + c.col
-  end
-  return c.row, c.col
-end
-local function screen_row(win)
-  return (screen_pos(win))
-end
-t.check("the command line is the bottom row", screen_row(seen.win) == vim.o.lines - 1, screen_row(seen.win))
+t.check("the command line is the bottom row", seen.row == vim.o.lines - 1, seen.row)
 t.check("two blank cells, then the colon and the command", seen.text:find("^  :NimbleOn ") ~= nil, seen.text)
 t.check("the colon is drawn in the key colour", seen.key_col == 2, seen.key_col)
 t.check("on the deep background", t.hex("NoiceCmdline", "bg") == "#141b27", t.hex("NoiceCmdline", "bg"))
