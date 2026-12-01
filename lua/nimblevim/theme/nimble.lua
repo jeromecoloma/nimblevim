@@ -191,6 +191,9 @@ function M.groups(p)
     NimbleMatch = { fg = p.number, bold = true },
     NimbleKeyRow = { fg = p.muted, bg = p.bg_deep },
     NimbleKeyTitle = { fg = p.fg_bright, bold = true },
+    NimbleList = { fg = p.fg, bg = p.bg_deep },
+    NimbleListTitle = { fg = p.fg_bright, bold = true },
+    NimbleListMeta = { fg = p.muted },
 
     -- Tree-sitter (:help treesitter-highlight-groups)
     ["@variable"] = { fg = p.fg },
@@ -384,6 +387,9 @@ M.links = {
   NimbleMatch = "WarningMsg",
   NimbleKeyRow = "StatusLine",
   NimbleKeyTitle = "Title",
+  NimbleList = "NormalFloat",
+  NimbleListTitle = "Title",
+  NimbleListMeta = "Comment",
 }
 
 function M.defaults()
