@@ -1,5 +1,5 @@
 -- The breadcrumb bar (dropbar) stays off buffers that are not files: diffview's and fugitive's
--- panes, terminals. A real file keeps it, in a diff too.
+-- panes, terminals. A real file keeps it, except as a side of the diff viewer, which labels it.
 local t = require("e2e.helper")
 
 vim.o.swapfile = false
@@ -61,10 +61,17 @@ t.check(
 settle()
 for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
   local n = name(w)
+  -- The Diff drawing: the file panel has a blank row on top, each side its label (the branch, the
+  -- working copy) in place of the breadcrumbs.
+  local crumbs = vim.wo[w].winbar:find("dropbar", 1, true) or winbar(w):find("›", 1, true)
   if n:match("^diffview://") then
-    t.check("no breadcrumbs on the diffview pane " .. vim.fn.fnamemodify(n, ":t"), winbar(w) == "", winbar(w))
+    t.check("no breadcrumbs on the diffview pane " .. vim.fn.fnamemodify(n, ":t"), not crumbs, winbar(w))
   elseif n == file then
-    t.check("the working file in the diff keeps its breadcrumbs", winbar(w):find("sample", 1, true), winbar(w))
+    t.check(
+      "the working file in the diff shows its label, not breadcrumbs",
+      not crumbs and vim.trim(winbar(w)) == "working copy",
+      winbar(w)
+    )
   end
 end
 vim.cmd("DiffviewClose")
