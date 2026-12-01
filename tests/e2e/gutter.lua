@@ -1,0 +1,115 @@
+-- The gutter, the current line band, splits, Visual mode and search matches in a real Nimble Vim at
+-- 150 x 42, as the Edit, Split, SelectVisual and Search drawings show them.
+local t = require("e2e.helper")
+
+local ok, pending = t.wait_lazy()
+t.check("lazy.nvim has nothing left to install", ok, pending)
+
+vim.o.columns, vim.o.lines = 150, 42
+local p = require("nimblevim.theme.palette")
+local dir = vim.fn.stdpath("cache") .. "/gutter"
+vim.fn.delete(dir, "rf")
+vim.fn.mkdir(dir, "p")
+local lines = {}
+for i = 1, 40 do
+  lines[i] = i % 10 == 4 and ("    $this->lines[] = " .. i .. ";") or ("    line " .. i)
+end
+local file = dir .. "/sample.php"
+vim.fn.writefile(lines, file)
+local other = dir .. "/other.txt"
+vim.fn.writefile({ "one", "two", "three", "four", "five" }, other)
+local buf = t.edit(file)
+vim.api.nvim_win_set_cursor(0, { 26, 4 })
+vim.cmd.redraw()
+
+-- The gutter: 10 cells, the number right-aligned in 6, a space, the change mark, 2 spaces.
+local main = vim.api.nvim_get_current_win()
+t.check("no sign column", vim.wo.signcolumn == "no", vim.wo.signcolumn)
+t.check("the code starts at cell 11", vim.fn.getwininfo(main)[1].textoff == 10, vim.fn.getwininfo(main)[1].textoff)
+local above, cur, below = t.gutter(1), t.gutter(26), t.gutter(27)
+t.check("relative numbers above", above.text == "    25    ", ("%q"):format(above.text))
+t.check("and below", below.text == "     1    ", ("%q"):format(below.text))
+t.check("the cursor line shows its own number", cur.text == "    26    ", ("%q"):format(cur.text))
+t.check("numbers in the gutter colour", t.hex(above.at(5)) == p.gutter, above.at(5))
+
+vim.cmd.redraw()
+local info = vim.fn.getwininfo(main)[1]
+local row = info.winrow - 1 + info.winbar + 26 - info.topline
+local leaf = t.cell(row, 5)
+t.check("leaf number on the band", leaf.char == "6" and leaf.fg == p.leaf and leaf.bg == p.band and leaf.bold, vim.inspect(leaf))
+for _, col in ipairs({ 0, 6, 7, 9, 10, 40 }) do
+  local c = t.cell(row, col)
+  t.check("the band over cell " .. (col + 1) .. " of the cursor row", c.bg == p.band, vim.inspect(c))
+end
+t.check("no band on the next row", t.cell(row + 1, 0).bg == p.bg, vim.inspect(t.cell(row + 1, 0)))
+
+-- Splits: a blank band of the bar colour, 74 + 1 + 75 cells; in the other window no band and a
+-- plain number on its cursor line.
+vim.cmd("vsplit " .. vim.fn.fnameescape(other))
+local right = vim.api.nvim_get_current_win()
+vim.api.nvim_win_set_cursor(right, { 3, 0 })
+vim.cmd("wincmd h")
+vim.cmd.redraw()
+t.check("back in the first window", vim.api.nvim_get_current_win() == main)
+t.check(
+  "widths as drawn",
+  vim.api.nvim_win_get_width(main) == 74 and vim.api.nvim_win_get_width(right) == 75,
+  vim.api.nvim_win_get_width(main) .. " " .. vim.api.nvim_win_get_width(right)
+)
+t.check("a blank separator", vim.opt.fillchars:get().vert == " ")
+t.check("in the bar colour", t.hex("WinSeparator", "bg") == p.bg_deep and t.hex("WinSeparator") == p.bg_deep)
+t.check("band in the current window", vim.wo[main].cursorline)
+t.check("none in the other", not vim.wo[right].cursorline)
+local plain = t.gutter(3, right)
+t.check("its cursor line number is plain", plain.text == "     3    " and plain.at(5) == "LineNr", plain.text)
+local rinfo = vim.fn.getwininfo(right)[1]
+local rcell = t.cell(rinfo.winrow - 1 + rinfo.winbar + 3 - rinfo.topline, rinfo.wincol - 1 + 5)
+t.check("on the editor colour", rcell.char == "3" and rcell.fg == p.gutter and rcell.bg == p.bg, vim.inspect(rcell))
+vim.cmd("wincmd l")
+t.check("the band follows the cursor", vim.wo[right].cursorline and not vim.wo[main].cursorline)
+vim.cmd("wincmd h")
+vim.cmd("only")
+
+-- Visual: the selection colour, and the band on the rest of the cursor row.
+local band = require("nimblevim.ui.band")
+vim.api.nvim_win_set_cursor(main, { 12, 0 })
+t.check("no band of its own outside Visual mode", band.visual_row(main) == nil)
+t.keys("Vjjj")
+t.check("Visual mode", vim.api.nvim_get_mode().mode == "V", vim.api.nvim_get_mode().mode)
+t.check("the band stays on the cursor row", band.visual_row(main) == 14, band.visual_row(main))
+t.check("the selection colour", t.hex("Visual", "bg") == p.selection)
+t.keys("<Esc>")
+t.check("gone after Visual mode", band.visual_row(main) == nil)
+
+-- Search: matches in the search colour, the current one in the number colour, the count at the end
+-- of the line while the cursor is on a match, gone with the highlight.
+local count = require("nimblevim.ui.search_count")
+vim.api.nvim_win_set_cursor(main, { 10, 0 })
+t.keys("/lines<CR>")
+t.check(
+  "the count at the end of the line",
+  t.wait(3000, function()
+    return count.text() == "2 of 4"
+  end),
+  count.text()
+)
+t.check("on the match line", vim.api.nvim_win_get_cursor(0)[1] == 14)
+t.check("in the muted colour", t.hex("NimbleSearchCount") == p.muted, t.hex("NimbleSearchCount"))
+t.check("matches on the search colour", t.hex("Search", "bg") == p.search)
+t.check("the current match", t.hex("CurSearch", "bg") == p.number and t.hex("CurSearch") == p.bg)
+t.keys("n")
+t.check("n counts on", t.wait(3000, function()
+  return count.text() == "3 of 4"
+end), count.text())
+t.keys("j")
+t.check("off a match no count", count.text() == nil, count.text())
+t.keys("k")
+t.check("back on it", count.text() == "3 of 4", count.text())
+t.keys("H")
+t.check("H takes it away with the highlight", count.text() == nil, count.text())
+t.keys("H")
+t.check("and brings it back", count.text() == "3 of 4", count.text())
+t.keys("<Esc>")
+t.check("Esc clears it", count.text() == nil, count.text())
+t.check("Neovim's own count is off", vim.o.shortmess:find("S", 1, true) ~= nil)
+vim.api.nvim_buf_delete(buf, { force = true })
