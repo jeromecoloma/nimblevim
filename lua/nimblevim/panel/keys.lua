@@ -278,7 +278,7 @@ function M.details(_, item)
     return {}
   end
   local lines = {
-    { r.label, hl = "NimblePanelKey" },
+    { r.label, hl = "NimbleKey" },
     { r.desc },
     "",
     ui.field("Mode", DETAIL_W, ui.modes(r.modes)),
@@ -319,6 +319,7 @@ end
 M.list_width = 80
 M.list_min = 60
 M.placeholder = "type a key or what it does"
+M.more = "↓ more"
 
 M.keys = {
   ["<CR>"] = {
