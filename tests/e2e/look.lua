@@ -216,6 +216,16 @@ t.check(
   end),
   vim.inspect(hl_groups(buf))
 )
+local swatch = vim.iter(hl_groups(buf)):find(function(g)
+  return g:lower():find("ff0000") ~= nil
+end)
+local swatch_fg = swatch and vim.api.nvim_get_hl(0, { name = swatch, link = false }).fg
+local palette = require("nimblevim.theme.palette")
+t.check(
+  "its text is the deep background or the bright text",
+  swatch_fg and vim.tbl_contains({ palette.bg_deep, palette.fg_bright }, ("#%06x"):format(swatch_fg)),
+  swatch
+)
 
 on("ui.rainbow")
 t.check(
