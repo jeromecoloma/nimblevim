@@ -1,4 +1,4 @@
--- The Modules tab: every module under its group, Space to switch it, Enter for details.
+-- The Modules tab: every module under its group, Space to switch it, the details of the row beside.
 local modules = require("nimblevim.modules")
 local restart = require("nimblevim.panel.restart")
 local ui = require("nimblevim.panel.ui")
@@ -108,20 +108,6 @@ function M.key_labels(mod)
   return out
 end
 
--- As many labels as fit in w cells, then "+N" for the rest.
-local function fit(labels, w)
-  local keys = ""
-  for i, label in ipairs(labels) do
-    local more = i < #labels and ("  +" .. (#labels - i)) or ""
-    local next_keys = keys == "" and label or (keys .. "  " .. label)
-    if ui.width(next_keys .. more) > w then
-      return keys == "" and "+" .. #labels or (keys .. "  +" .. (#labels - i + 1))
-    end
-    keys = next_keys
-  end
-  return keys
-end
-
 local STATE_HL = {
   ["on"] = "NimblePanelOn",
   ["on, needed"] = "NimblePanelOn",
@@ -144,36 +130,66 @@ local function names(ids)
   return table.concat(vim.tbl_map(name_of, ids), ", ")
 end
 
-local function row(mod, s)
+local function count(n, one, many)
+  return ("%d %s"):format(n, n == 1 and one or many)
+end
+
+-- "● Finder" with the state at the right when it is not plain on. Narrow: the key count there, or
+-- "▾" on the row whose details are open.
+-- The state as the list shows it, short enough to leave the longest name whole: the dot already
+-- says on or off, the details say the rest. Nothing for a module that is simply on.
+M.short = {
+  ["on, needed"] = { "needed", "NimblePanelDim" },
+  ["on after restart"] = { "restart", "NimblePanelPending" },
+  ["off after restart"] = { "restart", "NimblePanelPending" },
+  ["off"] = { "off", "NimblePanelDim" },
+}
+
+local function row(ctx, mod, s)
   local labels = M.key_labels(mod)
-  local hl = STATE_HL[s] or "NimblePanelOff"
-  return {
-    lead = { checked(s) and "[x] " or "[ ] ", hl },
-    name = mod.name,
-    name_hl = s == "off" and "NimblePanelDim" or nil,
-    detail = function(w)
-      if #labels == 0 and mod.desc then
-        return { { mod.desc, "NimblePanelDim" } }
-      end
-      return { { fit(labels, w), "NimblePanelKey" } }
-    end,
-    state = s,
-    state_hl = hl,
-    item = { id = mod.id },
+  local item = { id = mod.id }
+  local right
+  if ctx.narrow and ctx.is_open(item) then
+    right = { { "▾", "NimblePanelSel" } }
+  elseif M.short[s] then
+    right = { M.short[s] }
+  elseif ctx.narrow and #labels > 0 then
+    right = { { count(#labels, "key", "keys"), "NimblePanelDim" } }
+  end
+  local lead = checked(s) and { ui.ON .. " ", "NimblePanelOn" } or { ui.OFF .. " ", "NimblePanelOff", false }
+  local line = {
+    lead,
+    { mod.name, s == "off" and "NimblePanelDim" or nil },
+    right = right,
+    item = item,
     search = table.concat({ mod.name, mod.id, mod.group, table.concat(labels, " ") }, " "),
   }
+  return line
 end
 
 local function list(ctx)
   local snap = restart.snapshot()
   local lines = {}
   for _, g in ipairs(M.grouped()) do
-    ui.section(lines, g.name, nil, ctx.width)
+    local on = 0
     for _, mod in ipairs(g.list) do
-      lines[#lines + 1] = { row = row(mod, restart.module_state(mod.id, snap)) }
+      on = on + (checked(restart.module_state(mod.id, snap)) and 1 or 0)
+    end
+    ui.section(lines, g.name, ("%d of %d on"):format(on, #g.list), ctx.width)
+    for _, mod in ipairs(g.list) do
+      lines[#lines + 1] = row(ctx, mod, restart.module_state(mod.id, snap))
     end
   end
-  return ui.rows(ctx.width, lines)
+  return lines
+end
+
+function M.summary()
+  local snap = restart.snapshot()
+  local all, on = modules.all(), 0
+  for _, mod in ipairs(all) do
+    on = on + (checked(restart.module_state(mod.id, snap)) and 1 or 0)
+  end
+  return ("%d of %d on"):format(on, #all)
 end
 
 local function plugin_names(mod)
@@ -212,122 +228,139 @@ local function plugin_names(mod)
   return out
 end
 
-local function details(ctx, id)
-  local mod = modules.get(id)
-  if not mod then
-    return { { " Unknown module " .. tostring(id), hl = "NimblePanelWarn" } }
-  end
-  local s = restart.module_state(id)
-  local lines = {}
-  local n = 0
-  local function add(line)
-    n = n + 1
-    if type(line) == "string" then
-      line = { line }
-    end
-    line.item = { id = "detail:" .. n, module = id }
-    lines[#lines + 1] = line
-  end
-  local function heading(text)
-    add({ "" })
-    add({ " " .. text, hl = "NimblePanelHeading" })
-  end
-  add({ { " " .. mod.name, "NimblePanelHeading" }, { "   " .. s, STATE_HL[s] } })
-  add({
-    ("   %s, in %s, %s by default"):format(mod.id, mod.group, mod.default and "on" or "off"),
-    hl = "NimblePanelDim",
-  })
-  local about = mod.desc or mod.description
-  if type(about) == "string" and about ~= "" then
-    add("   " .. about)
-  end
-
-  heading("Needs")
-  if #(mod.needs or {}) == 0 then
-    add({ "   nothing else", hl = "NimblePanelDim" })
-  end
-  local needs = {}
-  for _, need in ipairs(mod.needs or {}) do
-    local other = modules.get(need)
-    local ns = other and restart.module_state(need) or "unknown"
-    needs[#needs + 1] = { row = { name = other and other.name or need, state = ns, state_hl = STATE_HL[ns] } }
-  end
-  for _, line in ipairs(ui.rows(ctx.width, needs)) do
-    add(line)
-  end
-  local by = modules.running(id) and modules.needed_by(id) or {}
-  if #by > 0 then
-    add({ "   needed by " .. names(by), hl = "NimblePanelDim" })
-  end
-
-  heading("Tools it installs")
-  add({
-    "   " .. (#(mod.tools or {}) > 0 and table.concat(mod.tools, ", ") or "none"),
-    hl = #(mod.tools or {}) == 0 and "NimblePanelDim" or nil,
-  })
-
-  heading("Keys")
-  local registered = require("nimblevim.panel.keys").registry(id)
-  if #registered == 0 then
-    add({ "   none", hl = "NimblePanelDim" })
-  end
+-- The keys the registry took, with "(not built yet)" on the ones nothing is behind.
+local function key_rows(mod, w)
   local built = {}
   for _, key in ipairs(mod.keys or {}) do
     if type(key) == "table" and type(key[2]) == "string" and (key[3] ~= nil or key.builtin) then
       built[key[2]] = true
     end
   end
-  local label_w, mode_w = 0, 0
-  for _, r in ipairs(registered) do
-    label_w = math.max(label_w, ui.width(r.label))
-    mode_w = math.max(mode_w, ui.width(ui.modes(r.modes)))
+  local out = {}
+  for _, r in ipairs(require("nimblevim.panel.keys").registry(mod.id)) do
+    out[#out + 1] = {
+      { ui.pad(r.label, w), "NimblePanelKey" },
+      { r.desc, not built[r.lhs] and "NimblePanelDim" or nil },
+      { built[r.lhs] and "" or "  (not built yet)", "NimblePanelDim" },
+    }
   end
-  for _, r in ipairs(registered) do
-    add({
-      { "   " .. ui.pad(r.label, label_w) .. "  ", "NimblePanelKey" },
-      { ui.pad(ui.modes(r.modes), mode_w) .. "  ", "NimblePanelDim" },
-      { r.desc },
-      { built[r.lhs] and "" or "  (not built yet)", "NimblePanelOff" },
-    })
-  end
+  return out
+end
 
-  heading("Plugins")
-  local plugins = plugin_names(mod)
-  if #plugins == 0 then
-    add({ "   none", hl = "NimblePanelDim" })
-  end
-  for _, p in ipairs(plugins) do
-    add("   " .. p)
-  end
+local LABEL_W = 14
 
+local function settings_of(id)
   local settings = require("nimblevim.panel.settings")
   local group = vim.iter(settings.groups()):find(function(g)
     return g.id == id
   end)
+  local out = {}
   if group then
-    heading("Settings")
     local values = modules.settings(id)
     for _, st in ipairs(group.settings) do
       local value = values[st.key]
-      add({
-        { "   " .. settings.label(st.key, st.def) .. ": " },
-        { settings.show(value), "NimblePanelKey" },
+      out[#out + 1] = {
+        { settings.label(st.key, st.def) .. "  " },
+        { settings.show(value), "NimblePanelValue" },
         { vim.deep_equal(value, st.def.default) and "  (default)" or "", "NimblePanelDim" },
-      })
+      }
     end
+  end
+  return out
+end
+
+-- The details: name and state, what it is, its keys, what it needs, installs and sets, its plugins.
+function M.details(_, item)
+  local id = type(item) == "table" and item.id
+  local mod = id and modules.get(id)
+  if not mod then
+    return {}
+  end
+  local s = restart.module_state(id)
+  local on = checked(s)
+  local lines = {
+    {
+      { mod.name, "NimblePanelHeading" },
+      right = { { on and ui.ON or ui.OFF, STATE_HL[s] }, { " " .. s, STATE_HL[s] } },
+    },
+    { ("%s · %s · %s by default"):format(mod.id, mod.group, mod.default and "on" or "off"), hl = "NimblePanelDim" },
+  }
+  local about = mod.desc or mod.description
+  if type(about) == "string" and about ~= "" then
+    lines[#lines + 1] = { about, hl = "NimblePanelDim" }
+  end
+  local keys = key_rows(mod, LABEL_W)
+  lines[#lines + 1] = ""
+  lines[#lines + 1] = ui.title("Keys", #keys)
+  vim.list_extend(lines, keys)
+
+  lines[#lines + 1] = ""
+  local needs = {}
+  for _, need in ipairs(mod.needs or {}) do
+    local other = modules.get(need)
+    local ns = other and restart.module_state(need) or "unknown"
+    needs[#needs + 1] = (other and other.name or need) .. (ns ~= "on" and (" (" .. ns .. ")") or "")
+  end
+  lines[#lines + 1] = ui.field("Needs", LABEL_W, #needs > 0 and table.concat(needs, ", ") or "nothing else")
+  local by = modules.running(id) and modules.needed_by(id) or {}
+  if #by > 0 then
+    lines[#lines + 1] = ui.field("Needed by", LABEL_W, names(by))
+  end
+  local tools = mod.tools or {}
+  lines[#lines + 1] = ui.field("Installs", LABEL_W, #tools > 0 and table.concat(tools, ", ") or "no tools")
+  local settings = settings_of(id)
+  if #settings == 0 then
+    lines[#lines + 1] = ui.field("Settings", LABEL_W, "none")
+  end
+  for i, st in ipairs(settings) do
+    lines[#lines + 1] = ui.field(i == 1 and "Settings" or "", LABEL_W, st)
+  end
+
+  local plugins = plugin_names(mod)
+  lines[#lines + 1] = ""
+  lines[#lines + 1] = ui.title("Plugins", #plugins)
+  if #plugins == 0 then
+    lines[#lines + 1] = { "none", hl = "NimblePanelDim" }
+  end
+  for _, p in ipairs(plugins) do
+    lines[#lines + 1] = { p, hl = "NimblePanelDim" }
   end
   return lines
 end
 
-function M.render(ctx)
-  if ctx.state.detail then
-    return details(ctx, ctx.state.detail), { filter = false }
+-- The details under the row, when the panel is narrow: shorter, one line for the rest.
+function M.inline(_, item)
+  local id = type(item) == "table" and item.id
+  local mod = id and modules.get(id)
+  if not mod then
+    return {}
   end
-  return list(ctx)
+  local lines = {
+    { ("%s · %s by default"):format(mod.id, mod.default and "on" or "off"), hl = "NimblePanelDim" },
+  }
+  local about = mod.desc or mod.description
+  if type(about) == "string" and about ~= "" then
+    lines[#lines + 1] = { about, hl = "NimblePanelDim" }
+  end
+  vim.list_extend(lines, key_rows(mod, LABEL_W))
+  local needs = vim.tbl_map(name_of, mod.needs or {})
+  local tools = mod.tools or {}
+  lines[#lines + 1] = {
+    table.concat({
+      "needs " .. (#needs > 0 and table.concat(needs, ", ") or "nothing else"),
+      "installs " .. (#tools > 0 and table.concat(tools, ", ") or "no tools"),
+      count(#plugin_names(mod), "plugin", "plugins"),
+    }, " · "),
+    hl = "NimblePanelDim",
+  }
+  return lines
 end
 
-local function module_id(ctx, item)
-  return ctx.state.detail or (type(item) == "table" and item.module or (item and item.id))
+M.list_width = 52
+M.render = list
+
+local function module_id(_, item)
+  return type(item) == "table" and item.id or nil
 end
 
 -- Space: on goes through modules.enable now; off is marked and waits for a restart.
@@ -382,33 +415,12 @@ function M.reset(ctx, item)
   M.toggle(ctx, item)
 end
 
-local function has_settings(id)
-  local mod = id and modules.get(id)
-  return mod and type(mod.settings) == "table" and next(mod.settings) ~= nil
-end
-
-local function back(ctx)
-  local id = ctx.state.detail
-  ctx.state.detail = nil
-  ctx.select(function(item)
-    return item.id == id
-  end)
-end
-
-function M.keys(ctx)
-  local keys = {
+function M.keys()
+  return {
     ["<Space>"] = { desc = "toggle", fn = M.toggle, saves = true },
-    d = {
-      desc = function(c)
-        return default_differs(module_id(c, c.item())) and "default" or nil
-      end,
-      fn = M.reset,
-      saves = true,
-    },
+    d = { desc = "default", fn = M.reset, saves = true },
     s = {
-      desc = function(c)
-        return has_settings(module_id(c, c.item())) and "settings" or nil
-      end,
+      desc = "settings",
       fn = function(c, item)
         local id = module_id(c, item)
         if id then
@@ -417,28 +429,13 @@ function M.keys(ctx)
       end,
     },
   }
-  if ctx.state.detail then
-    local b = { desc = "back", fn = back }
-    keys["<CR>"], keys.q, keys["<BS>"], keys["<Esc>"] = { fn = back }, { fn = back }, { fn = back }, b
-    keys["/"] = { fn = function() end }
-  else
-    keys["<CR>"] = {
-      desc = "details",
-      fn = function(c, item)
-        if type(item) == "table" and item.id then
-          c.state.detail = item.id
-        end
-      end,
-    }
-  end
-  return keys
 end
 
 function M.footer(ctx)
-  if ctx.state.detail then
-    return { "<Space>", "s", "d", "<Esc>" }
+  if ctx.narrow then
+    return { "<Space>", "<CR>", "s", "/", "[" }
   end
-  return { "<Space>", "<CR>", "s", "d" }
+  return { "<Space>", "s", "d", "/", "[", "<C-d>" }
 end
 
 return M

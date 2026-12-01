@@ -139,14 +139,16 @@ If you have an Intelephense licence file, the first PHP file you open after Inte
 
 ## The panel
 
-`,m` (or `:Nimble`) opens the panel on Modules, `,k` on Keys, and `:Nimble <tab>` on any tab. Tab and Shift-Tab, or `1` to `5`, switch tabs. `/` filters as you type. `q` closes.
+`,m` (or `:Nimble`) opens the panel on Modules, `,k` on Keys, and `:Nimble <tab>` on any tab. Tab and Shift-Tab, or `1` to `5`, switch tabs. `/` filters as you type, `[` and `]` jump between groups, `?` lists every key of the tab, and `q` closes.
 
-The same keys do the same thing on every tab. Space switches or changes the row, Enter opens it (on Settings it changes it too), `d` puts it back to its default, and Esc goes back from a details view.
+The list is on the left and the details of the row under the cursor on the right; `Ctrl-d` and `Ctrl-u` scroll the details. In a narrow terminal the list takes the whole width and Enter opens the details under the row. The footer lists the keys of the tab, and shows the panel's messages until the next key.
 
-- **Modules** (`1`): every module by group, with its keys and its state: "on", "on, live" (switched on this session), "on, needed" (another module needs it), "on after restart", "off", "off after restart". Enter shows what it needs, installs and sets. `s` opens its settings.
-- **Keys** (`2`): the keys that work now, by owner. `a` shows every key Nimble Vim knows, marked when it does nothing (module off, or replaced by yours).
-- **Settings** (`3`): colour theme, indent width, PHP version, format on save, Sidekick's AI tool. Saved in `nimble.json` and put to use at once where the setting allows.
-- **Presets** (`4`): PHP / Laravel, Python, Flutter, Writing, Minimal and Defaults, plus yours from `lua/user/presets.lua`. Enter shows what a preset changes before you apply it.
+The same keys do the same thing on every tab. Space switches or changes the row, `d` puts it back to its default.
+
+- **Modules** (`1`): every module by group, on (●) or off (○); the details show its state ("on", "on, live" switched on this session, "on, needed" another module needs it, "on after restart", "off", "off after restart"), keys, what it needs, installs and sets, and its plugins. `s` opens its settings.
+- **Keys** (`2`): the keys that work now, by owner. `a` shows every key Nimble Vim knows, marked when it does nothing (module off, or replaced by yours). Enter goes to the key's module.
+- **Settings** (`3`): colour theme, indent width, PHP version, format on save, Sidekick's AI tool. Saved in `nimble.json` and put to use at once where the setting allows. The details show the choices and when a change takes effect.
+- **Presets** (`4`): PHP / Laravel, Python, Flutter, Writing, Minimal and Defaults, plus yours from `lua/user/presets.lua`. The details show what a preset changes; Enter asks once, a second Enter applies it.
 - **Health** (`5`): missing tools (`i` installs), programs on your PATH, plugin updates (`u` checks, `U` updates), plugins with no upstream commit for a year, and problems with `nimble.json`, module files or keys.
 
 Switching a module on happens now. Switching one off waits for a restart. The footer then shows `R restart (N pending)`: `R` saves the list of open files, quits, and `bin/nv` starts Nimble Vim again with them open. `R` refuses while a file has unsaved changes, and asks for a second `R` while a program runs in a terminal.
@@ -558,7 +560,7 @@ Then restart Nimble Vim and run `:Lazy restore`, which moves the plugins to the 
 
 **Option keys type characters instead.** The `Option` keys need the terminal to send Option as a normal key, not as Meta. In Terminal.app, turn off "Use Option as Meta key" (Settings, Profiles, Keyboard). In iTerm2, set the Option keys to "Normal" (Settings, Profiles, Keys). Copilot's `Option` keys work the other way round: they need Option sent as Meta. The twins assume a US layout. On another layout some of these characters are ordinary typing (for example `£`), so switch `keys.mac-option` off.
 
-**nimble.json is broken.** If it is not valid JSON, Nimble Vim warns, uses every default, and saves nothing until you fix it, so it never overwrites your file. The panel shows the problem at the top. Fix the file, or delete it to go back to the defaults.
+**nimble.json is broken.** If it is not valid JSON, Nimble Vim warns, uses every default, and saves nothing until you fix it, so it never overwrites your file. The panel shows the problem in its footer. Fix the file, or delete it to go back to the defaults.
 
 **Restart does not restart.** The panel's `R` needs Nimble Vim started with `bin/nv`. See [Use it as your main config](#use-it-as-your-main-config) for why and how to fix it.
 

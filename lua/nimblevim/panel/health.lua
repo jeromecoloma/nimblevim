@@ -50,20 +50,58 @@ health.listen(function()
 end)
 
 local function row(r, hl)
-  local todo = r.todo or ""
-  local text = r.text or ""
   return {
-    row = {
-      name = r.name,
-      name_hl = r.level == "info" and "NimblePanelDim" or nil,
-      detail = { { todo }, { todo ~= "" and text ~= "" and (" - " .. text) or text, "NimblePanelDim" } },
-      state = r.status,
-      state_hl = hl or LEVEL_HL[r.level],
-      item = { id = r.id, row = r },
-      search = table.concat({ r.status, r.name, r.todo or "", r.text or "" }, " "),
-    },
+    { r.name, r.level == "info" and "NimblePanelDim" or nil },
+    right = { { r.status or "", hl or LEVEL_HL[r.level] } },
+    item = { id = r.id, row = r },
+    search = table.concat({ r.status or "", r.name, r.todo or "", r.text or "" }, " "),
   }
 end
+
+local KIND = {
+  tool = "A tool Mason installs",
+  program = "A program on your PATH",
+  quiet = "A plugin with no upstream commit in over a year",
+  update = "A plugin with an update",
+  updates = "Plugin updates",
+}
+
+local LABEL_W = 12
+
+-- The details of a check: its status, what kind of thing it is, what for, what to do.
+function M.details(_, item)
+  local r = type(item) == "table" and item.row
+  if not r then
+    return {}
+  end
+  local lines = {
+    { { r.name, "NimblePanelHeading" }, right = { { r.status or "", LEVEL_HL[r.level] } } },
+    { KIND[r.kind] or "A Nimble Vim check", hl = "NimblePanelDim" },
+    "",
+  }
+  if r.text and r.text ~= "" then
+    lines[#lines + 1] = ui.field(r.kind == "tool" and "Used by" or "About", LABEL_W, r.text)
+  end
+  if r.path then
+    lines[#lines + 1] = ui.field("Found at", LABEL_W, r.path)
+  end
+  local todo = r.todo or r.advice
+  if todo and todo ~= "" then
+    lines[#lines + 1] = ui.field("What to do", LABEL_W, todo)
+  end
+  return lines
+end
+
+-- "N things to look at", or "all good".
+function M.summary(ctx)
+  local n = ctx.state.look or 0
+  if n == 0 then
+    return "all good", "NimblePanelOn"
+  end
+  return ("%d thing%s to look at"):format(n, n == 1 and "" or "s"), "NimblePanelWarn"
+end
+
+M.list_width = 60
 
 local cols = 80 -- body width of the current render
 
@@ -72,7 +110,7 @@ local function heading(lines, title, summary)
 end
 
 local function note(lines, text)
-  lines[#lines + 1] = { ui.trunc("   " .. text, cols), hl = "NimblePanelDim" }
+  lines[#lines + 1] = { ui.trunc(text, cols), hl = "NimblePanelDim" }
 end
 
 local function counts(rows)
@@ -175,7 +213,14 @@ function M.render(ctx)
   for _, r in ipairs(st.nimble) do
     lines[#lines + 1] = row(r)
   end
-  return ui.rows(width, lines)
+  st.look = 0
+  for _, line in ipairs(lines) do
+    local r = line.item and line.item.row
+    if r and r.kind ~= "quiet" and (r.level == "warn" or r.level == "error") then
+      st.look = st.look + 1
+    end
+  end
+  return lines
 end
 
 local function install(ctx, item)
@@ -239,6 +284,6 @@ M.keys = {
   r = { desc = "check again", fn = again },
 }
 
-M.footer = { "i", "u", "U", "r" }
+M.footer = { "i", "u", "U", "r", "/" }
 
 return M

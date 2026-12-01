@@ -68,7 +68,8 @@ local function find(text, from)
 end
 local function row_of(name)
   for i, line in ipairs(lines()) do
-    if line:match("^ %[[x ]%] " .. vim.pesc(name) .. " ") then
+    local rest = line:match("^   ● (.*)$") or line:match("^   ○ (.*)$")
+    if rest and (rest == name or vim.startswith(rest, name .. "  ")) then
       return i, line
     end
   end
@@ -77,6 +78,14 @@ local function on_row(name)
   local i = row_of(name)
   check("row " .. name .. " is shown", i ~= nil, table.concat(lines(), "\n"))
   vim.api.nvim_win_set_cursor(panel.info().win, { i, 0 })
+  vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
+end
+-- The next key clears the message from the footer, so the keys show again.
+local function next_key()
+  panel.press("<Ignore>")
+end
+local function details()
+  return table.concat(panel.details(), "\n")
 end
 local function text(chunks)
   return table.concat(vim.tbl_map(function(c)
@@ -85,6 +94,21 @@ local function text(chunks)
 end
 local function config()
   return vim.api.nvim_win_get_config(panel.info().win)
+end
+local function frame_config()
+  return vim.api.nvim_win_get_config(panel.info().frame)
+end
+-- The highlight groups at a cell of the frame (0-based row and column in bytes).
+local function frame_groups(row, col)
+  local out = {}
+  for _, m in
+    ipairs(vim.api.nvim_buf_get_extmarks(panel.info().frame_buf, -1, { row, 0 }, { row, -1 }, { details = true }))
+  do
+    if m[3] <= col and col < (m[4].end_col or m[3]) then
+      out[#out + 1] = m[4].hl_group
+    end
+  end
+  return out
 end
 local function json()
   return state.read()
@@ -118,17 +142,32 @@ local info = panel.info()
 check(":Nimble opens the panel", panel.is_open() and info.tab == "modules")
 check("the panel is a floating window", config().relative == "editor")
 check("the cursor is in the panel", vim.api.nvim_get_current_win() == info.win)
-local title = text(config().title)
-check("title names Nimble Vim", title:find("Nimble Vim", 1, true) ~= nil, title)
-check("title is the tab bar", title:find("[Modules]  Keys  Settings  Presets  Health", 1, true) ~= nil, title)
-local foot = text(config().footer)
-for _, hint in ipairs({ "space toggle", "enter details", "/ filter", "q close" }) do
+local title = panel.header()
+check("the header names Nimble Vim", vim.startswith(title, "Nimble Vim   "), title)
+check(
+  "the header is the tab bar",
+  title:find("1 Modules    2 Keys   3 Settings   4 Presets   5 Health", 1, true) ~= nil,
+  title
+)
+check("the header sums up the tab", title:find("%d+ of %d+ on$") ~= nil, title)
+local head = vim.api.nvim_buf_get_lines(info.frame_buf, 1, 2, false)[1]
+local chip = head:find(" 1 Modules ", 1, true)
+check("the tab shown is a chip", vim.list_contains(frame_groups(1, chip), "NimblePanelTabActive"), head)
+local foot = panel.footer()
+for _, hint in ipairs({
+  "space toggle",
+  "s settings",
+  "d default",
+  "/ filter",
+  "[ ] group",
+  "Ctrl-d Ctrl-u scroll details",
+}) do
   check("footer lists " .. hint, foot:find(hint, 1, true) ~= nil, foot)
 end
-check("no s settings on a module without settings", not foot:find("s settings", 1, true), foot)
-check("no d default on a module at its default", not foot:find("d default", 1, true), foot)
+check("help and close sit at the right", foot:match("%s%s%s%? help   q close$") ~= nil, foot)
 check("footer has no restart while nothing waits", not foot:find("restart", 1, true), foot)
-check("window bar invites a filter", vim.wo[info.win].winbar:find("type to filter", 1, true) ~= nil)
+check("the filter field invites a filter", panel.field() == "/ type to filter", panel.field())
+check("the details show the row under the cursor", panel.details()[1]:match("^Finder%s+● on$") ~= nil, details())
 panel.press("q")
 local after = snapshot()
 check("q closes the panel", not panel.is_open())
@@ -151,16 +190,16 @@ check(":quit in the panel cleans up too", vim.deep_equal(before, snapshot()), vi
 
 panel.open("modules")
 local order = {}
-for _, h in ipairs({ " EDITOR", " LANGUAGES", " GIT", " LOOK", " TOOLS", " AI", " FIXTURE" }) do
+for _, h in ipairs({ "EDITOR", "LANGUAGES", "GIT", "LOOK", "TOOLS", "AI", "FIXTURE" }) do
   local i = vim.iter(ipairs(lines())):find(function(_, l)
-    return l == h
+    return l:match("^   " .. h .. "  %d+ of %d+ on$") ~= nil
   end)
   order[#order + 1] = i or -1
 end
 local sorted = vim.deepcopy(order)
 table.sort(sorted)
 check("group headings in the plan's order", order[1] == 1 and vim.deep_equal(order, sorted), vim.inspect(order))
-check("Finder is the first module", lines()[2]:match("^ %[x%] Finder ") ~= nil, lines()[2])
+check("Finder is the first module", lines()[2] == "   ● Finder", lines()[2])
 local php = row_of("PHP / Laravel / Blade")
 local python, lua = row_of("Python"), row_of("Lua")
 check("Languages rows in the plan's order", php and python and lua and order[2] < php and php < python and python < lua)
@@ -169,52 +208,60 @@ local fugitive, diffview, signs =
 check("Git rows in the plan's order", signs and fugitive and diffview and signs < fugitive and fugitive < diffview)
 
 local _, finder = row_of("Finder")
-check("an on row reads [x] name, keys, on", finder:match("^ %[x%] Finder%s+Ctrl%-p  space F.*%s+on$") ~= nil, finder)
-local _, syntax = row_of("Syntax and text objects")
-check("keys that do not fit end in +N", syntax:match("  %+%d+%s+on$") ~= nil, syntax)
+check("an on row reads a dot and the name", finder == "   ● Finder", finder)
 local _, repl = row_of("Python REPL")
-check("an off row reads [ ] and off", repl:match("^ %[ %] Python REPL%s+space rr.*%s+off$") ~= nil, repl)
+check("an off row reads a ring, and off at the right", repl:match("^   ○ Python REPL%s+off$") ~= nil, repl)
 local _, base = row_of("Base")
-check("a module no key belongs to has an empty keys column", base:match("^ %[ %] Base%s+off$") ~= nil, base)
-local _, plain_row = row_of("Plain keys")
+check("a module no key belongs to reads the same", base:match("^   ○ Base%s+off$") ~= nil, base)
+on_row("Plain keys")
 check(
-  "a row lists the keys the registry took, not one it skipped",
-  plain_row:match("Plain keys%s+space zp  space zq  space zs%s+off$") ~= nil,
-  plain_row
+  "the details list the keys the registry took, not one it skipped",
+  details():find("space zp      Plain fixture key", 1, true)
+    and details():find("space zq      Plain key not built yet  (not built yet)", 1, true)
+    and details():find("space zs", 1, true)
+    and not details():find("space zr", 1, true),
+  details()
 )
 local mac = vim.fn.has("mac") == 1
-local _, option = row_of("Option-key shortcuts (Mac)")
+on_row("Option-key shortcuts (Mac)")
 if mac then
   check(
     "Option keys are named by their chord, not the character macOS types",
-    option:find("Shift-Option-F  Shift-Option-P", 1, true) ~= nil and not option:find("Ï", 1, true),
-    option
+    details():find("Shift-Option-F", 1, true) ~= nil and not details():find("Ï", 1, true),
+    details()
   )
 else
-  check("off a Mac the Option keys row says it maps nothing", option:find("Mac only: maps nothing", 1, true), option)
+  check(
+    "off a Mac the Option keys details say it maps nothing",
+    details():find("Mac only: maps nothing", 1, true),
+    details()
+  )
 end
-local _, terminal = row_of("Floating terminal")
+on_row("Floating terminal")
 check(
   "a <C-_> twin is folded into its Ctrl-/ key",
-  terminal:match("Floating terminal%s+space /  Ctrl%-/%s+on$") ~= nil,
-  terminal
+  details():find("Ctrl-/", 1, true) ~= nil and not details():find("Ctrl-_", 1, true),
+  details()
 )
 
--- Columns: the state column as wide as the longest state, names in full from 100 columns on.
-local function state_starts(want_w)
+-- The state sits against the right edge, two cells in; a plain "on" shows none.
+local function state_ends()
   local width = config().width
   for _, mod in ipairs(require("nimblevim.modules").all()) do
     local _, l = row_of(mod.name)
-    local st = restart.module_state(mod.id)
-    local start = l and vim.endswith(l, "  " .. st) and vim.fn.strdisplaywidth(l) - vim.fn.strdisplaywidth(st)
-    if not l or start ~= width - 1 - want_w then
-      return false, mod.name .. ": " .. tostring(l)
+    local st = (require("nimblevim.panel.modules").short[restart.module_state(mod.id)] or {})[1]
+    if not l then
+      return false, mod.name .. " is not shown"
+    elseif not st and l ~= "   ● " .. mod.name then
+      return false, l
+    elseif st and (not vim.endswith(l, "  " .. st) or vim.fn.strdisplaywidth(l) ~= width - 2) then
+      return false, l
     end
   end
   return true
 end
-local ok, why = state_starts(3)
-check("with every state on or off, the state column is 3 wide and lines up", ok, why)
+local ok, why = state_ends()
+check("every state ends two cells from the list's right edge", ok, why)
 for _, size in ipairs({ { 100, 30 }, { 160, 45 } }) do
   vim.o.columns, vim.o.lines = size[1], size[2]
   vim.api.nvim_exec_autocmds("VimResized", {})
@@ -230,7 +277,9 @@ panel.press("<Space>")
 check("Space switches an off module on", json().modules["fixture.plain"] == true, vim.inspect(json()))
 check("and says so", panel.info().message == "Plain keys is on", panel.info().message)
 local _, plain = row_of("Plain keys")
-check("its row reads on, live", plain:match("^ %[x%] Plain keys .*on, live$") ~= nil, plain)
+check("its row reads on, nothing more", plain == "   ● Plain keys", plain)
+check("its state is on, live", restart.module_state("fixture.plain") == "on, live")
+check("the details say on, live", panel.details()[1]:match("● on, live$") ~= nil, details())
 check("its key is set", vim.fn.maparg(" zp", "n") ~= "")
 check("the cursor stays on the row", vim.api.nvim_get_current_line() == plain)
 
@@ -257,23 +306,26 @@ check(
 )
 check("its key is still set", vim.fn.maparg(" zp", "n") ~= "")
 _, plain = row_of("Plain keys")
-check("its row reads [ ] off after restart", plain:match("^ %[ %] Plain keys .*off after restart$") ~= nil, plain)
+check("its row reads a ring and restart", plain:match("^   ○ Plain keys%s+restart$") ~= nil, plain)
+check("the details say off after restart", panel.details()[1]:match("○ off after restart$") ~= nil, details())
 check(
   "the message says so",
   (panel.info().message or ""):find("off after restart", 1, true) ~= nil,
   panel.info().message
 )
-foot = text(config().footer)
+check("the footer shows the message", panel.footer():find("^Plain keys is off after restart") ~= nil, panel.footer())
+next_key()
+foot = panel.footer()
 check(
   "started without nv, the footer says 1 pending: quit and start again",
   foot:find("1 pending: quit and start again", 1, true) ~= nil and not foot:find("R restart", 1, true),
   foot
 )
-ok, why = state_starts(#"off after restart")
-check("the state column grows to the longest state", ok, why)
+ok, why = state_ends()
+check("a longer state ends at the same edge", ok, why)
 restart.set_code(75)
 vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
-foot = text(config().footer)
+foot = panel.footer()
 check(
   "started with nv, the footer offers R restart (1 pending)",
   foot:find("R restart (1 pending)", 1, true) ~= nil,
@@ -283,9 +335,14 @@ restart.set_code(nil)
 panel.press("<Space>")
 check("Space again keeps it on", json().off_after_restart == nil and json().modules["fixture.plain"] == true)
 _, plain = row_of("Plain keys")
-check("its row reads on, live again", plain:match("on, live$") ~= nil, plain)
-foot = text(config().footer)
-check("d default is offered on a module away from its default", foot:find("d default", 1, true) ~= nil, foot)
+check(
+  "its row reads on again",
+  plain == "   ● Plain keys" and restart.module_state("fixture.plain") == "on, live",
+  plain
+)
+next_key()
+foot = panel.footer()
+check("d default is offered", foot:find("d default", 1, true) ~= nil, foot)
 panel.press("d")
 check(
   "d puts it back to its default, after restart",
@@ -308,8 +365,9 @@ check(
   panel.info().message
 )
 local _, off = row_of("Off by default")
-check("its row reads on after restart", off:match("on after restart$") ~= nil, off)
-foot = text(config().footer)
+check("its row reads a dot and restart", off:match("^   ● Off by default%s+restart$") ~= nil, off)
+next_key()
+foot = panel.footer()
 check(
   "footer counts 1 pending",
   foot:find("1 pending: quit and start again", 1, true) ~= nil,
@@ -323,7 +381,7 @@ check(
   panel.info().message
 )
 local _, extra = row_of("Extra")
-check("its row reads on, live", extra:match("on, live$") ~= nil, extra)
+check("its row reads on", extra == "   ● Extra", extra)
 
 -- Restart refuses plainly when it cannot be done.
 panel.press("R")
@@ -369,58 +427,50 @@ restart.set_code(nil)
 panel.filter("finder")
 check(
   "filter keeps the matching row and its heading",
-  vim.deep_equal(lines()[1], " EDITOR") and row_of("Finder") ~= nil and row_of("Python REPL") == nil,
+  vim.startswith(lines()[1], "   EDITOR") and row_of("Finder") ~= nil and row_of("Python REPL") == nil,
   table.concat(lines(), "\n")
 )
 panel.filter("ctrl-p")
 check("filter matches a module's keys", row_of("Finder") ~= nil and #lines() == 2, table.concat(lines(), "\n"))
 panel.filter("zzz")
-check("no match says so", lines()[1] == ' Nothing matches "zzz"', lines()[1])
+check("no match says so", lines()[1] == '   Nothing matches "zzz"', lines()[1])
 panel.press("<Esc>")
 check("Esc clears the filter first", panel.is_open() and panel.info().query == "" and row_of("Python REPL") ~= nil)
 
--- Details.
+-- Details: always the row under the cursor.
 on_row("PHP / Laravel / Blade")
-panel.press("<CR>")
-local body = table.concat(lines(), "\n")
+local body = details()
 for _, want in ipairs({
   "PHP / Laravel / Blade",
-  "lang.php, in Languages, on by default",
-  "Needs",
-  "Language servers and tool installer",
-  "Tools it installs",
-  "intelephense, pint, blade-formatter",
-  "Keys",
+  "lang.php · Languages · on by default",
+  "Keys  ",
   "Go to file",
-  "Plugins",
+  "Needs         Language servers and tool installer",
+  "Installs      intelephense, pint, blade-formatter",
+  "Settings      PHP version  8.4  (default)",
+  "Plugins  ",
   "ricardoramirezr/blade-nav.nvim",
   "neovim/nvim-lspconfig",
-  "PHP version: 8.4  (default)",
 }) do
   check("details show " .. want, body:find(want, 1, true) ~= nil, body)
 end
-foot = text(config().footer)
-check("details footer offers esc back", foot:find("esc back", 1, true) ~= nil, foot)
-panel.press("q")
-check("q in details goes back, not closed", panel.is_open() and row_of("Finder") ~= nil)
-check("the cursor is back on the row", vim.api.nvim_get_current_line():find("PHP / Laravel / Blade", 1, true) ~= nil)
+local before_cr = table.concat(lines(), "\n")
 panel.press("<CR>")
-panel.press("<CR>")
-check("Enter in details goes back", row_of("Finder") ~= nil)
-
+check("Enter opens nothing more when the details show", table.concat(lines(), "\n") == before_cr and panel.is_open())
 on_row("Finder")
-vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
-foot = text(config().footer)
-check("no s settings on Finder", not foot:find("s settings", 1, true), foot)
-on_row("PHP / Laravel / Blade")
-vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
-foot = text(config().footer)
-check("the footer follows the cursor: s settings on PHP", foot:find("s settings", 1, true) ~= nil, foot)
+check("the details follow the cursor", panel.details()[1]:find("^Finder") ~= nil, details())
+panel.press("s")
+check(
+  "s on a module without settings says so",
+  panel.info().tab == "settings" and panel.info().message == "Finder has no settings",
+  panel.info().message
+)
+panel.press("1")
 
 on_row("Off by default")
 panel.press("s")
 check("s opens Settings for the module", panel.info().tab == "settings", panel.info().tab)
-check("Settings starts with the core options", lines()[1] == " CORE OPTIONS", lines()[1])
+check("Settings starts with the core options", lines()[1] == "   CORE OPTIONS", lines()[1])
 
 -- Tabs.
 panel.press("<Tab>")
@@ -429,7 +479,7 @@ panel.press("<S-Tab>")
 panel.press("<S-Tab>")
 check("Shift-Tab goes back", panel.info().tab == "keys")
 panel.press("5")
-check("5 is Health", panel.info().tab == "health" and lines()[1]:match("^ TOOLS") ~= nil, lines()[1])
+check("5 is Health", panel.info().tab == "health" and lines()[1]:match("^   TOOLS") ~= nil, lines()[1])
 panel.press("1")
 check("1 is Modules", panel.info().tab == "modules")
 
@@ -437,9 +487,11 @@ check("1 is Modules", panel.info().tab == "modules")
 panel.close()
 panel.open("keys")
 check("open('keys') shows Keys", panel.info().tab == "keys")
-title = text(config().title)
-check("the tab bar marks Keys", title:find("Modules  [Keys]", 1, true) ~= nil, title)
-check("Core comes first", lines()[1] == " CORE", lines()[1])
+title = panel.header()
+check("the tab bar marks Keys", title:find("1 Modules    2 Keys    3 Settings", 1, true) ~= nil, title)
+check("the header says which keys show", vim.endswith(title, "keys that work now"), title)
+check("Core comes first", lines()[1]:match("^   CORE  %d+ keys, always on$") ~= nil, lines()[1])
+check("the filter field says what to type", panel.field() == "/ type a key or what it does", panel.field())
 local function key_row(label, desc)
   for i, line in ipairs(lines()) do
     if line:match("^   " .. vim.pesc(label) .. " ") and line:find(desc, 1, true) then
@@ -448,9 +500,16 @@ local function key_row(label, desc)
   end
 end
 local _, dup = key_row(",v", "Duplicate the line")
-check("a key row has key, mode, description", dup and dup:match("^   ,v%s+normal%s+Duplicate the line$") ~= nil, dup)
-foot = text(config().footer)
-check("the footer offers a all keys", foot:find("a all keys", 1, true) ~= nil, foot)
+check(
+  "a key row has key and description, no mode for normal",
+  dup and dup:match("^   ,v%s+Duplicate the line$") ~= nil,
+  dup
+)
+local _, dup_x = key_row(",v", "Duplicate the selection")
+check("other modes show at the right", dup_x and dup_x:match("Duplicate the selection%s+visual$") ~= nil, dup_x)
+foot = panel.footer()
+check("the footer offers a every key", foot:find("a every key, working or not", 1, true) ~= nil, foot)
+check("and enter goes to its module", foot:find("enter go to its module", 1, true) ~= nil, foot)
 local _, user_h = key_row("H", "User H")
 check(
   "your key that replaces one says which",
@@ -472,13 +531,13 @@ if mac then
     grep and grep:match("Search text in files$") ~= nil,
     grep
   )
-  check("Option-1", go1 and go1:match("normal, visual, insert%s+Go to buffer 1$") ~= nil, go1)
+  check("Option-1", go1 and go1:match("Go to buffer 1%s+normal, visual, insert$") ~= nil, go1)
 else
   check("off a Mac no Option key is listed", grep == nil and go1 == nil and find("Option") == nil)
 end
 check("no key is shown as the character macOS types", find("Ï") == nil and find("¡") == nil)
 local _, hide = key_row("Ctrl-/", "Hide the floating terminal")
-check("the terminal's Ctrl-/ key is listed once", hide and hide:match("terminal%s+Hide the floating terminal$"), hide)
+check("the terminal's Ctrl-/ key is listed once", hide and hide:match("Hide the floating terminal%s+terminal$"), hide)
 check("its <C-_> twin is folded into it", find("Ctrl-_") == nil and find("sent as <C-_>") == nil)
 local _, comment = key_row("Ctrl-/ Ctrl-/", "Comment the line")
 check("the comment key is listed as Ctrl-/ Ctrl-/", comment ~= nil)
@@ -494,11 +553,17 @@ for _, hidden in ipairs({
     table.concat(lines(), "\n")
   )
 end
-check("an off module's heading is left out too", find(" PYTHON REPL") == nil)
+check("an off module's heading is left out too", find("   PYTHON REPL") == nil)
 
 panel.press("a")
-foot = text(config().footer)
-check("a shows every key, and the footer offers a active only", foot:find("a active only", 1, true) ~= nil, foot)
+next_key()
+foot = panel.footer()
+check(
+  "a shows every key, and the footer offers a only keys that work",
+  foot:find("a only keys that work", 1, true) ~= nil,
+  foot
+)
+check("the header says so", vim.endswith(panel.header(), "every key, working or not"), panel.header())
 local _, core_h = key_row("H", "Toggle search highlight")
 check("a Nimble key you replaced says so", core_h and core_h:match("replaced by yours$") ~= nil, core_h)
 local _, fixture_key = key_row("space zf", "Fixture key")
@@ -507,27 +572,27 @@ check(
   fixture_key and fixture_key:match("after restart$") ~= nil,
   fixture_key
 )
-local plain_h = find(" PLAIN KEYS")
+local plain_h = find("   PLAIN KEYS")
 check("module headings use the module's name", plain_h ~= nil)
 local _, zq = key_row("space zq", "Plain key not built yet")
 check("a declared key with nothing behind it says not built yet", zq and zq:match("not built yet$") ~= nil, zq)
-local _, repl_head = find(" PYTHON REPL")
-check("an off module's heading says off", repl_head == " PYTHON REPL   off", repl_head)
+local _, repl_head = find("   PYTHON REPL")
+check("an off module's heading says off", repl_head == "   PYTHON REPL  off", repl_head)
 local _, repl_key = key_row("space rr", "REPL")
 check("a key of a module that is off says off", repl_key and repl_key:match("%s%s+off$") ~= nil, repl_key)
-local yours = find(" YOURS")
+local yours = find("   YOURS")
 check("your keys are under Yours", yours ~= nil)
 
 panel.filter("duplicate")
 check(
   "filter narrows keys by description",
-  key_row(",v", "Duplicate the line") ~= nil and key_row("H", "User H") == nil and lines()[1] == " CORE",
+  key_row(",v", "Duplicate the line") ~= nil and key_row("H", "User H") == nil and vim.startswith(lines()[1], "   CORE"),
   table.concat(lines(), "\n")
 )
 panel.filter("space zp")
 check(
   "filter narrows keys by key",
-  #lines() == 2 and vim.startswith(lines()[1], " PLAIN KEYS"),
+  #lines() == 2 and vim.startswith(lines()[1], "   PLAIN KEYS"),
   table.concat(lines(), "\n")
 )
 panel.filter("<leader>zp")
@@ -537,22 +602,171 @@ panel.press("a")
 check("a again shows the active keys only", key_row("space zq", "Plain key not built yet") == nil)
 panel.close()
 
+-- The frame: three windows, the border joined to the rules and the divider, "N more", the
+-- selected row, group jumps, the help and the details scroll.
+panel.open("modules")
+info = panel.info()
+local frame_lines = vim.api.nvim_buf_get_lines(info.frame_buf, 0, -1, false)
+local L = info.layout
+check("the frame window is not focusable", frame_config().focusable == false)
+check("the details window is not focusable", vim.api.nvim_win_get_config(info.details).focusable == false)
+check("the list is 52 cells wide beside the details", config().width == 52, config().width)
+check(
+  "the top rule joins the sides and the divider",
+  frame_lines[3] == "├" .. ("─"):rep(52) .. "┬" .. ("─"):rep(L.iw - 53) .. "┤",
+  frame_lines[3]
+)
+check(
+  "the bottom rule too",
+  frame_lines[#frame_lines - 2] == "├" .. ("─"):rep(52) .. "┴" .. ("─"):rep(L.iw - 53) .. "┤",
+  frame_lines[#frame_lines - 2]
+)
+check("the divider runs down the body", vim.fn.strcharpart(frame_lines[10], 53, 1) == "│", frame_lines[10])
+check(
+  "the corners are round",
+  vim.startswith(frame_lines[1], "╭")
+    and vim.endswith(frame_lines[1], "╮")
+    and vim.startswith(frame_lines[#frame_lines], "╰"),
+  frame_lines[1]
+)
+local more_row = frame_lines[L.list + L.list_rows + 1]
+check("a list longer than the window ends in N more", more_row:match("^│   ↓ %d+ more%s+│") ~= nil, more_row)
+check(
+  "the list window leaves that row to the frame",
+  config().height == L.list_rows - 1,
+  vim.inspect({ config().height, L.list_rows })
+)
+panel.press("G")
+local more_after = vim.api.nvim_buf_get_lines(info.frame_buf, L.list + L.list_rows, L.list + L.list_rows + 1, false)[1]
+check("at the end nothing more", not more_after:find("more", 1, true), more_after)
+panel.press("gg")
+check("gg goes back to the first module", vim.api.nvim_get_current_line() == "   ● Finder")
+local sel = vim.api.nvim_buf_get_extmarks(
+  info.buf,
+  vim.api.nvim_create_namespace("nimblevim.panel.sel"),
+  0,
+  -1,
+  { details = true }
+)
+local sel_groups = {}
+for _, m in ipairs(sel) do
+  sel_groups[#sel_groups + 1] = m[4].hl_group
+end
+check(
+  "the selected row's name is bright, its dot keeps its colour",
+  #sel > 0 and sel[1][2] == 1 and vim.list_contains(sel_groups, "NimblePanelSel"),
+  vim.inspect(sel)
+)
+check(
+  "the selected row is on the selection colour",
+  vim.wo[info.win].winhighlight:find("CursorLine:NimblePanelCursorLine", 1, true) ~= nil
+)
+panel.press("]")
+check(
+  "] goes to the next group",
+  vim.api.nvim_get_current_line():find("PHP / Laravel / Blade", 1, true) ~= nil,
+  vim.api.nvim_get_current_line()
+)
+panel.press("j")
+panel.press("[")
+check(
+  "[ goes back to the start of the group",
+  vim.api.nvim_get_current_line():find("PHP / Laravel / Blade", 1, true) ~= nil
+)
+panel.press("[")
+check(
+  "and again to the group before",
+  vim.api.nvim_get_current_line() == "   ● Finder",
+  vim.api.nvim_get_current_line()
+)
+vim.o.lines = 20
+vim.api.nvim_exec_autocmds("VimResized", {})
+on_row("PHP / Laravel / Blade")
+local top = vim.fn.getwininfo(info.details)[1].topline
+panel.press("<C-d>")
+local scrolled = vim.fn.getwininfo(info.details)[1].topline
+check("Ctrl-d scrolls the details", scrolled > top, vim.inspect({ top, scrolled }))
+panel.press("<C-u>")
+check("Ctrl-u scrolls them back", vim.fn.getwininfo(info.details)[1].topline == top)
+vim.o.lines = 45
+vim.api.nvim_exec_autocmds("VimResized", {})
+panel.press("?")
+check("? shows the help in the details", panel.details()[1] == "Keys in Modules", details())
+check(
+  "the help lists the tab's keys and the frame's",
+  details():find("space%s+toggle") and details():find("%[ %]%s+previous, next group"),
+  details()
+)
+panel.press("<Esc>")
+check(
+  "Esc closes the help first",
+  panel.is_open() and panel.details()[1]:find("PHP / Laravel / Blade", 1, true) == 1,
+  details()
+)
+
+-- Narrow: one column, Enter opens the details under the row.
+vim.o.columns = 100
+vim.api.nvim_exec_autocmds("VimResized", {})
+info = panel.info()
+check("below the breakpoint the panel is narrow", info.narrow and config().width == frame_config().width - 2)
+check("the details window hides", vim.api.nvim_win_get_config(info.details).hide == true)
+foot = panel.footer()
+check(
+  "the narrow footer offers enter open/close",
+  foot:find("enter open/close", 1, true) and not foot:find("Ctrl-d", 1, true),
+  foot
+)
+local _, syn = row_of("Syntax and text objects")
+check("a row shows its key count at the right", syn and syn:match("  %d+ keys$") ~= nil, syn)
+on_row("Finder")
+panel.press("<CR>")
+local _, open_row = row_of("Finder")
+check(
+  "Enter opens the details under the row",
+  open_row:match("▾$") ~= nil and panel.details()[1] == "editor.finder · on by default",
+  details()
+)
+local first_block = vim.fn.line(".", info.win) + 1
+check("the block is indented 6", lines()[first_block]:match("^      editor%.finder") ~= nil, lines()[first_block])
+check(
+  "the block is on its own colour",
+  #vim.tbl_filter(
+      function(m)
+        return m[4].hl_group == "NimblePanelOpen"
+      end,
+      vim.api.nvim_buf_get_extmarks(info.buf, -1, { first_block - 1, 0 }, { first_block - 1, -1 }, { details = true })
+    ) == 1
+)
+panel.press("j")
+check(
+  "j skips the block",
+  vim.api.nvim_get_current_line():find("File tree", 1, true) ~= nil,
+  vim.api.nvim_get_current_line()
+)
+panel.press("k")
+panel.press("<CR>")
+check("Enter again closes it", #panel.details() == 0 and not select(2, row_of("Finder")):find("▾", 1, true))
+vim.o.columns = 160
+vim.api.nvim_exec_autocmds("VimResized", {})
+check("wide again", not panel.info().narrow and vim.api.nvim_win_get_config(info.details).hide == false)
+panel.close()
+
 -- Tiny editor: no error, the panel fits.
 local cols, rows = vim.o.columns, vim.o.lines
 vim.o.columns, vim.o.lines = 60, 15
 local ok, err = pcall(panel.open, "modules")
 check("opens at 60x15", ok and panel.is_open(), err)
-local c = config()
-check("fits 60x15", c.width + 2 <= 60 and c.height + 2 <= 15 - vim.o.cmdheight, vim.inspect({ c.width, c.height }))
-check("title still has the tab bar at 60 wide", text(c.title):find("[Modules]", 1, true) ~= nil, text(c.title))
-check("footer fits", vim.api.nvim_strwidth(text(c.footer)) <= c.width, text(c.footer))
+local c = frame_config()
+check("fits 60x15", c.width <= 60 and c.height <= 15 - vim.o.cmdheight, vim.inspect({ c.width, c.height }))
+check("the header still has the tab shown at 60 wide", panel.header():find("1 Modules", 1, true) ~= nil, panel.header())
+check("footer fits", vim.api.nvim_strwidth(panel.footer()) <= c.width - 2, panel.footer())
 ok, err = pcall(panel.open, "keys")
 check("Keys at 60x15", ok, err)
 vim.o.columns, vim.o.lines = 20, 6
 ok, err = pcall(vim.api.nvim_exec_autocmds, "VimResized", {})
 check("resizes to 20x6 without error", ok and panel.is_open(), err)
-c = config()
-check("fits 20x6", c.width + 2 <= 20, vim.inspect({ c.width, c.height }))
+c = frame_config()
+check("fits 20x6", c.width <= 20 and c.height <= 6, vim.inspect({ c.width, c.height }))
 panel.close()
 ok, err = pcall(panel.open, "modules")
 check("opens at 20x6", ok and panel.is_open(), err)
@@ -569,10 +783,10 @@ state.write({ modules = all_off })
 ok, err = pcall(panel.open, "modules")
 check("Modules shows with every module off", ok and row_of("Finder") ~= nil, err)
 check("no row reads on", not vim.iter(lines()):any(function(l)
-  return l:match("^ %[x%]") ~= nil
+  return l:match("^   ●") ~= nil
 end), table.concat(lines(), "\n"))
 ok, err = pcall(panel.open, "keys")
-check("Keys shows with every module off", ok and lines()[1] == " CORE", err)
+check("Keys shows with every module off", ok and vim.startswith(lines()[1], "   CORE"), err)
 panel.close()
 
 -- A broken nimble.json: the panel opens, says what is wrong, and never writes the file.
@@ -587,9 +801,9 @@ local function warnings()
 end
 ok, err = pcall(panel.open, "modules")
 check("opens with a broken nimble.json", ok and panel.is_open() and row_of("Finder") ~= nil, err)
-local bar = vim.wo[panel.info().win].winbar
+local bar = panel.footer()
 check(
-  "the window bar says what is wrong",
+  "the footer says what is wrong",
   bar:find("nimble.json is not valid JSON (character 33): fix it first, nothing is saved until then", 1, true) ~= nil,
   bar
 )
@@ -610,7 +824,7 @@ panel.press("<CR>")
 panel.press("<CR>")
 check("a preset is refused too", (panel.info().message or ""):find("^Not saved") ~= nil, panel.info().message)
 check("the file is left as it was", vim.deep_equal(vim.fn.readfile(state.path()), broken))
-check("while the panel is open, its window bar is the only word on it", warnings() == 0, vim.inspect(notes))
+check("while the panel is open, its footer is the only word on it", warnings() == 0, vim.inspect(notes))
 panel.close()
 state.read()
 check("closing the panel does not warn again about what it showed", warnings() == 0, vim.inspect(notes))
@@ -621,7 +835,7 @@ check("outside the panel, a broken nimble.json warns once", warnings() == 1, vim
 vim.fn.writefile(good, state.path())
 
 check("no unexpected warnings", not vim.iter(notes):any(function(msg)
-  return msg:find("panel", 1, true) ~= nil
+  return msg:find(" panel", 1, true) ~= nil
 end), vim.inspect(notes))
 local now = snapshot()
 now.maps = now.maps - 1 -- <leader>zp, set when Plain keys came on

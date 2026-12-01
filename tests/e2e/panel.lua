@@ -15,6 +15,9 @@ local function find(pattern)
     end
   end
 end
+local function restart_state(id)
+  return require("nimblevim.panel.restart").module_state(id)
+end
 local function message()
   return (panel.info() or {}).message or ""
 end
@@ -30,7 +33,12 @@ t.check(",m opens the panel", panel.is_open() and panel.info().tab == "modules")
 t.check("the panel is a float", vim.api.nvim_win_get_config(panel.info().win).relative == "editor")
 t.check("outline is off at start", not modules.is_on("editor.outline") and Config.plugins["outline.nvim"] == nil)
 local _, row = find("Outline sidebar")
-t.check("its row reads off", row and row:match("^ %[ %] Outline sidebar .*off$") ~= nil, row)
+t.check("its row reads off", row and row:match("^   ○ Outline sidebar%s+off$") ~= nil, row)
+t.check(
+  "at " .. vim.o.columns .. " columns the panel is one column",
+  panel.info().narrow == (vim.o.columns < 120),
+  vim.inspect({ vim.o.columns, panel.info().narrow })
+)
 
 t.keys("/outline<CR>")
 t.check("typed / filters the rows", #panel.lines() == 2 and panel.info().query == "outline", vim.inspect(panel.lines()))
@@ -38,7 +46,27 @@ t.keys(" ")
 t.check("Space switches it on", modules.is_on("editor.outline"))
 t.check("live", message() == "Outline sidebar is on", message())
 _, row = find("Outline sidebar")
-t.check("its row reads on, live", row and row:match("^ %[x%] Outline sidebar .*on, live$") ~= nil, row)
+t.check(
+  "its row reads on, with its key count when narrow",
+  row and row:match("^   ● Outline sidebar[%d keys]*$") and restart_state("editor.outline") == "on, live",
+  row
+)
+if panel.info().narrow then
+  t.keys("<CR>")
+  t.check(
+    "Enter opens its details under it",
+    (panel.details()[1] or ""):find("^editor%.outline") ~= nil,
+    vim.inspect(panel.details())
+  )
+  t.keys("<CR>")
+  t.check("Enter again closes them", #panel.details() == 0, vim.inspect(panel.details()))
+else
+  t.check(
+    "the details follow it",
+    (panel.details()[1] or ""):find("^Outline sidebar") ~= nil,
+    vim.inspect(panel.details())
+  )
+end
 t.check("outline.nvim is in lazy.nvim", Config.plugins["outline.nvim"] ~= nil)
 t.check("its key is set", vim.fn.maparg(" o", "n") ~= "")
 
@@ -48,7 +76,7 @@ t.keys("/space o<CR>")
 local _, key = find("^   space o ")
 t.check(
   "its key is active in the Keys tab",
-  key and key:match("^   space o%s+normal%s+Outline sidebar$") ~= nil,
+  key and key:match("^   space o%s+Outline sidebar$") ~= nil,
   vim.inspect(panel.lines())
 )
 
@@ -63,22 +91,24 @@ t.check(
 _, row = find("Floating terminal")
 t.check(
   "its row reads off after restart",
-  row and row:match("^ %[ %] Floating terminal .*off after restart$") ~= nil,
+  row
+    and row:match("^   ○ Floating terminal%s+restart$") ~= nil
+    and restart_state("editor.terminal") == "off after restart",
   row
 )
 t.check("nothing is torn down", vim.fn.maparg(" /", "n") ~= "" and modules.running("editor.terminal"))
-local footer = table.concat(vim.tbl_map(function(c)
-  return c[1]
-end, vim.api.nvim_win_get_config(panel.info().win).footer))
 t.check(
-  "not started with nv, the footer says 1 pending: quit and start again",
+  "the message says it, in the footer",
+  message() == "Floating terminal is off after restart. quit and start again"
+    and panel.footer():find("^Floating terminal is off after restart") ~= nil,
+  panel.footer()
+)
+t.keys("gg")
+local footer = panel.footer()
+t.check(
+  "the next key brings the keys back: 1 pending: quit and start again",
   footer:find("1 pending: quit and start again", 1, true) ~= nil and not footer:find("R restart", 1, true),
   footer
-)
-t.check(
-  "the message says the same",
-  message() == "Floating terminal is off after restart. quit and start again",
-  message()
 )
 t.keys("R")
 t.check("R outside nv says what to do", message():find("not started with nv", 1, true) ~= nil, message())
@@ -104,7 +134,7 @@ t.check("Ctrl-u empties the filter, Backspace takes off a letter", panel.info().
 t.keys("/<C-u>xyzzy<CR>")
 t.check(
   "a filter that matches nothing says so",
-  vim.deep_equal(panel.lines(), { ' Nothing matches "xyzzy"' }),
+  vim.deep_equal(panel.lines(), { '   Nothing matches "xyzzy"' }),
   vim.inspect(panel.lines())
 )
 t.keys("/<BS><BS><BS><BS><BS><CR>")

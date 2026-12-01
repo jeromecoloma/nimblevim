@@ -22,9 +22,13 @@ local function text()
   return table.concat(panel.lines(), "\n")
 end
 local function footer()
-  return table.concat(vim.tbl_map(function(c)
-    return c[1]
-  end, vim.api.nvim_win_get_config(panel.info().win).footer))
+  return panel.footer()
+end
+-- The details of the row at i, as the pane beside the list shows them.
+local function details_at(i)
+  vim.api.nvim_win_set_cursor(panel.info().win, { i, 0 })
+  vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
+  return table.concat(panel.details(), "\n")
 end
 
 local checks = 0
@@ -55,8 +59,9 @@ t.check(
   end)
 )
 t.keys("r")
-local row = find("^   prettier%s+i installs it.*%smissing$")
-t.check("a removed tool reads missing, i installs it", row ~= nil, text())
+local row = find("^   prettier%s+missing$")
+t.check("a removed tool reads missing", row ~= nil, text())
+t.check("its details say i installs it", details_at(row):find("i installs it", 1, true), details_at(row))
 vim.api.nvim_win_set_cursor(panel.info().win, { row, 0 })
 t.keys("i")
 t.check("i starts Mason", (panel.info().message or ""):find("Installing prettier", 1, true), panel.info().message)
@@ -70,13 +75,17 @@ t.check(
 )
 local _, git = find("^   git ")
 t.check("git is found on PATH", git and git:match("%sfound$") ~= nil, git)
-local _, cc = find("^   C compiler ")
-t.check("the C compiler is checked for the syntax module", cc and cc:find("Syntax and text objects", 1, true), cc)
+local cc = find("^   C compiler ")
+t.check(
+  "the C compiler is checked for the syntax module",
+  cc and details_at(cc):find("Syntax and text objects", 1, true),
+  cc and details_at(cc)
+)
 
 t.check(
   "the plugins' history is read in the background",
   t.wait(30000, function()
-    return not health.scanning() and find("^ GONE QUIET%s+%d+ of %d+ plugins") ~= nil
+    return not health.scanning() and find("^   GONE QUIET%s+%d+ of %d+ plugins") ~= nil
   end),
   text()
 )
@@ -84,8 +93,8 @@ local quiet = { "bufferline.nvim", "noice.nvim", "nvim-notify", "nvim-window-pic
 local Config = require("lazy.core.config")
 for _, name in ipairs(quiet) do
   if Config.plugins[name] then
-    local _, row = find("^   " .. vim.pesc(name) .. " .*%s%d%d%d%d%-%d%d%-%d%d$")
-    t.check(name .. " is listed as quiet, with its module and date", row ~= nil, text())
+    local row = find("^   " .. vim.pesc(name) .. "%s+%d%d%d%d%-%d%d%-%d%d$")
+    t.check(name .. " is listed as quiet, with its date", row ~= nil, text())
   end
 end
 -- Which quiet plugins are left depends on the modules; check the first one that is.
@@ -94,23 +103,24 @@ local listed = vim.iter(quiet):find(function(name)
 end)
 local owner = ({ ["bufferline.nvim"] = "editor.buffers", ["noice.nvim"] = "ui.messages" })[listed]
 if owner then
-  local _, bl = find("^   " .. vim.pesc(listed) .. " ")
+  local bl = details_at((find("^   " .. vim.pesc(listed) .. " ")))
   local mod_name = require("nimblevim.modules").get(owner).name
-  t.check(listed .. " names the module that brings it in", bl and bl:find(mod_name, 1, true), bl)
+  t.check(listed .. " names the module that brings it in", bl:find(mod_name, 1, true), bl)
 end
 if Config.plugins["nvim-window-picker"] then
-  local _, wp = find("^   nvim%-window%-picker ")
-  t.check("a dependency names its parent's module", wp and wp:find("File tree", 1, true), wp)
+  local wp = details_at((find("^   nvim%-window%-picker ")))
+  t.check("a dependency names its parent's module", wp:find("File tree", 1, true), wp)
 end
 
-local _, upd = find("^   Plugin updates .*%snot checked$")
-t.check("updates are not checked on open", upd and upd:find("u checks now", 1, true), text())
+local upd = find("^   Plugin updates%s+not checked$")
+t.check("updates are not checked on open", upd and details_at(upd):find("u checks now", 1, true), text())
 t.check("nothing was fetched on open", checks == 0)
+t.keys("gg")
 t.check("footer offers u", footer():find("u check updates", 1, true), footer())
 
 t.keys("u")
 t.check("u starts lazy.nvim's check", checks == 1 and health.updates_state().state == "running")
-t.check("the row reads checking", find("^   Plugin updates .*%schecking$") ~= nil, text())
+t.check("the row reads checking", find("^   Plugin updates%s+checking$") ~= nil, text())
 t.check(
   "the check finishes",
   t.wait(180000, function()
@@ -120,12 +130,13 @@ t.check(
 t.check(
   "the tab shows the result",
   t.wait(2000, function()
-    return find("^   Plugin updates .*%s%d+ updates?$") ~= nil or find("^   Plugin updates .*%sup to date$") ~= nil
+    return find("^   Plugin updates%s+%d+ updates?$") ~= nil or find("^   Plugin updates%s+up to date$") ~= nil
   end),
   text()
 )
 local count = #health.updates_state().names
 if count > 0 then
+  t.keys("gg")
   t.check("footer offers U", footer():find("U update all", 1, true), footer())
 end
 

@@ -80,11 +80,13 @@ local function on_row(name)
   local i = row_of(name)
   check("row " .. name .. " is shown", i ~= nil, body())
   vim.api.nvim_win_set_cursor(panel.info().win, { i, 0 })
+  vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
 end
 local function footer()
-  return table.concat(vim.tbl_map(function(c)
-    return c[1]
-  end, vim.api.nvim_win_get_config(panel.info().win).footer))
+  return panel.footer()
+end
+local function details()
+  return table.concat(panel.details(), "\n")
 end
 local function message()
   return panel.info().message or ""
@@ -194,21 +196,27 @@ check(
 
 panel.open("presets")
 check("open('presets') shows Presets", panel.info().tab == "presets")
-check("the first line is the heading", lines()[1] == " PRESETS", lines()[1])
+check("the first line is the heading", lines()[1] == "   PRESETS", lines()[1])
 local _, php = row_of("PHP / Laravel")
-check(
-  "a row reads name, description, count",
-  php and php:match("^   PHP / Laravel%s+PHP and web, plus Pest.*%s3 on, 3 off%s*$"),
-  php
-)
+check("a row reads name, then the count at the right", php and php:match("^   PHP / Laravel%s+3 on, 3 off$"), php)
+check("the header names the preset in use", vim.endswith(panel.header(), "Defaults in use"), panel.header())
 local _, min_row = row_of("Minimal")
 check("Minimal counts 20 off", min_row and min_row:match("%s20 off%s*$"), min_row)
 local _, def = row_of("Defaults")
 check("Defaults is marked in use", def and def:match("%sin use%s*$"), def)
 check("Defaults comes before yours", row_of("Defaults") < row_of("Fixture set"))
-check("your presets are under YOURS", vim.list_contains(lines(), " YOURS") and row_of("Fixture set") > 0)
-check("the skipped preset is shown", body():find("preset 5 has no name, skipped", 1, true) ~= nil, body())
-check("footer offers enter review", footer():find("enter review and apply", 1, true) ~= nil, footer())
+check("your presets are under YOURS", vim.list_contains(lines(), "   YOURS") and row_of("Fixture set") > 0)
+local skipped = vim.iter(ipairs(lines())):find(function(_, l)
+  return l:find("preset 5 has no name", 1, true) ~= nil
+end)
+check("the skipped preset is shown", skipped ~= nil, body())
+vim.api.nvim_win_set_cursor(panel.info().win, { skipped, 0 })
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
+check("its details say it in full", details():find("preset 5 has no name, skipped", 1, true) ~= nil, details())
+check("footer offers enter apply (asks once)", footer():find("enter apply (asks once)", 1, true) ~= nil, footer())
+on_row("PHP / Laravel")
+check("the details show the row's preset", panel.details()[1] == "PHP / Laravel", details())
+check("and its description", details():find("PHP and web, plus Pest", 1, true) ~= nil, details())
 
 panel.filter("lean")
 check("the filter finds a preset by description", row_of("Minimal") and not row_of("Python"), body())
@@ -218,16 +226,21 @@ panel.press("<Esc>")
 
 local notes_before = #notes
 on_row("Minimal")
+check("the details show what it will do", panel.details()[1] == "Minimal", details())
+check("it lists the switch-offs", details():find("Switches off, after a restart  20", 1, true) ~= nil, details())
+check("by name", details():find("\n-  PHP / Laravel / Blade\n", 1, true) ~= nil, details())
+check("and what it leaves alone", details():find("Leaves alone    the other ", 1, true) ~= nil, details())
 panel.press("<CR>")
-check("Enter shows what it will do", lines()[1] == " Minimal", body())
-check("and asks", body():find("Apply it? enter yes, esc no", 1, true) ~= nil, body())
-check("it lists the switch-offs", body():find("Switch off after restart (20)", 1, true) ~= nil, body())
-check("by name", body():find("\n   PHP / Laravel / Blade\n", 1, true) ~= nil, body())
-check("footer offers apply and back", footer():find("enter apply   esc back", 1, true) ~= nil, footer())
+check("Enter asks once", details():find("Apply Minimal? enter yes, esc no", 1, true) ~= nil, details())
+check("footer offers yes and no", footer():find("enter yes   esc no", 1, true) ~= nil, footer())
 check("nothing changed yet", vim.deep_equal(json(), {}), vim.inspect(json()))
 panel.press("<Esc>")
-check("Esc goes back to the list", row_of("Minimal") ~= nil and panel.is_open())
-check("onto the same row", vim.api.nvim_get_current_line():match("^   Minimal ") ~= nil)
+check("Esc says no, the panel stays", not details():find("Apply Minimal?", 1, true) and panel.is_open(), details())
+check("on the same row", vim.api.nvim_get_current_line():match("^   Minimal ") ~= nil)
+panel.press("<CR>")
+panel.press("j")
+on_row("Minimal")
+check("moving off the row says no too", not details():find("Apply Minimal?", 1, true), details())
 panel.press("<CR>")
 panel.press("<CR>")
 check("Enter applies it", vim.deep_equal(json().off_after_restart, sorted(minimal.off)), vim.inspect(json()))
@@ -237,11 +250,12 @@ _, min_row = row_of("Minimal")
 check("Minimal now reads in use", min_row and min_row:match("in use%s*$"), min_row)
 _, def = row_of("Defaults")
 check("Defaults now counts 20 on", def and def:match("%s20 on%s*$"), def)
+panel.press("<Ignore>")
 check("the footer counts 20 pending", footer():find("20 pending: quit and start again", 1, true) ~= nil, footer())
 check("PHP keys are still set: nothing is torn down", modules.is_on("lang.php"))
 on_row("Defaults")
+check("Defaults lists 20 to switch on", details():find("Switches on, now  20", 1, true) ~= nil, details())
 panel.press("<CR>")
-check("Defaults lists 20 to switch on", body():find("Switch on now (20)", 1, true) ~= nil, body())
 panel.press("<CR>")
 check("Defaults puts nimble.json back to {}", vim.deep_equal(json(), {}), vim.inspect(json()))
 check("the report", message() == "Defaults: 20 on now, 0 off after restart", message())
@@ -250,10 +264,13 @@ check("no notification", #notes == notes_before, vim.inspect(notes))
 -- Your preset with an unknown module: one warning, the rest applied.
 
 on_row("Fixture set")
+check("details show the switch-on", details():find("Switches on, now  1\n+  Base", 1, true) ~= nil, details())
+check(
+  "details show the switch-off",
+  details():find("Switches off, after a restart  1\n-  On by default", 1, true) ~= nil
+)
+check("details show the unknown id", details():find("Not a module, skipped  1\nfixture.nope", 1, true) ~= nil)
 panel.press("<CR>")
-check("details show the switch-on", body():find("Switch on now (1)\n   Base", 1, true) ~= nil, body())
-check("details show the switch-off", body():find("Switch off after restart (1)\n   On by default", 1, true) ~= nil)
-check("details show the unknown id", body():find("Not a module, skipped (1)\n   fixture.nope", 1, true) ~= nil)
 panel.press("y")
 check(
   "the rest is applied",
@@ -273,12 +290,12 @@ check("Fixture set reads in use", fixture_row and fixture_row:match("in use%s*$"
 -- A switch-off that another module needs stays on and is named.
 
 on_row("Keep on")
-panel.press("<CR>")
 check(
   "details say what stays on and why",
-  body():find("Stays on, another module needs it (1)\n   Base   needed by On by default", 1, true) ~= nil,
-  body()
+  details():find("Stays on, another module needs it  1\n=  Base  needed by On by default", 1, true) ~= nil,
+  details()
 )
+panel.press("<CR>")
 panel.press("<CR>")
 check(
   "Base stays on, On by default is on again",
@@ -357,6 +374,7 @@ vim.o.columns, vim.o.lines = 60, 15
 ok, err = pcall(panel.open, "presets")
 check("opens at 60x15", ok and panel.is_open(), err)
 local width = vim.api.nvim_win_get_config(panel.info().win).width
+check("narrow at 60x15", panel.info().narrow)
 check(
   "rows fit",
   vim.iter(lines()):all(function(l)
@@ -366,7 +384,8 @@ check(
 )
 on_row("Minimal")
 panel.press("<CR>")
-check("details at 60x15", lines()[1] == " Minimal", body())
+check("asks at 60x15, under the row", details():find("Apply Minimal? enter yes, esc no", 1, true) ~= nil, details())
+panel.press("<Esc>")
 panel.close()
 check("no notification at all", #notes == notes_before, vim.inspect(notes))
 vim.fn.delete(dir, "rf")

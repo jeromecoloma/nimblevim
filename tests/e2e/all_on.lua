@@ -244,7 +244,7 @@ t.check(
     panel.open("health")
     return not health.scanning()
       and vim.iter(panel.lines()):any(function(l)
-        return l:find("^ GONE QUIET%s+%d+ of %d+ plugins") ~= nil
+        return l:find("^   GONE QUIET%s+%d+ of %d+ plugins") ~= nil
       end)
   end, 200)
 )
@@ -253,8 +253,8 @@ vim.fn.writefile(tab_lines, t.root .. "/logs/all_on.health")
 local function section(title)
   local out, inside = {}, false
   for _, l in ipairs(tab_lines) do
-    if l:match("^ [A-Z]") then
-      inside = l:find("^ " .. title) ~= nil
+    if l:match("^   [A-Z][A-Z /]+$") or l:match("^   [A-Z][A-Z /]+  ") then
+      inside = l:find("^   " .. title) ~= nil
     elseif inside and l ~= "" then
       out[#out + 1] = l
     end
@@ -276,10 +276,19 @@ local quiet = vim.tbl_filter(function(l)
 end, section("GONE QUIET"))
 for _, row in ipairs(quiet) do
   local name = row:match("^   (%S+)")
+  vim.api.nvim_win_set_cursor(panel.info().win, { vim.fn.index(tab_lines, row) + 1, 0 })
+  vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
+  if panel.info().narrow then
+    panel.press("<CR>")
+  end
+  local why = table.concat(panel.details(), "\n")
+  if panel.info().narrow then
+    panel.press("<CR>")
+  end
   t.check(
     name .. " is quiet and kept on purpose, with its reason",
-    health.kept_quiet[name] and row:find("kept:", 1, true),
-    row
+    health.kept_quiet[name] and why:find("kept:", 1, true),
+    why
   )
 end
 t.check("the tab says they are kept on purpose", #quiet == 0 or vim.iter(tab_lines):any(function(l)
