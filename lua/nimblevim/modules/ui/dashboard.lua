@@ -161,12 +161,7 @@ function M.updates()
 end
 
 local function terminal()
-  local ok, term = pcall(require, "nimblevim.util.terminal")
-  if ok and type(term) == "table" and term.toggle then
-    term.toggle()
-  else
-    vim.cmd("FloatermToggle")
-  end
+  require("nimblevim.util.terminal").toggle()
 end
 
 -- The keys under the list, for what the other modules bring, so none points at a module that is
