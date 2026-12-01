@@ -314,10 +314,10 @@ t.check(
   end, 500)
 )
 for _, case in ipairs({
-  { "∏", "Shift+Option+P lists the buffers", "Buffers" },
-  { "¨", "Shift+Option+U lists recent files", "History" },
+  { "∏", "Shift+Option+P lists the buffers", "Open buffers" },
+  { "¨", "Shift+Option+U lists recent files", "Recent files" },
   { "€", "Shift+Option+2 lists the functions", "Functions", "hello.php" },
-  { "Ï", "Shift+Option+F searches text", "Live Grep (Args)" },
+  { "Ï", "Shift+Option+F searches text", "Search text in files" },
 }) do
   t.edit(dir .. "/" .. (case[4] or "one.txt"))
   -- Pressed again while a server that has just attached has no symbols to give yet.

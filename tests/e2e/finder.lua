@@ -26,6 +26,9 @@ write(base .. "/rtp/queries/c/locals.scm", {
 })
 vim.opt.rtp:prepend(base .. "/rtp")
 vim.cmd.cd(vim.fn.fnameescape(project))
+-- The drawings' screen, so cells can be checked where they are drawn.
+vim.o.columns, vim.o.lines = 150, 42
+local pal = require("nimblevim.theme.palette")
 
 local function prompt_buf()
   for _, win in ipairs(vim.api.nvim_list_wins()) do
@@ -74,6 +77,23 @@ local function open(keys, title)
   t.keys("<Ignore>")
 end
 
+-- The picker's windows in the shared frame (ui/picker.lua).
+local function framed()
+  local p = picker()
+  return p and p.layout and p.layout.nimble
+end
+
+-- Line n (1-based) of the frame's own buffer: the header is line 1.
+local function frame_line(n)
+  local s = framed()
+  return s and vim.api.nvim_buf_get_lines(s.frame.buf, n - 1, n, false)[1] or ""
+end
+
+local function block_line(n)
+  local s = framed()
+  return s and s.block_buf and vim.api.nvim_buf_get_lines(s.block_buf, n - 1, n, false)[1] or ""
+end
+
 local function find(prompt, pred)
   picker():set_prompt(prompt)
   return t.wait(5000, function()
@@ -96,7 +116,7 @@ end
 
 local source = t.edit(project .. "/src/alpha.c")
 
-open("<C-p>", "Find Files")
+open("<C-p>", "Find files")
 t.check(
   "file search finds a known file",
   find("alpha", function(e)
@@ -111,11 +131,69 @@ t.check(
   end),
   names("value")
 )
+
+-- FinderPadded: the frame at cols 14-135, rows 5-36, title and count on the header, the field, the
+-- list with the selected row on the left, the path over the preview on the right, rule and keys.
+find("alpha", function(e)
+  return e.value == "src/alpha.c"
+end)
+t.wait(3000, function()
+  return frame_line(1):find("1 of %d+%s*$") ~= nil
+    and block_line(1):find("alpha.c", 1, true) ~= nil
+    and #vim.api.nvim_buf_get_extmarks(picker().results_bufnr, require("nimblevim.ui.picker").sel_ns, 0, -1, {}) > 0
+end)
+t.check("Find files opens in the frame", framed() ~= nil and framed().frame:valid())
+local c = t.cell(5, 14)
+t.check("the frame's corner is drawn at col 14, row 5", c.char == "╭" and c.fg == pal.border, vim.inspect(c))
+c = t.cell(6, 17)
+t.check("the title on the header", c.char == "F" and c.fg == pal.fg_bright and c.bold, vim.inspect(c))
+t.check(
+  "the count on the header, 3 cells before the preview",
+  t.cell(6, 64).char:match("%d") and t.cell(6, 65).char == " " and t.cell(6, 64).fg == pal.muted,
+  frame_line(1)
+)
+c = t.cell(8, 19)
+t.check("the field: a leaf prompt on the deep background", c.char == ">" and c.fg == pal.leaf and c.bg == pal.bg_deep, vim.inspect(c))
+t.check("the typed text from col 22", t.cell(8, 22).char == "a" and t.cell(8, 64).bg == pal.bg_deep and t.cell(8, 65).bg == pal.bg_raised)
+c = t.cell(10, 15)
+t.check("the selected row: a leaf bar", c.char == "▎" and c.fg == pal.leaf and c.bg == pal.selection, vim.inspect(c))
+c = t.cell(10, 17)
+t.check("the match in the name", c.char == "a" and c.fg == pal.number and c.bold, vim.inspect(c))
+c = t.cell(10, 22)
+t.check("the rest of the name bright and bold", c.char == "." and c.fg == pal.fg_bright and c.bold, vim.inspect(c))
+c = t.cell(10, 26)
+t.check("the folder after two spaces, bright on the selection", c.char == "s" and c.fg == pal.fg_bright and c.bg == pal.selection, vim.inspect(c))
+local list = framed().results
+t.check(
+  "the list (and its selected row) runs to the pane's edge",
+  vim.api.nvim_win_get_position(list)[2] == 15 and vim.api.nvim_win_get_width(list) == 53 and t.cell(10, 68).bg == pal.bg
+)
+t.check("the path over the preview, 4 cells in", block_line(1) == "    src › alpha.c", block_line(1))
+c = t.cell(6, 72)
+t.check("the path's folders are dimmed", c.char == "s" and c.fg == pal.muted and c.bg == pal.bg, vim.inspect(c))
+t.wait(3000, function()
+  return t.cell(8, 72).char == "i"
+end)
+t.check("the code from row 8, col 72", t.cell(8, 72).char == "i" and t.cell(8, 71).char == " ", vim.inspect(t.cell(8, 72)))
+t.check(
+  "on the editor's background",
+  vim.wo[framed().preview].winhighlight:find("Normal:TelescopePreviewNormal", 1, true)
+    and t.hex("TelescopePreviewNormal", "bg") == pal.bg
+)
+c = t.cell(34, 67)
+t.check("the rule spans the list pane", c.char == "─" and c.fg == pal.rule and t.cell(34, 15).char == "─", vim.inspect(c))
+t.check("the key row", frame_line(30):find("^  enter open    Ctrl%-v split%s+esc close  $") ~= nil, frame_line(30))
+
 picker():set_prompt("secret")
 vim.wait(500)
 t.check("file search skips ignored files", #entries() == 0, names("value"))
+t.wait(2000, function()
+  return frame_line(1):find("0 of %d+%s*$") ~= nil
+end)
+t.check("no match: the count says so", frame_line(1):find("0 of %d+%s*$") ~= nil, frame_line(1))
+t.check("and the path and preview go", block_line(1) == "" and vim.api.nvim_win_get_config(framed().preview).hide)
 
-open("<leader>F", "All Files")
+open("<leader>F", "Find all files")
 t.check(
   "all files finds ignored files",
   find("secret", function(e)
@@ -124,7 +202,7 @@ t.check(
   names("value")
 )
 
-open("<leader>g", "Live Grep (Args)")
+open("<leader>g", "Search text in files")
 t.check(
   "text search finds a known string",
   find("needle_text_4217", function(e)
@@ -133,7 +211,48 @@ t.check(
   names("value")
 )
 
-open("<leader>b", "Buffers")
+
+-- Grep: the list over the preview, file name, line number and the line with the matches marked.
+local grep = framed()
+t.check("Search text opens stacked", grep and grep.shape == "stacked")
+local row = vim.api.nvim_buf_get_lines(picker().results_bufnr, 0, 1, false)[1]
+t.check("a result row: name, line number, line", row:find("README.md%s+3  needle_text_4217 lives here") ~= nil, row)
+t.wait(2000, function()
+  return frame_line(1):find("1 of 1%s*$") ~= nil
+end)
+t.check("the count on the header", frame_line(1):find("1 of 1%s*$") ~= nil, frame_line(1))
+local sel_ns = require("nimblevim.ui.picker").sel_ns
+t.wait(3000, function()
+  return #vim.api.nvim_buf_get_extmarks(picker().results_bufnr, sel_ns, 0, -1, {}) > 0
+end)
+c = t.cell(9, 43)
+t.check("the match is marked in the line", c.char == "n" and c.fg == pal.number and c.bold, vim.inspect(c))
+c = t.cell(9, 40)
+t.check("the line number, bright on the selected row", c.char == "3" and c.fg == pal.fg_bright and c.bold, vim.inspect(c))
+t.check("the path row over the preview", block_line(2) == "  README.md", block_line(2))
+t.wait(3000, function()
+  return vim.api.nvim_win_get_cursor(grep.preview)[1] == 3
+end)
+local gutter = t.gutter(3, grep.preview)
+t.check("the preview: line numbers in 4 cells, 3 blank", gutter.text == "   3   ", gutter.text)
+t.check("the frame's keys", frame_line(32):find("Ctrl%-q to the quickfix list    Ctrl%-k quote, to add search flags") ~= nil, frame_line(32))
+
+picker():set_prompt("no_such_text_9071")
+t.wait(5000, function()
+  return frame_line(1):find("0 of 0%s*$") ~= nil
+end)
+t.check("nothing found: 0 of 0", frame_line(1):find("0 of 0%s*$") ~= nil, frame_line(1))
+local empty = vim.api.nvim_buf_get_extmarks(picker().results_bufnr, require("nimblevim.ui.picker").ns, 0, -1, { details = true })
+local said = empty[1] and empty[1][4]
+t.check("the list says so", said and said.virt_text[1][1] == "  No matches", vim.inspect(said))
+t.check(
+  "with the hint to search ignored files",
+  said and said.virt_lines and said.virt_lines[1][2][1] == "Ctrl-k" and said.virt_lines[1][3][1]:find("--no-ignore", 1, true),
+  vim.inspect(said and said.virt_lines)
+)
+t.check("and an empty preview", vim.api.nvim_win_get_config(grep.preview).hide and block_line(2) == "")
+
+open("<leader>b", "Open buffers")
 t.check(
   "buffers lists the open file",
   t.wait(3000, function()
@@ -143,7 +262,7 @@ t.check(
   end)
 )
 
-open("<leader>h", "History")
+open("<leader>h", "Recent files")
 
 t.check("no server on the C buffer", #vim.lsp.get_clients({ bufnr = source }) == 0)
 open("<leader>s", "Symbols")
@@ -215,7 +334,7 @@ t.check(
   end)
 )
 
-open("<leader>s", "LSP Document Symbols")
+open("<leader>s", "Symbols")
 t.wait(3000, function()
   return #entries() >= 4
 end)
