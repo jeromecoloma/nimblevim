@@ -331,6 +331,7 @@ end
 -- Reading the editor -------------------------------------------------------------------------
 
 local last_file -- the listed buffer last entered, current while a sidebar or a float has focus
+local last_win -- the window that showed it, whose position the bar keeps showing meanwhile
 
 -- Read without vim.bo: getting a buffer's option switches to that buffer for a moment, and the bar
 -- is drawn while buffers are being wiped (Neovim then crashes freeing that buffer's options).
@@ -342,6 +343,9 @@ local function current_file()
   local buf = vim.api.nvim_get_current_buf()
   if is_file(buf) then
     last_file = buf
+    if vim.api.nvim_win_get_config(0).relative == "" then
+      last_win = vim.api.nvim_get_current_win()
+    end
     return buf
   end
   if is_file(last_file) then
@@ -365,7 +369,19 @@ local function names(infos)
   return tails
 end
 
-local function position(mode)
+local function position(mode, file)
+  if
+    not is_file(vim.api.nvim_get_current_buf())
+    and file
+    and last_win
+    and vim.api.nvim_win_is_valid(last_win)
+    and vim.api.nvim_win_get_buf(last_win) == file
+  then
+    -- A sidebar or a float has focus: the position of the file beside it, as drawn.
+    return vim.api.nvim_win_call(last_win, function()
+      return ("%d:%d"):format(vim.fn.line("."), vim.fn.virtcol("."))
+    end)
+  end
   local first = mode:sub(1, 1)
   if MODES[first] and MODES[first][2] == "Visual" then
     local v, dot = vim.fn.getpos("v"), vim.fn.getpos(".")
@@ -398,7 +414,7 @@ function M.state()
     local mode = vim.api.nvim_get_mode().mode
     s.mode = mode
     s.recording = vim.fn.reg_recording()
-    s.position = position(mode)
+    s.position = position(mode, file)
     if file then
       local counts = vim.diagnostic.count(file)
       s.errors = counts[vim.diagnostic.severity.ERROR] or 0
