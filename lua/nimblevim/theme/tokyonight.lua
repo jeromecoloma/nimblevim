@@ -136,6 +136,10 @@ local function on_highlights(hl, c)
     fg = c.comment,
   }
 
+  -- The scrollbar, as the completion menu's.
+  hl.NimbleScrollTrack = { link = "PmenuSbar" }
+  hl.NimbleScrollThumb = { link = "PmenuThumb" }
+
   -- Multi-cursor and its menu's key heads; tokyonight has none of its own.
   hl.MultiCursor = {
     fg = c.fg,

@@ -304,6 +304,12 @@ function M.by_plugin(p)
     CopilotAnnotation = { fg = p.muted3 },
   }
 
+  -- The scrollbar: a deep track, the thumb on the selection colour.
+  g["nvim-scrollbar"] = {
+    NimbleScrollTrack = { bg = p.bg_deep },
+    NimbleScrollThumb = { bg = p.selection },
+  }
+
   -- Multi-cursor: every selection on the selection colour, its last character a cursor cell
   -- (ui/multicursor.lua), solid on the main one.
   g["multicursors.nvim"] = {

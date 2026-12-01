@@ -10,9 +10,27 @@ return {
         lazy = false,
         opts = {
           exclude = { filetypes = { ["neo-tree"] = true, nimblestart = true, Outline = true } },
-          -- The cursor mark is blank and loses to every other mark.
-          marks = { Cursor = { text = " ", priority = 99 } },
-          scrollbar = { thumb = { blend = 90, highlight = "Cursor" } },
+          providers = { gitsigns = true },
+          -- The cursor mark is blank and loses to every other mark. Matches are a heavy line,
+          -- changes a thin one, each in its own colour; diagnostics in theirs, not the faded tint
+          -- of their text beside the code.
+          marks = {
+            Cursor = { text = " ", priority = 99 },
+            Search = { text = { "━" }, highlight = "NimbleMatch" },
+            Error = { highlight = "DiagnosticError" },
+            Warn = { highlight = "DiagnosticWarn" },
+            Info = { highlight = "DiagnosticInfo" },
+            Hint = { highlight = "DiagnosticHint" },
+            GitAdd = { text = { "─" } },
+            GitChange = { text = { "─" } },
+            GitDelete = { text = { "─" } },
+          },
+          -- Marks sit by screen row, so virtual lines (table borders, the row above the code) count.
+          scrollbar = {
+            unit = "screenline",
+            track = { highlight = "NimbleScrollTrack" },
+            thumb = { blend = 0, highlight = "NimbleScrollThumb" },
+          },
         },
       },
     }
