@@ -12,8 +12,6 @@ local M = {}
 function M.tones(p)
   local mix = p.mix
   return {
-    indent = p.line,
-    scope = mix(p.line, p.fg, 0.82),
     indentscope = p.guide,
     staged_add = mix(p.git_add, p.bg, 0.5),
     staged_change = mix(p.git_change, p.bg, 0.5),
@@ -181,12 +179,7 @@ function M.by_plugin(p)
     DiffviewDiffAddAsDelete = { bg = p.diff_delete },
   }
 
-  -- Indent guides and the current scope
-  g["indent-blankline.nvim"] = {
-    IblIndent = { fg = t.indent, nocombine = true },
-    IblWhitespace = { fg = t.indent, nocombine = true },
-    IblScope = { fg = t.scope, nocombine = true },
-  }
+  -- The guide on the current block
   g["mini.indentscope"] = {
     MiniIndentscopeSymbol = { fg = t.indentscope, nocombine = true },
     MiniIndentscopeSymbolOff = { fg = p.error_dim, nocombine = true },

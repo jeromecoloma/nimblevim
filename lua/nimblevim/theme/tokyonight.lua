@@ -126,14 +126,6 @@ local function on_highlights(hl, c)
     fg = c.bg_dark,
   }
 
-  -- Indent
-  hl.IblIndent = {
-    fg = c.bg_highlight,
-  }
-  hl.IblScope = {
-    fg = util.lighten(c.bg_highlight, 0.95),
-  }
-
   -- Floaterm
   hl.Floaterm = {
     bg = prompt,
