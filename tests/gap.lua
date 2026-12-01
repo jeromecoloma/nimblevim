@@ -27,19 +27,46 @@ vim.bo.modified = false
 vim.wo.winbar = "app › Services › CartService.php"
 gap.setup()
 
--- Under nvim -l there is no WinScrolled: sync as the event would, after a redraw.
+-- Under nvim -l there is no WinScrolled: after a redraw, pass gap.scrolled() what changed since
+-- the last time, as the event does (taken before its handlers run, so it comes again after them).
+local seen = {}
+local function scrolled(win)
+  local v = vim.api.nvim_win_call(win, vim.fn.winsaveview)
+  local now = { v.topline, v.topfill, vim.api.nvim_win_get_height(win), vim.api.nvim_win_get_width(win) }
+  local was = seen[win]
+  seen[win] = now
+  if not was then
+    gap.sync(win)
+  elseif not vim.deep_equal(was, now) then
+    gap.scrolled({
+      [tostring(win)] = {
+        topline = now[1] - was[1],
+        topfill = now[2] - was[2],
+        height = now[3] - was[3],
+        width = now[4] - was[4],
+      },
+    })
+  end
+end
 local function view(win)
   win = win or vim.api.nvim_get_current_win()
-  for _ = 1, 2 do
+  for _ = 1, 3 do
     vim.cmd("redraw")
-    gap.sync(win)
+    scrolled(win)
   end
   vim.cmd("redraw")
   return vim.api.nvim_win_call(win, vim.fn.winsaveview)
 end
+-- CursorMoved neither: it comes before WinScrolled, when the cursor line changed.
 local function press(keys)
+  local line = vim.fn.line(".")
   vim.api.nvim_feedkeys(vim.keycode(keys), "xt", false)
-  return view()
+  if vim.fn.line(".") ~= line then
+    vim.api.nvim_exec_autocmds("CursorMoved", { modeline = false })
+  end
+  local after = view()
+  vim.wait(0)
+  return after
 end
 -- The screen row under the window bar is blank and the next one is the top line.
 local function row_ok(v)
@@ -164,8 +191,10 @@ vim.cmd("only")
 
 -- A window with no bar has no row; once it has one, it gets the row.
 vim.wo.winbar = ""
+vim.wait(10)
 v = view()
 check("no window bar, no row", v.topfill == 0 and #gap.windows() == 0)
 vim.wo.winbar = "path"
+vim.wait(10)
 v = view()
 check("a window bar brings it back", v.topfill == 1)

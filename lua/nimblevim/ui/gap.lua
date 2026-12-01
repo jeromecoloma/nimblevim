@@ -9,7 +9,7 @@
 local M = {}
 
 local group = vim.api.nvim_create_augroup("nimblevim.gap", { clear = true })
-local state = {} -- win -> { ns, buf, id, top, lnum }
+local state = {} -- win -> { ns, buf, id, top, line, up }
 local spare = {} -- namespaces of closed windows, used again
 
 -- Windows that get the row: file windows with a window bar, tall enough to give one up.
@@ -74,8 +74,9 @@ local function place(s, buf, top)
   })
 end
 
--- Puts the row above the window's top line and shows it.
-function M.sync(win)
+-- Puts the row above the window's top line and shows it. scrolled: the window's text scrolled
+-- and nothing else changed (no new size), so a row that went is read as a line scrolled.
+function M.sync(win, scrolled)
   win = (win == nil or win == 0) and vim.api.nvim_get_current_win() or win
   if not M.wanted(win) then
     forget(win)
@@ -90,7 +91,7 @@ function M.sync(win)
   local view = vim.api.nvim_win_call(win, vim.fn.winsaveview)
   local top, fill = view.topline, view.topfill
   if marked(s, buf) == top and fill > 0 then
-    s.top, s.lnum = top, view.lnum
+    s.top = top
     return
   end
   if s.buf and s.buf ~= buf then
@@ -100,7 +101,7 @@ function M.sync(win)
   local last = vim.api.nvim_buf_line_count(buf)
   local cursor = view.lnum
   local so = scrolloff(win, vim.api.nvim_win_get_height(win))
-  local prev = s.buf == buf and s.top or nil
+  local prev = scrolled and s.buf == buf and s.top or nil
   local ahead = false
   if prev and fill == 0 and top == prev then
     -- A scroll of one line took the row and left the top line: scroll that line with the row on
@@ -115,7 +116,6 @@ function M.sync(win)
         return vim.fn.winsaveview()
       end)
       if ok and now.topline == top + 1 and now.topfill > 0 then
-        s.lnum = now.lnum
         return
       end
     end
@@ -126,18 +126,10 @@ function M.sync(win)
     if cursor >= top + 1 + math.max(so - 1, 0) then
       top, ahead = top + 1, true
     end
-  elseif
-    prev
-    and s.lnum
-    and fill == 0
-    and so > 0
-    and cursor < s.lnum
-    and cursor - top == so
-    and prev - top > s.lnum - cursor
-  then
-    -- The cursor went up past 'scrolloff' and the view went one line further than the cursor:
-    -- Neovim gave it its lines without counting the row. One line less keeps k moving the view a
-    -- line at a time.
+  elseif prev and fill == 0 and so > 0 and (s.up or 0) > 0 and prev - top == s.up + 1 and cursor - top == so then
+    -- The cursor went up past 'scrolloff' and Neovim gave it its lines without counting the row:
+    -- the view went one line further than the cursor. With one less, k moves the view a line at a
+    -- time.
     top, ahead = top + 1, true
   end
 
@@ -152,7 +144,6 @@ function M.sync(win)
       vim.fn.winline()
       return vim.fn.winsaveview()
     end)
-    s.lnum = now.lnum
     if now.topfill > 0 and now.topline == top then
       return
     end
@@ -162,6 +153,16 @@ function M.sync(win)
       top, ahead = math.min(top + 1, last), true
     else
       top = now.topline
+    end
+  end
+end
+
+-- WinScrolled's v:event: { [win id] = { topline, topfill, height, width, ... changes }, all = ... }.
+function M.scrolled(event)
+  for key, change in pairs(event) do
+    local win = tonumber(key)
+    if win then
+      M.sync(win, change.height == 0 and change.width == 0)
     end
   end
 end
@@ -176,11 +177,21 @@ function M.setup()
     group = group,
     desc = "Keep the empty row under the path row",
     callback = function()
-      for key in pairs(vim.v.event) do
-        local win = tonumber(key)
-        if win then
-          M.sync(win)
-        end
+      M.scrolled(vim.v.event)
+    end,
+  })
+  -- CursorMoved comes just before WinScrolled: it tells how far the cursor went in this round.
+  autocmd({ "CursorMoved", "CursorMovedI" }, {
+    group = group,
+    callback = function()
+      local s = state[vim.api.nvim_get_current_win()]
+      if s then
+        local line = vim.api.nvim_win_get_cursor(0)[1]
+        s.up = s.line and s.line - line
+        s.line = line
+        vim.schedule(function()
+          s.up = nil
+        end)
       end
     end,
   })
