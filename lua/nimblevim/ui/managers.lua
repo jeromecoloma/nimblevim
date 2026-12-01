@@ -1,4 +1,4 @@
--- The plugin manager (lazy.nvim) and tool installer (Mason) windows in the frame's look: a rounded
+-- The plugin manager (lazy.nvim) and tool installer (Mason) windows in the frame's look: the frame's
 -- border on the dim backdrop, the drawn sizes, words instead of icons, and the selected row with
 -- its bar (ui/mark.lua).
 local M = {}
@@ -15,7 +15,7 @@ end
 -- space of each word puts two spaces between a plugin's time and its reasons, and between reasons.
 M.lazy = {
   size = { width = fraction(138, 150), height = fraction(32, 42) },
-  border = "rounded",
+  border = frame.border,
   backdrop = frame.blend,
   pills = true,
   icons = {
@@ -43,7 +43,7 @@ M.lazy = {
 
 -- Mason's `ui` (modules/editor/lsp.lua).
 M.mason = {
-  border = "rounded",
+  border = frame.border,
   backdrop = frame.blend,
   width = fraction(84, 150),
   height = fraction(31, 42),

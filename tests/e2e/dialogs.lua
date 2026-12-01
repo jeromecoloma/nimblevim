@@ -55,7 +55,8 @@ local cfg = vim.api.nvim_win_get_config(fr)
 local top, left = cfg.row, cfg.col
 t.check("under the cursor's line", top == pos.row, ("%d vs %d"):format(top, pos.row))
 local c = t.cell(top, left)
-t.check("a rounded border on the dialogs' deeper dim", c.char == "╭" and c.fg == p.border and c.bg == p.backdrop_deep, vim.inspect(c))
+local ok_border, bad_border = t.border(t.outer(fr), p.border, p.backdrop_deep)
+t.check("the frame's border on the dialogs' deeper dim", ok_border, bad_border)
 c = t.cell(top + 1, left + 3)
 t.check(
   "Rename bold and bright",
@@ -165,7 +166,8 @@ t.check(
 )
 vim.cmd.redraw()
 c = t.cell(5, 14)
-t.check("the frame's corner", c.char == "╭" and c.fg == p.border, vim.inspect(c))
+t.check("the frame's corner", c.char == " " and c.bg == p.backdrop_dim, vim.inspect(c))
+t.check("its border", t.border({ row = 5, col = 14, width = 122, height = 32 }, p.border, p.backdrop_dim))
 c = t.cell(6, 17)
 t.check("Terminal bold and bright", c.char == "T" and c.fg == p.fg_bright and c.bold, vim.inspect(c))
 c = t.cell(6, 132)

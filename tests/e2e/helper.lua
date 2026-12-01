@@ -376,6 +376,45 @@ function M.cell(row, col)
   end
 end
 
+-- The border on the outer cells of rect { row, col, width, height } (0-based screen cells) as
+-- ui/frame.lua draws it: each cell holds the glyph whose line lies on the side touching the
+-- window, the corners are blank, the line is in fg and the cell's background is bg, the colour
+-- behind the window. Then the border's background shows only outside its line, and the window's
+-- fill only inside. Returns ok and, when not, the first cell that differs.
+function M.border(rect, fg, bg)
+  local b = require("nimblevim.ui.frame").border
+  local r0, c0 = rect.row, rect.col
+  local r1, c1 = r0 + rect.height - 1, c0 + rect.width - 1
+  local want = {}
+  for col = c0, c1 do
+    want[#want + 1] = { r0, col, col == c0 and b[1] or col == c1 and b[3] or b[2] }
+    want[#want + 1] = { r1, col, col == c0 and b[7] or col == c1 and b[5] or b[6] }
+  end
+  for row = r0 + 1, r1 - 1 do
+    want[#want + 1] = { row, c0, b[8] }
+    want[#want + 1] = { row, c1, b[4] }
+  end
+  for _, w in ipairs(want) do
+    local c = M.cell(w[1], w[2])
+    if not c or c.char ~= w[3] or c.bg ~= bg or (w[3] ~= " " and c.fg ~= fg) then
+      return false, vim.inspect({ row = w[1], col = w[2], want = { w[3], fg, bg }, got = c })
+    end
+  end
+  return true
+end
+
+-- The outer cells of a float, border included.
+function M.outer(win)
+  local pos = vim.api.nvim_win_get_position(win)
+  local b = require("nimblevim.ui.frame").border_sizes(vim.api.nvim_win_get_config(win).border or "none")
+  return {
+    row = pos[1],
+    col = pos[2],
+    width = vim.api.nvim_win_get_width(win) + b.left + b.right,
+    height = vim.api.nvim_win_get_height(win) + b.top + b.bottom,
+  }
+end
+
 -- Set by run.sh before the config runs: the "+" and "*" registers stay in this nvim, so yanks in a
 -- test never reach the system clipboard ('clipboard' is unnamedplus).
 local held = {}

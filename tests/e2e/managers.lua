@@ -48,9 +48,10 @@ local function look(ft, open, size, line)
     cfg.width == size.width and cfg.height == size.height and pos[1] == size.row and pos[2] == size.col,
     vim.inspect({ cfg.width, cfg.height, pos })
   )
-  t.check(ft .. ": a rounded border", type(cfg.border) == "table" and cfg.border[1] == "╭", vim.inspect(cfg.border))
-  local c = t.cell(size.row, size.col)
-  t.check(ft .. ": the border on the dim backdrop", c.char == "╭" and c.fg == pal.border and c.bg == pal.backdrop_dim, vim.inspect(c))
+  local shared = require("nimblevim.ui.frame").border
+  t.check(ft .. ": the frame's border", vim.deep_equal(cfg.border, shared), vim.inspect(cfg.border))
+  local ok, bad = t.border(t.outer(win), pal.border, pal.backdrop_dim)
+  t.check(ft .. ": the border on the dim backdrop", ok, bad)
   local dim = window(ft .. "_backdrop")
   t.check(ft .. ": the backdrop at the frames' strength", dim and vim.wo[dim].winblend == 40)
   t.check(ft .. ": the selected row look", vim.wo[win].cursorline and vim.wo[win].winhighlight:find("CursorLine:" .. line .. ",", 1, true) or vim.endswith(vim.wo[win].winhighlight, "CursorLine:" .. line), vim.wo[win].winhighlight)

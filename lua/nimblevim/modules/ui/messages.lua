@@ -89,7 +89,7 @@ return {
               -- empty row, three cells from the right edge.
               position = { row = 4, col = -6 },
               size = { width = "auto", height = "auto", min_width = 28, max_height = 12 },
-              border = { style = "rounded", padding = { 0, 2 } },
+              border = { style = require("nimblevim.ui.frame").border, padding = { 0, 2 } },
               zindex = 60,
               format = { "{nimble_message}" },
               win_options = {

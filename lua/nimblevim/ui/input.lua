@@ -1,14 +1,14 @@
 -- A one-line input in a frame: a title, a field, an optional hint line and a key row. Nimble Vim's
 -- vim.ui.input (M.install()), so LSP rename, the panel's settings and Emmet ask through it.
 --
---   ╭────────────────────────────────────────────╮
---   │  Rename                                    │
---   │                                            │
---   │  ▒▒subtotal▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  │   field
---   │                                            │
---   │──────────────────────────────────────────  │
---   │  enter rename                    esc cancel│
---   ╰────────────────────────────────────────────╯
+--    ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+--   ▕  Rename                                    ▏
+--   ▕                                            ▏
+--   ▕  ▒▒subtotal▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  ▏   field
+--   ▕                                            ▏
+--   ▕──────────────────────────────────────────  ▏
+--   ▕  enter rename                    esc cancel▏
+--    ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
 local M = {}
 
 local frame = require("nimblevim.ui.frame")

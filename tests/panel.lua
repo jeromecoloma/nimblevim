@@ -720,7 +720,7 @@ local keys_more = vim.api.nvim_buf_get_lines(
   info.layout.list + info.layout.list_rows + 1,
   false
 )[1]
-check("the list ends in more, without a count", keys_more:match("^│   ↓ more%s+│") ~= nil, keys_more)
+check("the list ends in more, without a count", keys_more:match("^▕   ↓ more%s+│") ~= nil, keys_more)
 on_key("space zp", "Plain fixture key")
 panel.press("<CR>")
 check(
@@ -749,24 +749,25 @@ check("the details window is not focusable", vim.api.nvim_win_get_config(info.de
 check("the list is 52 cells wide beside the details", config().width == 52, config().width)
 check(
   "the top rule joins the sides and the divider",
-  frame_lines[3] == "├" .. ("─"):rep(52) .. "┬" .. ("─"):rep(L.iw - 53) .. "┤",
+  frame_lines[3] == "▕" .. ("─"):rep(52) .. "┬" .. ("─"):rep(L.iw - 53) .. "▏",
   frame_lines[3]
 )
 check(
   "the bottom rule too",
-  frame_lines[#frame_lines - 2] == "├" .. ("─"):rep(52) .. "┴" .. ("─"):rep(L.iw - 53) .. "┤",
+  frame_lines[#frame_lines - 2] == "▕" .. ("─"):rep(52) .. "┴" .. ("─"):rep(L.iw - 53) .. "▏",
   frame_lines[#frame_lines - 2]
 )
 check("the divider runs down the body", vim.fn.strcharpart(frame_lines[10], 53, 1) == "│", frame_lines[10])
 check(
-  "the corners are round",
-  vim.startswith(frame_lines[1], "╭")
-    and vim.endswith(frame_lines[1], "╮")
-    and vim.startswith(frame_lines[#frame_lines], "╰"),
-  frame_lines[1]
+  "the border is a line on the inner edge of its cells, the corners blank",
+  frame_lines[1] == " " .. ("▁"):rep(L.iw) .. " "
+    and frame_lines[#frame_lines] == " " .. ("▔"):rep(L.iw) .. " "
+    and vim.startswith(frame_lines[10], "▕")
+    and vim.endswith(frame_lines[10], "▏"),
+  vim.inspect({ frame_lines[1], frame_lines[#frame_lines], frame_lines[10] })
 )
 local more_row = frame_lines[L.list + L.list_rows + 1]
-check("a list longer than the window ends in N more", more_row:match("^│   ↓ %d+ more%s+│") ~= nil, more_row)
+check("a list longer than the window ends in N more", more_row:match("^▕   ↓ %d+ more%s+│") ~= nil, more_row)
 check(
   "the list window leaves that row to the frame",
   config().height == L.list_rows - 1,

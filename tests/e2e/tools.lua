@@ -858,7 +858,8 @@ checks["tools.test"] = function(p)
       f.opts.title == "Test output" and f.opts.count == "fails",
       vim.inspect({ f.opts.title, f.opts.count })
     )
-    t.check(p .. "with a rounded border", vim.api.nvim_win_get_config(f.win).border[1] == "╭")
+    local shared = require("nimblevim.ui.frame").border
+    t.check(p .. "with the frame's border", vim.deep_equal(vim.api.nvim_win_get_config(f.win).border, shared))
     local _, out = tests.output_frame()
     local top
     t.check(

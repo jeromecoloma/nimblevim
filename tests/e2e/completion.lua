@@ -171,8 +171,8 @@ t.check("Shift-Tab selects the previous one", seen.stab)
 t.check("Tab after a word with the menu closed opens it", seen.reopen)
 local l = seen.look or {}
 t.check(
-  "the menu: a rounded border with no bottom edge",
-  vim.deep_equal(l.border, { "╭", "─", "╮", "│", "", "", "", "│" }),
+  "the menu: the frame's border with no bottom edge",
+  vim.deep_equal(l.border, require("nimblevim.ui.frame").border_without("bottom")),
   vim.inspect(l.border)
 )
 t.check(

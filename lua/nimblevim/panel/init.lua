@@ -4,18 +4,18 @@ The Nimble panel: a framed window that shows one tab at a time.
   require("nimblevim.panel").open(tab?, arg?)   -- ,m  ,k  :Nimble [tab]; switches tab when open
   require("nimblevim.panel").close()
 
-  ╭──────────────────────────────────────────────────────────────────────╮
-  │   Nimble Vim    1 Modules    2 Keys   3 Settings ...    37 of 45 on   │  header: tabs, summary
-  ├──────────────────────────┬───────────────────────────────────────────┤
-  │  ▒/ type to filter▒▒▒▒▒  │    Finder                            ● on  │  filter | details
-  │                          │    editor.finder · Editor · on by default  │
-  │   EDITOR  15 of 15 on    │                                           │
-  │   ● Finder               │    Keys  7                                │  list   | the row under
-  │   ● File tree            │    ...                                    │           the cursor
-  │   ↓ 16 more              │                                           │
-  ├──────────────────────────┴───────────────────────────────────────────┤
-  │   space toggle   s settings   / filter            ? help   q close   │  footer
-  ╰──────────────────────────────────────────────────────────────────────╯
+   ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+  ▕   Nimble Vim    1 Modules    2 Keys   3 Settings ...    37 of 45 on   ▏  header: tabs, summary
+  ▕──────────────────────────┬───────────────────────────────────────────▏
+  ▕  ▒/ type to filter▒▒▒▒▒  │    Finder                            ● on  ▏  filter | details
+  ▕                          │    editor.finder · Editor · on by default  ▏
+  ▕   EDITOR  15 of 15 on    │                                           ▏
+  ▕   ● Finder               │    Keys  7                                ▏  list   | the row under
+  ▕   ● File tree            │    ...                                    ▏           the cursor
+  ▕   ↓ 16 more              │                                           ▏
+  ▕──────────────────────────┴───────────────────────────────────────────▏
+  ▕   space toggle   s settings   / filter            ? help   q close   ▏  footer
+   ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
 
 Three windows over a plain backdrop: the frame (border, header, rules, filter field, "N more" line
 and footer, drawn as text), the list (the only one that takes the cursor) and the details. When
@@ -634,15 +634,16 @@ end
 local function draw_frame()
   local l = P.l
   local B, R = "NimblePanelBorder", "NimblePanelRule"
+  local edge = require("nimblevim.ui.frame").border
   local lw = l.list_w
   local function rule(joint)
-    local out = { { "├", B } }
+    local out = { { edge[8], B } }
     if l.wide then
       vim.list_extend(out, { { string.rep("─", lw), R }, { joint, R }, { string.rep("─", l.iw - lw - 1), R } })
     else
       out[#out + 1] = { string.rep("─", l.iw), R }
     end
-    out[#out + 1] = { "┤", B }
+    out[#out + 1] = { edge[4], B }
     return out
   end
   local overflow = P.overflow and l.list + l.list_rows - 1
@@ -670,7 +671,7 @@ local function draw_frame()
     end
     return { { spaces(lw) } }
   end
-  local rows = { { { "╭" .. string.rep("─", l.iw) .. "╮", B } } }
+  local rows = { { { edge[1] .. edge[2]:rep(l.iw) .. edge[3], B } } }
   for r = 0, l.ih - 1 do
     local row
     if r == l.top_rule then
@@ -691,13 +692,13 @@ local function draw_frame()
       else
         inner = { { spaces(l.iw) } }
       end
-      row = { { "│", B } }
+      row = { { edge[8], B } }
       vim.list_extend(row, inner)
-      row[#row + 1] = { "│", B }
+      row[#row + 1] = { edge[4], B }
     end
     rows[#rows + 1] = row
   end
-  rows[#rows + 1] = { { "╰" .. string.rep("─", l.iw) .. "╯", B } }
+  rows[#rows + 1] = { { edge[7] .. edge[6]:rep(l.iw) .. edge[5], B } }
 
   local text, all = {}, {}
   for i, row in ipairs(rows) do

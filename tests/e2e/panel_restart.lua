@@ -65,7 +65,7 @@ local cfg = vim.api.nvim_win_get_config(ask.win)
 local top, left = cfg.row, cfg.col
 t.check("70 wide, in the middle", cfg.width == 68 and left == 40, vim.inspect(cfg))
 local c = t.cell(top, left)
-t.check("a rounded border on the dim", c.char == "╭" and c.fg == p.border and c.bg == p.backdrop_dim, vim.inspect(c))
+t.check("the frame's border on the dim", t.border(t.outer(ask.win), p.border, p.backdrop_dim), vim.inspect(c))
 c = t.cell(top + 1, left + 3)
 t.check("Restart bold and bright", c.char == "R" and c.fg == p.fg_bright and c.bold and c.bg == p.bg_raised)
 c = t.cell(top + 1, left + 66)
