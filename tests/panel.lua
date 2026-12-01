@@ -110,6 +110,24 @@ local function frame_groups(row, col)
   end
   return out
 end
+-- Whether a list cell shows bold (1-based row, 0-based byte column): Neovim adds the bold of the
+-- cursor line and of every highlight on the cell together, so one bold group makes it bold.
+local function list_bold(row, col)
+  local win = panel.info().win
+  local bold = function(name)
+    return vim.api.nvim_get_hl(0, { name = name, link = false }).bold == true
+  end
+  if vim.api.nvim_win_get_cursor(win)[1] == row and bold("NimblePanelCursorLine") then
+    return true
+  end
+  local buf = panel.info().buf
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, { row - 1, 0 }, { row - 1, -1 }, { details = true })) do
+    if m[3] <= col and col < (m[4].end_col or m[3]) and m[4].hl_group and bold(m[4].hl_group) then
+      return true
+    end
+  end
+  return false
+end
 local function json()
   return state.read()
 end
@@ -558,6 +576,17 @@ check(
 )
 local _, dup_x = key_row(",v", "Duplicate the selection")
 check("other modes show at the right", dup_x and dup_x:match("Duplicate the selection%s+visual$") ~= nil, dup_x)
+local dup_x_at = key_row(",v", "Duplicate the selection")
+vim.api.nvim_win_set_cursor(panel.info().win, { dup_x_at, 0 })
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
+check(
+  "on the selected row the key and description are bold, the tag is not",
+  list_bold(dup_x_at, 3) and list_bold(dup_x_at, dup_x:find("Duplicate", 1, true) - 1) and not list_bold(
+    dup_x_at,
+    #dup_x - 1
+  ),
+  dup_x
+)
 foot = panel.footer()
 check("the footer offers a every key", foot:find("a every key, working or not", 1, true) ~= nil, foot)
 check("and enter goes to its module", foot:find("enter go to its module", 1, true) ~= nil, foot)
@@ -743,6 +772,20 @@ check(
   config().height == L.list_rows - 1,
   vim.inspect({ config().height, L.list_rows })
 )
+list_win = panel.info().win
+for _ = 1, 100 do
+  if vim.fn.line("w0", list_win) > 1 then
+    break
+  end
+  panel.press("j")
+  vim.cmd("redraw")
+end
+check(
+  "the list scrolls only when j leaves its last row, so the cursor row can be the last shown",
+  vim.fn.line("w0", list_win) > 1 and vim.fn.line(".", list_win) == vim.fn.line("w$", list_win),
+  vim.inspect({ vim.fn.line(".", list_win), vim.fn.line("w$", list_win) })
+)
+panel.press("gg")
 panel.press("G")
 local more_after = vim.api.nvim_buf_get_lines(info.frame_buf, L.list + L.list_rows, L.list + L.list_rows + 1, false)[1]
 check("at the end nothing more", not more_after:find("more", 1, true), more_after)
@@ -832,6 +875,12 @@ check(
   "Enter opens the details under the row",
   open_row:match("▾$") ~= nil and panel.details()[1] == "editor.finder · on by default",
   details()
+)
+local open_at = row_of("Finder")
+check(
+  "the open row's name is bold and its ▾ is not",
+  list_bold(open_at, open_row:find("Finder", 1, true) - 1) and not list_bold(open_at, #open_row - #"▾"),
+  open_row
 )
 local first_block = vim.fn.line(".", info.win) + 1
 check("the block is indented 6", lines()[first_block]:match("^      editor%.finder") ~= nil, lines()[first_block])

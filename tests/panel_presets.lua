@@ -200,6 +200,23 @@ check("the first line is the heading", lines()[1] == "   PRESETS", lines()[1])
 local _, php = row_of("PHP / Laravel")
 check("a row reads name, then the count at the right", php and php:match("^   PHP / Laravel%s+3 on, 3 off$"), php)
 check("the header names the preset in use", vim.endswith(panel.header(), "Defaults in use"), panel.header())
+on_row("PHP / Laravel")
+local function sel_group(col)
+  local ns = vim.api.nvim_create_namespace("nimblevim.panel.sel")
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(panel.info().buf, ns, 0, -1, { details = true })) do
+    if m[2] == row_of("PHP / Laravel") - 1 and m[3] <= col and col < m[4].end_col then
+      return m[4].hl_group
+    end
+  end
+end
+check(
+  "on the selected row the name is bold, the count bright and not bold",
+  sel_group(3) == "NimblePanelSel"
+    and sel_group(#php - 1) == "NimblePanelSelPlain"
+    and not vim.api.nvim_get_hl(0, { name = "NimblePanelSelPlain", link = false }).bold
+    and not vim.api.nvim_get_hl(0, { name = "NimblePanelCursorLine", link = false }).bold,
+  vim.inspect({ sel_group(3), sel_group(#php - 1) })
+)
 local _, min_row = row_of("Minimal")
 check("Minimal counts 20 off", min_row and min_row:match("%s20 off%s*$"), min_row)
 local _, def = row_of("Defaults")
@@ -239,6 +256,7 @@ check("and what it leaves alone", details():find("Leaves alone    the other ", 1
 panel.press("<CR>")
 check("Enter asks once", details():find("Apply Minimal? enter yes, esc no", 1, true) ~= nil, details())
 check("footer offers yes and no", footer():find("enter yes   esc no", 1, true) ~= nil, footer())
+check("and no filter while it asks", not footer():find("filter", 1, true), footer())
 check("nothing changed yet", vim.deep_equal(json(), {}), vim.inspect(json()))
 panel.press("<Esc>")
 check("Esc says no, the panel stays", not details():find("Apply Minimal?", 1, true) and panel.is_open(), details())

@@ -304,9 +304,9 @@ end
 local function row(ctx, p)
   local c = count(M.diff(p))
   local item = { id = "preset:" .. p.name, name = p.name }
-  local right = { { c, c == "in use" and "NimblePanelOn" or "NimblePanelDim" } }
+  local right = c == "in use" and { { c, "NimblePanelOn" } } or { { c, "NimblePanelDim", "NimblePanelSelPlain" } }
   if ctx.narrow and ctx.is_open(item) then
-    right[2] = { "  ▾", "NimblePanelSel" }
+    right[2] = { "  ▾", "NimblePanelSelPlain", false }
   end
   return {
     { p.name },
@@ -510,7 +510,7 @@ end
 
 function M.footer(ctx)
   if ctx.state.confirm then
-    return { "<CR>", "<Esc>" }
+    return { "<CR>", "<Esc>", filter = false }
   end
   return { "<CR>", "/" }
 end

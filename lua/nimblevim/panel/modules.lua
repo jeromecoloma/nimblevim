@@ -150,7 +150,7 @@ local function row(ctx, mod, s)
   local item = { id = mod.id }
   local right
   if ctx.narrow and ctx.is_open(item) then
-    right = { { "▾", "NimblePanelSel" } }
+    right = { { "▾", "NimblePanelSelPlain", false } }
   elseif M.short[s] then
     right = { M.short[s] }
   elseif ctx.narrow and #labels > 0 then

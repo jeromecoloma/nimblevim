@@ -133,7 +133,7 @@ local function row(ctx, group, s, value, when)
   local item = { id = group.id .. ":" .. s.key, module = group.id, key = s.key }
   local right = { { shown, hl } }
   if ctx.narrow and ctx.is_open(item) then
-    right[2] = { "  ▾", "NimblePanelSel" }
+    right[2] = { "  ▾", "NimblePanelSelPlain", false }
   end
   return {
     { label, when == "off" and "NimblePanelDim" or nil },
