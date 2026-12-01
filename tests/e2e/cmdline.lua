@@ -231,3 +231,14 @@ t.check("a message with no title has no title row", t.wait(3000, function()
   local _, pl = box("a plain note")
   return pl and pl[1] == "a plain note"
 end))
+
+-- Language server progress is plain text: no spinner and no tick glyph.
+local progress = require("noice.config").options.lsp.progress
+local function shown(kind)
+  local m = require("noice.message")("lsp", "progress")
+  m.opts.progress = { client = "intelephense", title = "Indexing", message = "files", percentage = 40, kind = kind }
+  return require("noice.text.format").format(m, kind == "end" and progress.format_done or progress.format):content()
+end
+local running, done = shown("report"), shown("end")
+t.check("progress is plain text", not (running .. done):find("[\128-\255]"), running .. " / " .. done)
+t.check("and says when it is done", vim.trim(done) == "Indexing intelephense done", done)
