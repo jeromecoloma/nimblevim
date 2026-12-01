@@ -53,13 +53,14 @@ local M = {
         end,
         init = function()
           local group = vim.api.nvim_create_augroup("nimblevim.indentscope", { clear = true })
-          local band = require("nimblevim.ui.band")
           -- Only the file's window shows the guide, also when a split shows the same file: the
           -- current one, or the one beside a sidebar or a float that has focus.
           vim.api.nvim_create_autocmd({ "WinEnter", "BufWinEnter" }, {
             group = group,
             callback = function()
-              local win = band.file_win()
+              -- Required here, not at init: requiring the plugin's code then would load it before
+              -- tokyonight sets its scheme.
+              local win = require("nimblevim.ui.band").file_win()
               if win then
                 pcall(vim.api.nvim__ns_set, vim.api.nvim_create_namespace("MiniIndentscope"), { wins = { win } })
               end

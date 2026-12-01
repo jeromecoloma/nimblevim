@@ -910,6 +910,11 @@ checks["tools.test"] = function(p)
   local function blank(row)
     return vim.trim(screen(row, 96)) == "", screen(row, 96)
   end
+  local function left_of(w)
+    return vim.api.nvim_win_call(w, function()
+      return vim.fn.win_getid(vim.fn.winnr("h"))
+    end)
+  end
   vim.api.nvim_win_set_cursor(0, { 8, 4 })
   t.keys("<leader>ts")
   local side = tests.win()
@@ -957,13 +962,14 @@ checks["tools.test"] = function(p)
     p .. "drawn 54 wide on its background, the separator beside it in the editor colour",
     t.cell(2, 96).bg == t.hex("NimbleList", "bg")
       and t.wait(2000, function()
-        local left = vim.api.nvim_win_call(side, function()
-          return vim.fn.win_getid(vim.fn.winnr("h"))
-        end)
-        return vim.wo[left].winhighlight:find("WinSeparator:NimbleOpenEdge", 1, true) ~= nil
+        return vim.wo[left_of(side)].winhighlight:find("WinSeparator:NimbleOpenEdge", 1, true) ~= nil
       end)
-      and t.hex("NimbleOpenEdge", "bg") == t.hex("Normal", "bg"),
-    vim.inspect(t.cell(2, 96))
+      and t.hex("NimbleOpenEdge", "bg") == require("nimblevim.theme.palette").bg,
+    vim.inspect({
+      cell = t.cell(2, 96),
+      left = vim.wo[left_of(side)].winhighlight,
+      edge = t.hex("NimbleOpenEdge", "bg"),
+    })
   )
   local sidebar = require("nimblevim.ui.sidebar")
   t.check(
