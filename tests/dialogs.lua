@@ -115,7 +115,7 @@ check(
   l.outer.row == 9 and l.outer.col == 4,
   vim.inspect(l.outer)
 )
-check("border, title, blank, field, blank, hint, border", l.outer.height == 7, l.outer.height)
+check("border, title, blank, field, blank, hint, blank, border", l.outer.height == 8, l.outer.height)
 check("the hint is muted, under the field", lines(h.frame.buf)[5] == "  End with / to add a folder")
 check("no backdrop", h.frame.backdrop == nil)
 check(

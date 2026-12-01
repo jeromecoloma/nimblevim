@@ -250,3 +250,144 @@ t.check("Esc opens nothing", name_in(left) == ".env" and name_in(right) == "READ
 t.check("and leaves no letters", #floats() == 0, #floats())
 vim.wait(300)
 t.check("a cancelled pick leaves the tree open", tree_win() ~= nil)
+
+-- a: the add-a-file input under the cursor's row, starting with the folder the file goes in, its
+-- key row at the bottom, the folder marked in the tree while it is open.
+local function input_win()
+  for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if vim.bo[vim.api.nvim_win_get_buf(w)].filetype == "nimbleinput" then
+      return w
+    end
+  end
+end
+local function frame_win()
+  for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if vim.bo[vim.api.nvim_win_get_buf(w)].filetype == "nimbleinputframe" then
+      return w
+    end
+  end
+end
+local function on_row(name)
+  local w = tree_win()
+  vim.api.nvim_set_current_win(w)
+  for i, line in ipairs(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(w), 0, -1, false)) do
+    if line:find(name, 1, true) then
+      vim.api.nvim_win_set_cursor(w, { i, 0 })
+      return i
+    end
+  end
+end
+local function target_marks()
+  local marks = vim.api.nvim_buf_get_extmarks(
+    vim.api.nvim_win_get_buf(tree_win()),
+    require("nimblevim.ui.plugin_list").ns,
+    0,
+    -1,
+    { details = true }
+  )
+  return #vim.tbl_filter(function(m)
+    return (m[4].hl_group or ""):find("^NimbleTreeTarget") ~= nil
+  end, marks)
+end
+
+local src_row = on_row(" src")
+local tw = tree_win()
+local screen_row = vim.fn.screenpos(tw, src_row, 1).row - 1
+t.keys("a")
+t.check("a opens the input", t.wait(2000, input_win))
+local iw = input_win()
+t.check(
+  "it starts with the folder",
+  vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(iw), 0, -1, false)[1] == "src/",
+  vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(iw), 0, -1, false)[1]
+)
+local fw = frame_win()
+local cfg = vim.api.nvim_win_get_config(fw)
+local left = vim.fn.getwininfo(tw)[1].wincol - 1
+t.check("right under the row", cfg.row == screen_row + 1, ("%d vs %d"):format(cfg.row, screen_row + 1))
+t.check("4 cells in from the tree's edge, 50 wide", cfg.col == left + 4 and cfg.width + 2 == 50, vim.inspect(cfg))
+local frame_text = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(fw), 0, -1, false)
+t.check("titled Add file", vim.trim(frame_text[1]) == "Add file", vim.inspect(frame_text))
+t.check("with the folder hint", vim.trim(frame_text[5] or "") == "End with / to add a folder", vim.inspect(frame_text))
+t.check(
+  "a blank row under it, no rule or keys",
+  #frame_text == 6 and vim.trim(frame_text[6]) == "",
+  vim.inspect(frame_text)
+)
+local dims = vim.tbl_filter(function(w)
+  return vim.wo[w].winhighlight:find("NimbleBackdrop", 1, true) ~= nil
+end, vim.api.nvim_tabpage_list_wins(0))
+t.check("no backdrop", #dims == 0, #dims)
+local c = t.cell(cfg.row + 1, cfg.col + 3)
+t.check("the title bold and bright", c.char == "A" and c.fg == p.fg_bright and c.bold, vim.inspect(c))
+c = t.cell(cfg.row + 5, cfg.col + 3)
+t.check("the hint muted", c.char == "E" and c.fg == p.muted, vim.inspect(c))
+t.check("the key row is the input's", sidebar.current() == "input", sidebar.current())
+t.check(
+  "with the drawn keys",
+  (sidebar.text() or ""):match("^   Add file    enter add    Ctrl%-w delete a word +esc cancel   $") ~= nil,
+  sidebar.text()
+)
+t.check("the folder is marked", target_marks() == 2, target_marks())
+-- t.cell() does not count the tree's blank virtual rows: read the buffer cell.
+c = t.text_cell(tw, src_row, 5)
+t.check(
+  "its name bold on the selection",
+  c.char == "s" and c.bold and c.fg == p.func and c.bg == p.selection,
+  vim.inspect(c)
+)
+t.check("in place of the cursor row", not vim.wo[tw].cursorline)
+-- Typed keys run before the pending startinsert in a test: A stands in for it.
+t.keys("Abeta.lua<CR>")
+t.check(
+  "enter adds the file",
+  t.wait(3000, function()
+    return vim.fn.filereadable(project .. "/src/beta.lua") == 1
+  end)
+)
+t.check(
+  "the tree shows it",
+  t.wait(3000, function()
+    return tree_text():find("beta.lua", 1, true) ~= nil
+  end),
+  tree_text()
+)
+t.check("the input is gone", input_win() == nil and frame_win() == nil)
+t.check("the mark too", target_marks() == 0 and vim.wo[tw].cursorline, target_marks())
+t.check(
+  "the tree's key row is back",
+  t.wait(2000, function()
+    return vim.api.nvim_get_current_win() == tree_win() and sidebar.current() == "tree"
+  end),
+  sidebar.current()
+)
+
+on_row("alpha.lua")
+t.keys("a")
+t.check("on a file, the input starts with its folder", t.wait(2000, input_win))
+local field = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(input_win()), 0, -1, false)[1]
+t.check("its folder", field == "src/", field)
+t.keys("Adocs/<CR>")
+t.check(
+  "a name ending in / adds a folder",
+  t.wait(3000, function()
+    return vim.fn.isdirectory(project .. "/src/docs") == 1
+  end)
+)
+
+t.wait(2000, function()
+  return vim.api.nvim_get_current_win() == tree_win()
+end)
+on_row("alpha.lua")
+t.keys("a")
+t.wait(2000, input_win)
+t.keys("Agamma.lua<Esc>")
+t.check(
+  "esc cancels",
+  t.wait(2000, function()
+    return input_win() == nil and frame_win() == nil
+  end)
+)
+vim.wait(300)
+t.check("and adds nothing", vim.fn.filereadable(project .. "/src/gamma.lua") == 0)
+t.check("back in the tree", vim.api.nvim_get_current_win() == tree_win())
