@@ -43,6 +43,8 @@ function M.groups(p)
     -- A blank band of the bar colour between windows.
     WinSeparator = { fg = p.bg_deep, bg = p.bg_deep },
     VertSplit = "WinSeparator",
+    -- In the editor colour left of a sidebar that marks its rows in its first column.
+    NimbleOpenEdge = { fg = p.bg, bg = p.bg },
     Visual = { bg = p.selection },
     VisualNOS = "Visual",
     Search = { bg = p.search },
@@ -456,6 +458,7 @@ M.links = {
   NimbleHunkAdd = "DiffAdd",
   NimbleHunkDelete = "DiffDelete",
   NimbleSearchCount = "Comment",
+  NimbleOpenEdge = "Normal",
   NimbleBar = "TabLineFill",
   NimbleBarModeNormal = "Search",
   NimbleBarModeInsert = "PmenuSel",

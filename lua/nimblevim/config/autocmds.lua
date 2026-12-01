@@ -80,6 +80,7 @@ function M.setup()
   })
 
   require("nimblevim.ui.gap").setup()
+  require("nimblevim.ui.separator").setup()
 end
 
 return M
