@@ -112,10 +112,12 @@ local function target_colours()
   registered = true
   vim.api.nvim_set_hl(0, "NimbleTreeTarget", { link = "Directory", default = true })
   vim.api.nvim_set_hl(0, "NimbleTreeTargetLine", { link = "CursorLine", default = true })
+  vim.api.nvim_set_hl(0, "NimbleTreeCursorName", { link = "NeoTreeFileName", default = true })
   require("nimblevim.theme").add(function(p)
     return {
       NimbleTreeTarget = { fg = p.func, bold = true },
       NimbleTreeTargetLine = { bg = p.selection },
+      NimbleTreeCursorName = { fg = p.fg_bright },
     }
   end)
 end
@@ -346,8 +348,36 @@ local function track(args)
   end
 end
 
+-- The file name on the cursor row in bright text, as drawn: the tree's cursor line can only add
+-- a background. Laid over neo-tree's own name colour while the row is drawn.
+local cursor_ns = vim.api.nvim_create_namespace("nimblevim.tree.cursor")
+local PLAIN_NAME = { NeoTreeFileName = true, NeoTreeDotfile = true }
+
+local function cursor_name(_, win, buf)
+  if vim.bo[buf].filetype ~= "neo-tree" or not vim.wo[win].cursorline then
+    return false
+  end
+  local row = vim.api.nvim_win_get_cursor(win)[1] - 1
+  local ns = require("neo-tree.ui.highlights").ns_id
+  local marks = vim.api.nvim_buf_get_extmarks(buf, ns, { row, 0 }, { row, -1 }, { details = true })
+  for _, m in ipairs(marks) do
+    if PLAIN_NAME[m[4].hl_group] and m[4].end_col then
+      pcall(vim.api.nvim_buf_set_extmark, buf, cursor_ns, row, m[3], {
+        end_row = m[4].end_row,
+        end_col = m[4].end_col,
+        hl_group = "NimbleTreeCursorName",
+        priority = 5000,
+        ephemeral = true,
+      })
+    end
+  end
+  return false
+end
+
 local function setup(_, opts)
   require("neo-tree").setup(opts)
+  target_colours()
+  vim.api.nvim_set_decoration_provider(cursor_ns, { on_win = cursor_name })
   track({ buf = vim.api.nvim_get_current_buf() })
   vim.api.nvim_create_autocmd("BufEnter", {
     group = vim.api.nvim_create_augroup("nimblevim.tree", { clear = true }),
