@@ -265,7 +265,10 @@ check("no notification", #notes == notes_before, vim.inspect(notes))
 
 on_row("Fixture set")
 check("details show the switch-on", details():find("Switches on, now  1\n+  Base", 1, true) ~= nil, details())
-check("details show the switch-off", details():find("Switches off, after a restart  1\n-  On by default", 1, true) ~= nil)
+check(
+  "details show the switch-off",
+  details():find("Switches off, after a restart  1\n-  On by default", 1, true) ~= nil
+)
 check("details show the unknown id", details():find("Not a module, skipped  1\nfixture.nope", 1, true) ~= nil)
 panel.press("<CR>")
 panel.press("y")
@@ -381,7 +384,7 @@ check(
 )
 on_row("Minimal")
 panel.press("<CR>")
-check("asks at 60x15, in the footer", footer():find("Apply Minimal? enter yes, esc no", 1, true) ~= nil, footer())
+check("asks at 60x15, under the row", details():find("Apply Minimal? enter yes, esc no", 1, true) ~= nil, details())
 panel.press("<Esc>")
 panel.close()
 check("no notification at all", #notes == notes_before, vim.inspect(notes))

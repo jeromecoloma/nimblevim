@@ -407,6 +407,7 @@ M.render = list
 local function apply(ctx, item)
   local p = type(item) == "table" and item.name and find(ctx, item.name)
   ctx.state.confirm = nil
+  ctx.open(item, false)
   if not p then
     return
   end
@@ -432,13 +433,12 @@ local function ask(ctx, item)
     return ctx.message(p.name .. " is already in use")
   end
   ctx.state.confirm = p.name
-  if ctx.narrow then
-    ctx.message(("Apply %s? enter yes, esc no"):format(p.name))
-  end
+  ctx.open(item)
 end
 
-local function cancel(ctx)
+local function cancel(ctx, item)
   ctx.state.confirm = nil
+  ctx.open(item, false)
 end
 
 function M.keys(ctx)

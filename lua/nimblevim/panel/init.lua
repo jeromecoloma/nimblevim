@@ -113,6 +113,7 @@ ctx is the same table for every call while the panel is open:
   ctx.details_width       room for a details line (the list's width when narrow)
   ctx.narrow              true when the details open inline instead of beside the list
   ctx.is_open(item)       true when item's details are open inline
+  ctx.open(item, open?)   open item's details inline (when narrow), or close them with open = false
   ctx.item()              the item under the cursor, or nil
   ctx.message(text, level?)  shown in the footer; level "warn" shows it as a warning. Cleared by
                           the next key or a tab change.
@@ -608,9 +609,11 @@ local function footer(iw)
   local pending = #r.pending()
   if pending > 0 and not keys.R then
     if r.can() then
-      items[#items + 1] = { "R", ("restart (%d pending)"):format(pending), label_hl = "NimblePanelPending", keep = true }
+      items[#items + 1] =
+        { "R", ("restart (%d pending)"):format(pending), label_hl = "NimblePanelPending", keep = true }
     else
-      items[#items + 1] = { text = ("%d pending: quit and start again"):format(pending), hl = "NimblePanelPending", keep = true }
+      items[#items + 1] =
+        { text = ("%d pending: quit and start again"):format(pending), hl = "NimblePanelPending", keep = true }
     end
   end
   return keyrow.chunks(vim.list_extend(items, right), iw, opts)
@@ -700,7 +703,13 @@ local function draw_frame()
   for i, hls in ipairs(all) do
     for _, h in ipairs(hls) do
       if h[4] == true then
-        vim.api.nvim_buf_set_extmark(P.fbuf, ns, i - 1, h[1], { end_col = h[2], hl_group = "NimblePanelField", priority = 90 })
+        vim.api.nvim_buf_set_extmark(
+          P.fbuf,
+          ns,
+          i - 1,
+          h[1],
+          { end_col = h[2], hl_group = "NimblePanelField", priority = 90 }
+        )
       end
       if h[3] then
         vim.api.nvim_buf_set_extmark(P.fbuf, ns, i - 1, h[1], { end_col = h[2], hl_group = h[3], priority = 100 })
@@ -1409,6 +1418,11 @@ function M.open(tab, arg)
     is_open = function(item)
       return P ~= nil and item ~= nil and P.open[P.tab] == key_of(item)
     end,
+    open = function(item, open)
+      if P then
+        P.open[P.tab] = open ~= false and item ~= nil and key_of(item) or nil
+      end
+    end,
   }
 
   vim.api.nvim_create_autocmd("VimResized", {
@@ -1419,6 +1433,7 @@ function M.open(tab, arg)
       end
     end,
   })
+  vim.api.nvim_create_autocmd("ColorScheme", { group = group, callback = ui.highlights })
   vim.api.nvim_create_autocmd("CursorMoved", { group = group, buffer = buf, callback = refresh })
   vim.api.nvim_create_autocmd("WinScrolled", {
     group = group,
