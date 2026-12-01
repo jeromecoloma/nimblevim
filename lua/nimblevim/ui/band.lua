@@ -10,7 +10,25 @@ local function editing(win)
     and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == ""
 end
 
-local last -- the editing window that was current last
+-- Where the focus went and the editing window it left, from WinEnter and WinLeave: a window made
+-- current for a moment by nvim_win_call(), or a float as it opens, fires neither.
+local entered, last
+local focus = vim.api.nvim_create_augroup("nimblevim_band_focus", { clear = true })
+vim.api.nvim_create_autocmd("WinEnter", {
+  group = focus,
+  callback = function()
+    entered = vim.api.nvim_get_current_win()
+  end,
+})
+vim.api.nvim_create_autocmd("WinLeave", {
+  group = focus,
+  callback = function()
+    local win = vim.api.nvim_get_current_win()
+    if editing(win) then
+      last = win
+    end
+  end,
+})
 
 local function here(win)
   return win
@@ -25,7 +43,9 @@ end
 function M.file_win()
   local cur = vim.api.nvim_get_current_win()
   if editing(cur) then
-    last = cur
+    return cur
+  elseif here(entered) then
+    return entered
   elseif not here(last) then
     local prev = vim.fn.win_getid(vim.fn.winnr("#"))
     last = here(prev) and prev or nil
