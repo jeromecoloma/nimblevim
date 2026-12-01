@@ -45,6 +45,56 @@ t.check(
   footer:find("R restart (1 pending)", 1, true),
   footer
 )
+
+-- A program still running in a terminal: R first opens the restart window over the panel, at 150 x
+-- 42 read back cell by cell.
+local columns, lines = vim.o.columns, vim.o.lines
+vim.o.columns, vim.o.lines = 150, 42
+local p = require("nimblevim.theme.palette")
+local term = vim.api.nvim_create_buf(true, false)
+local job
+vim.api.nvim_buf_call(term, function()
+  job = vim.fn.jobstart({ "sleep", "60" }, { term = true })
+end)
+local list = panel.info().win
+t.keys("R")
+local ask = restart.dialog()
+t.check("R opens the restart window", ask and ask:valid() and panel.is_open() and quit == nil, quit)
+vim.cmd.redraw()
+local cfg = vim.api.nvim_win_get_config(ask.win)
+local top, left = cfg.row, cfg.col
+t.check("70 wide, in the middle", cfg.width == 68 and left == 40, vim.inspect(cfg))
+local c = t.cell(top, left)
+t.check("a rounded border on the dim", c.char == "╭" and c.fg == p.border and c.bg == p.backdrop_dim, vim.inspect(c))
+c = t.cell(top + 1, left + 3)
+t.check("Restart bold and bright", c.char == "R" and c.fg == p.fg_bright and c.bold and c.bg == p.bg_raised)
+c = t.cell(top + 1, left + 66)
+t.check("1 pending ends 3 cells from the edge", c.char == "g" and c.fg == p.muted, vim.inspect(c))
+local label = "Floating terminal: "
+c = t.cell(top + 3, left + 3)
+t.check("the pending change", c.char == "F" and c.fg == p.fg, vim.inspect(c))
+c = t.cell(top + 3, left + 3 + #label)
+t.check("its state in the value colour", c.char == "o" and c.fg == p.number, vim.inspect(c))
+c = t.cell(top + 5, left + 3)
+t.check("then which program a restart ends", c.char == "s" and c.fg == p.constant, vim.inspect(c))
+c = t.cell(top + 7, left + 1)
+t.check("the rule", c.char == "─" and c.fg == p.rule, vim.inspect(c))
+c = t.cell(top + 8, left + 3)
+t.check("R in the key colour", c.char == "R" and c.fg == p.type and c.bold, vim.inspect(c))
+c = t.cell(top + 8, left + 5)
+t.check("restart and end sleep", c.char == "r" and c.fg == p.muted, vim.inspect(c))
+c = t.cell(top + 8, left + 66)
+t.check("esc close ends 3 cells from the edge", c.char == "e" and c.fg == p.muted, vim.inspect(c))
+t.keys("<Esc>")
+t.check(
+  "esc goes back to the panel",
+  restart.dialog() == nil and panel.is_open() and vim.api.nvim_get_current_win() == list
+)
+vim.fn.jobstop(job)
+vim.fn.jobwait({ job }, 1000)
+vim.api.nvim_buf_delete(term, { force = true })
+vim.o.columns, vim.o.lines = columns, lines
+
 t.keys("R")
 vim.cmd = cmd
 t.check("R exits with the restart code", quit == "cquit 75", quit)

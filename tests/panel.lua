@@ -412,12 +412,63 @@ check(
   vim.deep_equal(restart.terminals(), { "sleep" }),
   vim.inspect(restart.terminals())
 )
+local function feed(str)
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(str, true, false, true), "xt", false)
+end
+local list_win = panel.info().win
+local waiting = restart.pending()
 panel.press("R")
+local ask = restart.dialog()
+check("R with a terminal running opens the restart window", ask and ask:valid() and panel.is_open())
+check("it is focused, over the panel", vim.api.nvim_get_current_win() == ask.win)
 check(
-  "R with a terminal running asks first",
-  panel.info().message == "sleep still running in a terminal: R again restarts and ends it" and panel.is_open(),
-  panel.info().message
+  "above the panel's windows",
+  vim.api.nvim_win_get_config(ask.win).zindex > vim.api.nvim_win_get_config(list_win).zindex
 )
+local ask_text = vim.api.nvim_buf_get_lines(ask.buf, 0, -1, false)
+local want_text = { "  Restart" .. string.rep(" ", 66 - 9 - #(#waiting .. " pending")) .. #waiting .. " pending", "" }
+for _, w in ipairs(waiting) do
+  want_text[#want_text + 1] = "  " .. w
+end
+vim.list_extend(want_text, { "", "  sleep still running in a terminal: R again restarts and ends it", "" })
+for i, want in ipairs(want_text) do
+  check("restart window row " .. i, ask_text[i]:gsub("%s+$", "") == want, vim.inspect(ask_text))
+end
+check(
+  "then the rule and the keys",
+  ask_text[#ask_text - 1] == string.rep("─", 68)
+    and ask_text[#ask_text]:match("^  R restart and end sleep%s+esc close  $") ~= nil,
+  vim.inspect(ask_text)
+)
+check("it is 70 wide", vim.api.nvim_win_get_width(ask.win) == 68, vim.api.nvim_win_get_width(ask.win))
+local function hl_at(row, col)
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(ask.buf, -1, { row, 0 }, { row, -1 }, { details = true })) do
+    local d = m[4]
+    if m[3] <= col and col < (d.end_col or 0) and d.hl_group then
+      return d.hl_group
+    end
+  end
+end
+local value_col = #(waiting[1]:match("^.-: ")) + 2
+check("a pending value is in the value colour", hl_at(2, value_col) == "NimblePanelValue", hl_at(2, value_col))
+check("the warning in the warn colour", hl_at(#waiting + 3, 2) == "NimblePanelWarn", hl_at(#waiting + 3, 2))
+feed("<Esc>")
+check(
+  "esc goes back to the panel",
+  restart.dialog() == nil and panel.is_open() and vim.api.nvim_get_current_win() == list_win
+)
+vim.wait(50)
+check("and the panel stays open", panel.is_open())
+local real_restart, restarted = restart.restart, false
+restart.restart = function()
+  restarted = true
+  return true
+end
+panel.press("R")
+feed("R")
+restart.restart = real_restart
+check("R in it restarts, the panel closed first", restarted and not panel.is_open() and restart.dialog() == nil)
+panel.open("modules")
 vim.fn.jobstop(job)
 vim.fn.jobwait({ job }, 1000)
 vim.api.nvim_buf_delete(term, { force = true })

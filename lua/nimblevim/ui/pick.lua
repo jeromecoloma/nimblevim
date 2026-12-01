@@ -197,4 +197,7 @@ function M.install()
   end
 end
 
+-- For other dialogs with no cursor to show (the panel's restart window).
+M.hide_cursor = hide_cursor
+
 return M

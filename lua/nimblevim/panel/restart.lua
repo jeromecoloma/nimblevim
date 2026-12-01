@@ -183,6 +183,98 @@ function M.restart()
   return true
 end
 
+-- The window over the panel that asks before a restart ends programs running in terminals: what
+-- waits for the restart, which programs it ends, R to restart, esc back to the panel.
+--
+--   ╭────────────────────────────────────────────────────────────────────╮
+--   │  Restart                                                  2 pending│
+--   │                                                                    │
+--   │  Multi-cursor: off after restart                                   │   value in Value
+--   │  PHP version: 8.3                                                  │
+--   │                                                                    │
+--   │  zsh still running in a terminal: R again restarts and ends it     │   in Warn
+--   │                                                                    │
+--   │────────────────────────────────────────────────────────────────────│
+--   │  R restart and end zsh                                    esc close│
+--   ╰────────────────────────────────────────────────────────────────────╯
+M.width = 70
+
+local dialog -- the open window's frame
+
+-- Opens the window over the current one (the panel). jobs: M.terminals(). on_restart() runs on R,
+-- after the window has closed. Esc, q and Ctrl-c close it and go back to the panel.
+function M.ask(jobs, on_restart)
+  local frame = require("nimblevim.ui.frame")
+  if dialog then
+    dialog:close()
+  end
+  local origin = vim.api.nvim_get_current_win()
+  local zindex = require("nimblevim.ui.input").layer(origin)
+  local names = table.concat(jobs, ", ")
+  local pending = M.pending()
+  local body, widest = {}, 0
+  local function add(line, width)
+    body[#body + 1] = line
+    widest = math.max(widest, width)
+  end
+  for _, text in ipairs(pending) do
+    local label, value = text:match("^(.-: )(.+)$")
+    add(label and { { label }, { value, "NimblePanelValue" } } or text, vim.api.nvim_strwidth(text))
+  end
+  local warning = ("%s still running in a terminal: R again restarts and ends it"):format(names)
+  add("", 0)
+  add({ { warning, "NimblePanelWarn" } }, vim.api.nvim_strwidth(warning))
+  add("", 0)
+
+  local show_cursor, leaving
+  local f = frame.open({
+    width = math.max(M.width, widest + 2 * frame.pad + 2),
+    title = "Restart",
+    count = #pending .. " pending",
+    body = body,
+    body_height = #body,
+    keys = { { "R", "restart and end " .. names }, { "<Esc>", "close", right = true } },
+    zindex = zindex,
+    enter = true,
+    filetype = "nimblerestart",
+    on_close = function()
+      show_cursor()
+      dialog = nil
+      -- Focus gone elsewhere: the panel goes too, as when focus leaves the panel.
+      vim.schedule(function()
+        if leaving == nil and vim.api.nvim_get_current_win() ~= origin then
+          require("nimblevim.panel").close()
+        end
+      end)
+    end,
+  })
+  dialog = f
+  show_cursor = require("nimblevim.ui.pick").hide_cursor()
+  vim.w[f.win].nimble_over = origin
+
+  local function back()
+    leaving = "back"
+    f:close()
+    if vim.api.nvim_win_is_valid(origin) then
+      vim.api.nvim_set_current_win(origin)
+    end
+  end
+  for _, lhs in ipairs({ "<Esc>", "q", "<C-c>" }) do
+    f:map(lhs, back)
+  end
+  f:map("R", function()
+    leaving = "restart"
+    f:close()
+    on_restart()
+  end)
+  return f
+end
+
+-- For tests: the restart window's frame while it is open.
+function M.dialog()
+  return dialog
+end
+
 -- For tests: the exit code bin/nv would have given.
 function M.set_code(c)
   code = c
