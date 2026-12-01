@@ -29,5 +29,9 @@ Real Nimble Vim, real plugins, headless. Needs the network the first time; `make
 - `t.lazy_pending()` - those names.
 - `t.wait_mason(name, ms?)` / `t.mason_installed(name)` - a Mason package is installed and not installing.
 - `t.key_conflicts()` - after plugins have loaded: the Nimble keys a plugin replaced, and plugin keys that start with a Nimble key. Two lists of lines; `keys.lua` and `all_on.lua` expect both empty.
+- `t.bar()`, `t.winbar(win?)`, `t.gutter(lnum, win?)` - the top bar, a window bar, a line's gutter as drawn: `{ text, at(col) }`, `at` giving the group of a 0-based cell.
+- `t.cell(row, col)` - a screen cell (0-based) as drawn: `{ char, fg, bg, bold, groups, win }`. Floats first, highest first, borders included; then the top bar, window bars, gutters and text. Text rows count from the first line shown, without wrapping, folds or virtual lines.
+- `t.text_cell(win, lnum, vcol)` - the same for a buffer cell of a window.
+- `t.hex(group, attr?)` - a group's `"#rrggbb"`, links followed; attr `"fg"` (default), `"bg"` or `"sp"`.
 - `t.done()` - pass and quit 0. Called for you when the test file returns.
 - `t.root`, `t.repo`, `t.name` - the e2e root, this checkout, the test name.
