@@ -1,5 +1,6 @@
 -- The user's fork of multicursors.nvim, set up as in their LazyVim config. Ctrl-n starts on the word
--- or selection; while it runs, a hydra menu docked at the right lists its keys, and Esc leaves.
+-- or selection; while it runs, a panel at the right lists its main keys (ui/multicursor.lua, in
+-- place of the plugin's own hint), and Esc leaves.
 return {
   id = "editor.multicursor",
   name = "Multi-cursor",
@@ -16,14 +17,13 @@ return {
         dependencies = { "nvimtools/hydra.nvim" },
         cmd = { "MCstart", "MCvisual", "MCclear", "MCpattern", "MCvisualPattern", "MCunderCursor" },
         opts = {
-          hint_config = { position = "middle-right", float_opts = { border = "rounded" } },
-          generate_hints = {
-            normal = true,
-            insert = true,
-            extend = true,
-            config = { column_count = 1, max_hint_length = 25 },
-          },
+          hint_config = false,
+          generate_hints = { normal = false, insert = false, extend = false },
         },
+        config = function(_, opts)
+          require("multicursors").setup(opts)
+          require("nimblevim.ui.multicursor").setup()
+        end,
       },
     }
   end,

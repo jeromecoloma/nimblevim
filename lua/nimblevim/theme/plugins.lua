@@ -23,7 +23,6 @@ function M.tones(p)
     h4_bg = mix(p.leaf, p.bg, 0.14),
     h5_bg = mix(p.number, p.bg, 0.12),
     h6_bg = mix(p.constant, p.bg, 0.12),
-    multicursor = mix(p.keyword, p.bg, 0.3),
   }
 end
 
@@ -300,10 +299,13 @@ function M.by_plugin(p)
     CopilotAnnotation = { fg = p.muted3 },
   }
 
-  -- Multi-cursor: every cursor's text on a purple block, the main one solid.
+  -- Multi-cursor: every selection on the selection colour, its last character a cursor cell
+  -- (ui/multicursor.lua), solid on the main one.
   g["multicursors.nvim"] = {
-    MultiCursor = { fg = p.fg_bright, bg = t.multicursor },
-    MultiCursorMain = { fg = p.bg_deep, bg = p.keyword, bold = true },
+    MultiCursor = { bg = p.selection },
+    MultiCursorMain = { bg = p.selection },
+    MultiCursorCursor = { fg = p.bg, bg = p.muted },
+    MultiCursorMainCursor = { fg = p.bg, bg = p.fg },
   }
   -- The menu's key heads (multi-cursor uses hydra); its window keeps the float groups.
   g["hydra.nvim"] = {

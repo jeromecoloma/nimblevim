@@ -146,6 +146,14 @@ local function on_highlights(hl, c)
     bg = c.magenta,
     bold = true,
   }
+  hl.MultiCursorCursor = {
+    fg = c.bg,
+    bg = c.comment,
+  }
+  hl.MultiCursorMainCursor = {
+    fg = c.bg,
+    bg = c.fg,
+  }
   hl.HydraRed = { fg = c.red, bold = true }
   hl.HydraBlue = { fg = c.blue, bold = true }
   hl.HydraAmaranth = { fg = c.red1, bold = true }
