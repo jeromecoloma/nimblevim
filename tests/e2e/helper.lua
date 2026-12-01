@@ -294,8 +294,8 @@ end
 
 -- The screen cell at row, col (0-based) as drawn: { char, fg, bg, bold, groups, win }. Floats are
 -- looked at first, highest first; then the top bar, window bars, gutters and text of the windows.
--- Text rows are counted from the window's first line shown, without wrapping, folds or virtual
--- lines.
+-- Text rows are counted from the window's first line shown, under the empty row above it (filler,
+-- see ui/gap.lua), without wrapping, folds or other virtual lines.
 function M.cell(row, col)
   local wins = vim.api.nvim_tabpage_list_wins(0)
   local floats, plain = {}, {}
@@ -356,7 +356,13 @@ function M.cell(row, col)
         out.char, out.win = vim.fn.strcharpart(bar.text, k, 1), w
         return out
       end
-      local lnum = info.topline + r - info.winbar
+      local fill = vim.api.nvim_win_call(w, vim.fn.winsaveview).topfill
+      if r < info.winbar + fill then
+        local out = combine({ mapped(w, "Normal") })
+        out.char, out.win = " ", w
+        return out
+      end
+      local lnum = info.topline + r - info.winbar - fill
       if k < info.textoff then
         local g = M.gutter(lnum, w)
         local out = combine({ mapped(w, "Normal"), g.at(k) })

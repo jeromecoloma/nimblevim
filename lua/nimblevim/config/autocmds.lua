@@ -78,6 +78,8 @@ function M.setup()
       end
     end,
   })
+
+  require("nimblevim.ui.gap").setup()
 end
 
 return M
