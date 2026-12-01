@@ -99,12 +99,6 @@ local function close_floats()
   end
 end
 close_floats()
-vim.fn.setreg("/", ".")
-vim.o.hlsearch = true
-vim.cmd("normal! n")
-t.check("a search highlights its matches", vim.v.hlsearch == 1)
-t.keys("<Esc>")
-t.check("Esc clears the search highlight", vim.v.hlsearch == 0 and vim.o.hlsearch)
 t.keys("<leader>d")
 local text = float_text()
 t.check("<leader>d shows the diagnostic in a popup", text and text:find("first problem", 1, true) ~= nil, text)

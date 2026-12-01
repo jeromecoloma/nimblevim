@@ -167,6 +167,17 @@ check("core keys apply", count == settable, count .. " of " .. settable)
 check("core <leader>cp is set", vim.fn.maparg(" cp", "n") ~= "")
 check("core leaves builtins alone", vim.fn.maparg("grr", "n", false, true).desc == "vim.lsp.buf.references()")
 
+-- Esc clears the highlight of the last search, and only that: the option stays on.
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "one two", "two three" })
+vim.o.hlsearch = true
+vim.fn.setreg("/", "two")
+vim.cmd("silent normal! n")
+check("a search highlights its matches", vim.v.hlsearch == 1)
+vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "x", false)
+check("Esc clears the search highlight", vim.v.hlsearch == 0 and vim.o.hlsearch)
+vim.cmd("silent normal! n")
+check("the next search shows it again", vim.v.hlsearch == 1)
+
 -- ,v in visual mode puts the copy straight after the selection, in every kind of visual mode. With
 -- Nimble's autocmds, which keep the cursor where it was after a yank.
 require("nimblevim.config.autocmds").setup()
