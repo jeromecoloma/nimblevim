@@ -96,45 +96,53 @@ panel's restart, which needs bin/nv.
 ==============================================================================
 4. THE PANEL                                                 *nimblevim-panel*
 
-The panel is one floating window with five tabs. Open it with `,m` (on
-Modules), `,k` (on Keys) or |:Nimble|. The same keys do the same thing on
-every tab: Space switches or changes the row, Enter opens it, `d` puts it
-back to its default. The footer lists the keys that work on the row under
-the cursor.
+The panel is a framed window with five tabs. Open it with `,m` (on
+Modules), `,k` (on Keys) or |:Nimble|. The header names the tabs and sums up
+the one shown. The list is on the left, the details of the row under the
+cursor on the right. In a narrow terminal the list takes the whole width
+and Enter opens the details under the row. The same keys do the same thing
+on every tab: Space switches or changes the row, `d` puts it back to its
+default. The footer lists the keys of the tab, and shows the panel's
+messages until the next key.
 
 Keys on every tab                                       *nimblevim-panel-keys*
 
   j  k  Down  Up    move between rows
   gg  G             first or last row
+  [  ]              previous or next group
   Tab  Shift-Tab    next or previous tab
   1 .. 5            go to tab 1 to 5
   /                 filter as you type; Enter keeps the filter, Esc
                     clears it
+  Ctrl-d  Ctrl-u    scroll the details
+  Enter             narrow terminal: open or close the details under the
+                    row (on tabs where Enter does nothing else)
+  ?                 every key of the tab, until ? or Esc
   R                 restart, when something waits for a restart
   q                 close
-  Esc               clear the filter, or close when there is none
+  Esc               close the help, else clear the filter, else close
 
 The panel cannot be edited. Keys such as x, i, p or u say so instead of
 changing text.
 
 Modules tab                                          *nimblevim-panel-modules*
 
-Every module under its group, with its keys and its state: "on", "on,
-live" (switched on this session), "on, needed" (another module needs
-it), "on after restart" (saved as on, could not load live), "off", "off
-after restart".
+Every module under its group, on (a dot) or off (a ring). The details
+show its state: "on", "on, live" (switched on this session), "on, needed"
+(another module needs it), "on after restart" (saved as on, could not
+load live), "off", "off after restart"; its keys, what it needs, installs
+and sets, and its plugins.
 
   Space    switch the module on or off
-  Enter    details: what it needs, installs and sets
   s        the module's settings, when it has any
   d        back to the module's default
-  Esc      back from the details
 
 Keys tab                                            *nimblevim-panel-keys-tab*
 
 The keys that work now, grouped by owner. Built from the same registry
 that sets the keys.
 
+  Enter    go to the key's module
   a        switch between active keys and every key; a key that does
            nothing now (module off, or replaced by yours) is marked
 
@@ -144,6 +152,8 @@ The core options, then each module's settings. See |nimblevim-settings|.
 
   Space    change the setting (the next choice, or on and off)
   Enter    the same as Space
+The details show the choices, when a change takes effect and where it is
+saved.
   d        back to the default
 
 Presets tab                                          *nimblevim-panel-presets*
@@ -153,9 +163,11 @@ Writing, Minimal and Defaults, then yours from lua/user/presets.lua. A
 preset names only what it changes from the module defaults. Every module
 it does not name goes back to its default. Settings stay as they are.
 
-  Enter    review: what the preset switches on and off
-  Enter    in the review: apply (or `y`)
-  Esc      in the review: back without applying (or `n`, `q`)
+The details show what the preset switches on and off.
+
+  Enter    asks once: "Apply it? enter yes, esc no"
+  Enter    again: apply (or `y`)
+  Esc      do not apply (or `n`, or move to another row)
 
 Health tab                                            *nimblevim-panel-health*
 
@@ -176,8 +188,8 @@ changes. While a program runs in a terminal it asks for a second R.
 Started without bin/nv, the footer reads "N pending: quit and start
 again" instead.
 
-While nimble.json is not valid JSON, the panel says so and saves nothing,
-so it never overwrites the file.
+While nimble.json is not valid JSON, the panel says so in its footer and
+saves nothing, so it never overwrites the file.
 
 ==============================================================================
 5. MODULES                                                 *nimblevim-modules*
