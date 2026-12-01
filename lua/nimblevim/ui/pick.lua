@@ -2,7 +2,7 @@
 -- cancels. Nimble Vim's vim.ui.select (M.install()), so code actions and the AI modules' choices
 -- show here.
 --
---   ╭──────────────────────────────────────────────────╮
+--   ┌──────────────────────────────────────────────────┐
 --   │  Code actions                              4 of 4│
 --   │                                                  │
 --   │▎ 1  Add PHPDoc                                   │   selected row
@@ -10,7 +10,7 @@
 --   │                                                  │
 --   │──────────────────────────────────────────────────│
 --   │  enter apply    1-4 pick               esc cancel│
---   ╰──────────────────────────────────────────────────╯
+--   └──────────────────────────────────────────────────┘
 local M = {}
 
 local frame = require("nimblevim.ui.frame")

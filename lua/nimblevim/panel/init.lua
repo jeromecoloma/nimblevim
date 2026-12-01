@@ -4,7 +4,7 @@ The Nimble panel: a framed window that shows one tab at a time.
   require("nimblevim.panel").open(tab?, arg?)   -- ,m  ,k  :Nimble [tab]; switches tab when open
   require("nimblevim.panel").close()
 
-  ╭──────────────────────────────────────────────────────────────────────╮
+  ┌──────────────────────────────────────────────────────────────────────┐
   │   Nimble Vim    1 Modules    2 Keys   3 Settings ...    37 of 45 on   │  header: tabs, summary
   ├──────────────────────────┬───────────────────────────────────────────┤
   │  ▒/ type to filter▒▒▒▒▒  │    Finder                            ● on  │  filter | details
@@ -15,7 +15,7 @@ The Nimble panel: a framed window that shows one tab at a time.
   │   ↓ 16 more              │                                           │
   ├──────────────────────────┴───────────────────────────────────────────┤
   │   space toggle   s settings   / filter            ? help   q close   │  footer
-  ╰──────────────────────────────────────────────────────────────────────╯
+  └──────────────────────────────────────────────────────────────────────┘
 
 Three windows over a plain backdrop: the frame (border, header, rules, filter field, "N more" line
 and footer, drawn as text), the list (the only one that takes the cursor) and the details. When

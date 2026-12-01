@@ -175,7 +175,7 @@ local pal = require("nimblevim.theme.palette")
 local box, ML = t.outer(panel.info().frame), panel.info().layout
 local joins = { box.row + 1 + ML.top_rule, box.row + 1 + ML.bottom_rule }
 local ok, bad = t.border(box, pal.border, pal.bg_raised, joins)
-t.check("the rounded border, every cell on the panel's fill", ok, bad)
+t.check("the square border, every cell on the panel's fill", ok, bad)
 local function meets(name, edge, inner, fill)
   local e, i = t.cell(edge[1], edge[2]), t.cell(inner[1], inner[2])
   t.check(name, e.bg == fill and i.bg == fill, vim.inspect({ edge = e, inner = i }))

@@ -1,6 +1,6 @@
 -- The plugin manager (:Lazy) and tool installer (:Mason) windows as drawn (Lazy, Mason): the size
--- and place at 150x42, a rounded border on the dim backdrop, words instead of icons, and the
--- selected row with its bar.
+-- and place at 150x42, the frame's square border on the window's fill, the dim backdrop, words
+-- instead of icons, and the selected row with its bar.
 local t = require("e2e.helper")
 
 local ok, pending = t.wait_lazy()

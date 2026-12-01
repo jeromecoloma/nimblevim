@@ -43,7 +43,7 @@ require("nimblevim.ui.mark").set(f.buf, f.layout.body.row - f.layout.inner.row)
 vim.cmd.redraw()
 
 local corner = t.cell(5, 14)
-t.check("the border's corner", corner.char == "╭" and corner.fg == p.border, vim.inspect(corner))
+t.check("the border's corner", corner.char == "┌" and corner.fg == p.border, vim.inspect(corner))
 t.check("on the window's fill", corner.bg == p.bg_raised, corner.bg)
 local ok_border, bad_border = t.border(t.outer(f.win), p.border, p.bg_raised)
 t.check("every border cell on the window's fill", ok_border, bad_border)

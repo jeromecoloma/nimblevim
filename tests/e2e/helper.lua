@@ -377,7 +377,7 @@ function M.cell(row, col)
 end
 
 -- The border on the outer cells of rect { row, col, width, height } (0-based screen cells) as
--- ui/frame.lua draws it: the rounded glyphs (rows in joins end a rule: ├ and ┤), the line in fg and
+-- ui/frame.lua draws it: the square glyphs (rows in joins end a rule: ├ and ┤), the line in fg and
 -- every cell's background the window's fill, so nothing of another colour shows between the line
 -- and the fill. Returns ok and, when not, the first cell that differs.
 function M.border(rect, fg, fill, joins)
