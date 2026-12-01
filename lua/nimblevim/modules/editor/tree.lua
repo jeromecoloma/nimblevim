@@ -356,6 +356,7 @@ local function setup(_, opts)
   })
   require("nimblevim.ui.sidebar").watch("tree", {
     filetype = "neo-tree",
+    hide_cursor = true,
     title = "File tree",
     keys = {
       { "<CR>", "open" },

@@ -133,10 +133,30 @@ local function matches(spec, b)
   return vim.tbl_contains(fts, ft)
 end
 
+-- The terminal cursor hidden by a cursor group with blend 100 (:help tui-cursor-shape), in Normal
+-- and Visual mode. Only this entry of 'guicursor' is added or taken away.
+local HIDDEN = "n-v:block-NimbleCursorHidden"
+
+local function cursor(hide)
+  local parts = vim.tbl_filter(function(part)
+    return part ~= HIDDEN
+  end, vim.split(vim.o.guicursor, ",", { plain = true }))
+  if hide then
+    vim.api.nvim_set_hl(0, "NimbleCursorHidden", { blend = 100, nocombine = true })
+    parts[#parts + 1] = HIDDEN
+  end
+  local value = table.concat(parts, ",")
+  if value ~= vim.o.guicursor then
+    vim.o.guicursor = value
+  end
+end
+
 -- Shows or hides every watched row for the windows as they are now.
 local function update()
   local cur = vim.api.nvim_get_current_win()
+  local hide = false
   for owner, spec in pairs(watched) do
+    hide = hide or (spec.hide_cursor and matches(spec, vim.api.nvim_win_get_buf(cur))) or false
     local active
     if spec.when == "visible" then
       active = vim.iter(vim.api.nvim_tabpage_list_wins(0)):any(function(w)
@@ -152,6 +172,7 @@ local function update()
       M.hide(owner)
     end
   end
+  cursor(hide)
 end
 
 local scheduled = false
@@ -167,7 +188,8 @@ local function later()
 end
 
 -- Shows the owner's row by itself: while a window of spec.filetype (a name or a list) has focus,
--- or with spec.when = "visible" while one shows in the tab page. spec as M.show() takes it.
+-- or with spec.when = "visible" while one shows in the tab page. spec as M.show() takes it, plus
+-- hide_cursor = true to hide the terminal cursor while such a window has focus.
 -- Returns a function that stops watching and hides the row.
 function M.watch(owner, spec)
   watched[owner] = spec
@@ -175,6 +197,7 @@ function M.watch(owner, spec)
   return function()
     watched[owner] = nil
     M.hide(owner)
+    later()
   end
 end
 
