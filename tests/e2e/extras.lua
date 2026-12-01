@@ -40,20 +40,36 @@ t.check("s jumps forward to a pair of characters", vim.deep_equal(cursor(), { 2,
 t.keys("Sbe")
 t.check("S jumps back to a pair of characters", vim.deep_equal(cursor(), { 1, 6 }), vim.inspect(cursor()))
 
--- editor.multicursor: <C-n> adds a cursor on the next match. Typing at every cursor and the Esc
--- layer run on SafeState, which a headless test does not reach; not checked here.
+-- editor.multicursor: <C-n> starts multicursors.nvim's menu on the word, n adds a cursor on the next
+-- match, a change in its change mode lands at every cursor, and Esc leaves the menu.
 sample("multi.txt", { "foo x", "foo y", "foo z" })
-local mc = require("multicursor-nvim")
+local function menu_on()
+  return package.loaded["hydra"] ~= nil and require("hydra.statusline").is_active()
+end
+local function selections()
+  -- The plugin's namespaces: the main selection's and the others'.
+  local ns = vim.api.nvim_get_namespaces()
+  return #vim.api.nvim_buf_get_extmarks(0, ns.multicursorsmaincursor, 0, -1, {})
+    + #vim.api.nvim_buf_get_extmarks(0, ns.multicursors, 0, -1, {})
+end
 t.keys("<C-n>")
-t.check("<C-n> adds a cursor on the next match", mc.numCursors() == 2, mc.numCursors())
-t.check("and moves there", vim.deep_equal(cursor(), { 2, 0 }), vim.inspect(cursor()))
-t.keys("<C-n>")
-t.check("<C-n> again adds another", mc.numCursors() == 3, mc.numCursors())
-mc.clearCursors()
+t.check("<C-n> starts the multi-cursor menu", menu_on())
+t.check("on the word", selections() == 1, selections())
+t.keys("n")
+t.check("n adds a cursor on the next match", selections() == 2, selections())
+t.keys("cbar<Esc>")
+t.check("a change lands at every cursor", vim.deep_equal(lines(), { "bar x", "bar y", "foo z" }), vim.inspect(lines()))
+-- Leaving the change goes back to the menu a moment later.
+t.check("and goes back to the menu", t.wait(2000, menu_on))
+t.keys("<Esc>")
+t.check("Esc leaves the menu", not menu_on() and selections() == 0, selections())
+t.check(
+  "and Esc clears the search highlight again",
+  vim.fn.maparg("<Esc>", "n", false, true).desc == "Clear the search highlight"
+)
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
 t.keys("vll<C-n>")
-t.check("<C-n> on a selection adds a cursor", mc.numCursors() == 2, mc.numCursors())
-mc.clearCursors()
+t.check("<C-n> on a selection starts it too", menu_on() and selections() == 1, selections())
 t.keys("<Esc>")
 
 -- editor.outline: <leader>o in a Markdown file, which outline.nvim reads without a server.

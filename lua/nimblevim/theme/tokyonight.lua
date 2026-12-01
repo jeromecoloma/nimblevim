@@ -148,6 +148,22 @@ local function on_highlights(hl, c)
     fg = c.comment,
   }
 
+  -- Multi-cursor and its menu's key heads; tokyonight has none of its own.
+  hl.MultiCursor = {
+    fg = c.fg,
+    bg = c.bg_visual,
+  }
+  hl.MultiCursorMain = {
+    fg = c.bg,
+    bg = c.magenta,
+    bold = true,
+  }
+  hl.HydraRed = { fg = c.red, bold = true }
+  hl.HydraBlue = { fg = c.blue, bold = true }
+  hl.HydraAmaranth = { fg = c.red1, bold = true }
+  hl.HydraTeal = { fg = c.teal, bold = true }
+  hl.HydraPink = { fg = c.magenta, bold = true }
+
   -- NvimTree
   hl.NvimTreeIndentMarker = {
     fg = c.bg_highlight,

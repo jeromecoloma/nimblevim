@@ -17,7 +17,8 @@ M.installer = "editor.lsp"
 -- A plugin is quiet when its last upstream commit is older than this.
 M.quiet_after = 365 * 24 * 3600
 
--- Quiet plugins kept on purpose, and why: nothing maintained or built in does their job yet.
+-- Quiet plugins kept on purpose, and why: nothing maintained or built in does their job yet, or
+-- Nimble Vim uses its own fork.
 local CMP_SOURCE =
   "kept: a source of nvim-cmp, which is kept; blink.cmp, the maintained option, replaces nvim-cmp itself"
 M.kept_quiet = {
@@ -27,6 +28,8 @@ M.kept_quiet = {
   ["cmp-buffer"] = CMP_SOURCE,
   ["cmp-path"] = CMP_SOURCE,
   ["cmp-nvim-lsp-signature-help"] = CMP_SOURCE,
+  ["multicursors.nvim"] = "kept: Nimble Vim's own fork of smoka7/multicursors.nvim, chosen on purpose; fixes go there",
+  ["hydra.nvim"] = "kept: the menu multicursors.nvim, the chosen multi-cursor plugin, is built on",
 }
 
 -- Programs Nimble Vim runs from your PATH. by: module ids ("core" is always), only checked while one

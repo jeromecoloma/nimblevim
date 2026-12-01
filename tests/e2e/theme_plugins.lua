@@ -251,7 +251,10 @@ local drawn = {
   "IronLastSent",
   "CopilotSuggestion",
   "LeapLabel",
-  "MultiCursorCursor",
+  "MultiCursor",
+  "MultiCursorMain",
+  "HydraRed",
+  "HydraBlue",
 }
 local missing = vim.tbl_filter(function(name)
   return vim.tbl_isempty(hl(name))

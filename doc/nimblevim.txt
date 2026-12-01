@@ -220,6 +220,19 @@ bracket adds a space inside the pair, a closing one does not.
   Ctrl-g s   insert: add a pair around the cursor
   Ctrl-g S   insert: the same, on new lines
 
+                                                   *nimblevim-multicursor*
+editor.multicursor: `Ctrl-n` (normal, visual) starts multi-cursor on the
+word or selection, `space M` on every match of a pattern you type. A menu
+docked at the right lists all its keys while it is open. The main ones:
+
+  n  q       add a cursor on the next match; skip it
+  N  Q       the same, backwards
+  j  k       add a cursor on the line below, above
+  Ctrl-a     add a cursor on every match
+  c  i  a    change the text at every cursor; type before or after it
+  d          delete it
+  Esc        leave the menu; after typing, the first Esc goes back to it
+
                                                      *nimblevim-git-stage*
 git.signs has no key to stage or throw away one change. Put the cursor in
 the change and run `:Gitsigns stage_hunk` (again to unstage it) or

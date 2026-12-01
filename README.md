@@ -274,7 +274,8 @@ No key stages or throws away a single change. Put the cursor in the change and r
 | `space >` | normal | Swap a parameter right | `editor.syntax` |
 | `space <` | normal | Swap a parameter left | `editor.syntax` |
 | `Ctrl-e` | normal, visual | Wrap with an Emmet abbreviation | `lang.web` |
-| `Ctrl-n` | normal, visual | Multi-cursor on the word or selection (Esc to finish) | `editor.multicursor` |
+| `Ctrl-n` | normal, visual | Multi-cursor on the word or selection (see below) | `editor.multicursor` |
+| `space M` | normal | Multi-cursor on every match of a pattern you type | `editor.multicursor` |
 | `Ctrl-f` | visual | Replace the selection everywhere | `core` |
 | `space y` | normal, visual | Copy through the terminal, for SSH | `editor.remote-copy` |
 | `space yy` | normal | Copy the line through the terminal, for SSH | `editor.remote-copy` |
@@ -284,6 +285,8 @@ No key stages or throws away a single change. Put the cursor in the change and r
 | `esc` | normal | Clear the search highlight (`Ctrl-[` is the same key) | `core` |
 
 Some terminals send `Ctrl-/` as `Ctrl-_`, so both work.
+
+`Ctrl-n` and `space M` open the multi-cursor menu, docked at the right, which lists all its keys while it is open. The main ones: `n` adds a cursor on the next match and `q` skips it, `N` and `Q` do the same backwards, `j` and `k` add one on the line below or above, `Ctrl-a` adds one on every match, `c` changes the text at every cursor, `i` and `a` type before or after it, `d` deletes it. `Esc` leaves the menu; after typing, the first `Esc` goes back to the menu.
 
 ### Surround
 
@@ -422,7 +425,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `editor.completion` | on | Completion menu and snippets | nvim-cmp, LuaSnip |
 | `editor.editing` | on | Comment, surround, pairs, split and join | ts-comments, nvim-surround, nvim-autopairs, treesj |
 | `editor.jump` | on | Jump anywhere on screen (`s`, `S`) | leap.nvim |
-| `editor.multicursor` | on | Multi-cursor on the word or selection | multicursor.nvim |
+| `editor.multicursor` | on | Multi-cursor on the word, the selection or a pattern, with a menu of its keys | multicursors.nvim (Nimble Vim's fork), hydra.nvim |
 | `editor.buffers` | on | Buffer tabs, go to buffer N, next and previous, close buffers | mini.tabline, cybu, mini.bufremove |
 | `editor.session` | on | Saves the open files of a folder when you quit; the start screen or `:NimbleSession` brings them back | Neovim's own `:mksession` |
 | `editor.terminal` | on | Floating terminal | vim-floaterm |
@@ -559,7 +562,7 @@ Then restart Nimble Vim and run `:Lazy restore`, which moves the plugins to the 
 
 **Restart does not restart.** The panel's `R` needs Nimble Vim started with `bin/nv`. See [Use it as your main config](#use-it-as-your-main-config) for why and how to fix it.
 
-**Health warns about plugins that have gone quiet.** Health and `:checkhealth nimblevim` warn about a plugin with no upstream commit for a year. The warnings for nvim-cmp's sources and noice.nvim end in "kept:" and say why Nimble Vim keeps them; there is nothing for you to do. The Flutter SDK, the Rust tools and a clipboard tool show as missing but optional until you install them.
+**Health warns about plugins that have gone quiet.** Health and `:checkhealth nimblevim` warn about a plugin with no upstream commit for a year. The warnings for nvim-cmp's sources, noice.nvim, multicursors.nvim and hydra.nvim end in "kept:" and say why Nimble Vim keeps them; there is nothing for you to do. The Flutter SDK, the Rust tools and a clipboard tool show as missing but optional until you install them.
 
 **A module file or key is wrong.** Health lists module files that did not load and why, and keys that collide.
 

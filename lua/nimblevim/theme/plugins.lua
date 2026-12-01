@@ -27,6 +27,7 @@ function M.tones(p)
     h6_bg = mix(p.constant, p.bg, 0.12),
     modified_dim = mix(p.number, p.bg, 0.7),
     tab = mix(p.bg_deep, "#000000", 0.72),
+    multicursor = mix(p.keyword, p.bg, 0.3),
   }
 end
 
@@ -320,6 +321,20 @@ function M.by_plugin(p)
   g["copilot.vim"] = {
     CopilotSuggestion = { fg = p.muted },
     CopilotAnnotation = { fg = p.muted3 },
+  }
+
+  -- Multi-cursor: every cursor's text on a purple block, the main one solid.
+  g["multicursors.nvim"] = {
+    MultiCursor = { fg = p.fg_bright, bg = t.multicursor },
+    MultiCursorMain = { fg = p.bg_deep, bg = p.keyword, bold = true },
+  }
+  -- The menu's key heads (multi-cursor uses hydra); its window keeps the float groups.
+  g["hydra.nvim"] = {
+    HydraRed = { fg = p.error, bold = true },
+    HydraBlue = { fg = p.func, bold = true },
+    HydraAmaranth = { fg = t.rose, bold = true },
+    HydraTeal = { fg = p.type, bold = true },
+    HydraPink = { fg = p.keyword, bold = true },
   }
 
   -- References to the word under the cursor: a block, like the LSP's own, not the plugin's underline.
