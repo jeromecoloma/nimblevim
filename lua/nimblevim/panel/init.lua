@@ -858,7 +858,8 @@ function M.open(tab, arg)
     buffer = buf,
     callback = function()
       vim.schedule(function()
-        if P and P.win == win and vim.api.nvim_get_current_win() ~= win then
+        -- A dialog opened from the panel (ui/input.lua, ui/pick.lua) goes over it.
+        if P and P.win == win and vim.api.nvim_get_current_win() ~= win and vim.w.nimble_over ~= win then
           M.close()
         end
       end)

@@ -82,6 +82,8 @@ function M.setup(opts)
 
   in_normal_win(require("nimblevim.config.options").setup)
   require("nimblevim.config.autocmds").setup()
+  require("nimblevim.ui.input").install()
+  require("nimblevim.ui.pick").install()
 
   local modules = require("nimblevim.modules")
   local keys = require("nimblevim.keys")
