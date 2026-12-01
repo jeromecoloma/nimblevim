@@ -229,6 +229,8 @@ c = t.cell(9, 43)
 t.check("the match is marked in the line", c.char == "n" and c.fg == pal.number and c.bold, vim.inspect(c))
 c = t.cell(9, 40)
 t.check("the line number, bright on the selected row", c.char == "3" and c.fg == pal.fg_bright and c.bold, vim.inspect(c))
+c = t.cell(9, 60)
+t.check("the line's text bright on the selected row", c.char == "l" and c.fg == pal.fg_bright, vim.inspect(c))
 t.check("the path row over the preview", block_line(2) == "  README.md", block_line(2))
 t.wait(3000, function()
   return vim.api.nvim_win_get_cursor(grep.preview)[1] == 3

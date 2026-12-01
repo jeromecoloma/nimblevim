@@ -19,6 +19,8 @@ local keyrow = require("nimblevim.ui.keyrow")
 -- The backdrop's winblend: 40 shows the editor at 0.4 under #0e131c, the drawn 0.6 opacity. The
 -- same strength for every window over the editor; lazy.nvim and Mason take it as `backdrop`.
 M.blend = 40
+-- Dialogs (Rename, Code actions) are drawn on a deeper backdrop: 0.88.
+M.dialog_blend = 12
 -- Blank cells between the border and the text, each side.
 M.pad = 2
 
@@ -382,12 +384,13 @@ function M.cover(zindex)
   return c
 end
 
--- A dim layer over the whole screen at zindex, below a window at zindex + 1. Returns its window.
-function M.backdrop(zindex)
+-- A dim layer over the whole screen at zindex, below a window at zindex + 1, at winblend blend
+-- (default M.blend). Returns its window.
+function M.backdrop(zindex, blend)
   local buf = vim.api.nvim_create_buf(false, true)
   vim.bo[buf].bufhidden = "wipe"
   local win = vim.api.nvim_open_win(buf, false, vim.tbl_extend("force", M.cover(zindex or 49), { noautocmd = true }))
-  vim.wo[win].winblend = M.blend
+  vim.wo[win].winblend = blend or M.blend
   vim.wo[win].winhighlight = "Normal:NimbleBackdrop,NormalFloat:NimbleBackdrop,EndOfBuffer:NimbleBackdrop"
   return win
 end
@@ -396,6 +399,7 @@ end
 --   title_hl        group of the title (default NimbleFrameTitle)
 --   body            body lines (see Frame:set_body)
 --   backdrop        false: no dim layer (default true)
+--   dialog          true: the deeper backdrop of dialogs (M.dialog_blend)
 --   enter           true: focus the frame (default false)
 --   focusable       default: enter
 --   zindex          the frame's (default 50); the backdrop sits one below
@@ -412,26 +416,34 @@ function M.open(opts)
   self.layout = M.layout(opts, screen)
 
   if opts.backdrop ~= false then
-    self.backdrop = M.backdrop(zindex - 1)
+    self.backdrop = M.backdrop(zindex - 1, opts.dialog and M.dialog_blend or nil)
   end
   local buf = vim.api.nvim_create_buf(false, true)
   vim.bo[buf].bufhidden = "wipe"
   vim.bo[buf].filetype = opts.filetype or "nimbleframe"
   vim.b[buf].miniindentscope_disable = true
   local enter = opts.enter == true
+  local focusable = opts.focusable
+  if focusable == nil then
+    focusable = enter
+  end
   local config = vim.tbl_extend("force", self.layout.config, {
     style = "minimal",
     zindex = zindex,
-    focusable = opts.focusable == nil and enter or opts.focusable,
+    focusable = focusable,
     noautocmd = true,
   })
   self.win = vim.api.nvim_open_win(buf, enter, config)
   self.buf = buf
   vim.wo[self.win].wrap = false
+  local border = "NimbleFrameBorder"
+  if self.backdrop then
+    border = opts.dialog and "NimbleFrameBorderDeep" or "NimbleFrameBorderDim"
+  end
   vim.wo[self.win].winhighlight = table.concat({
     "Normal:NimbleFrame",
     "NormalFloat:NimbleFrame",
-    "FloatBorder:" .. (self.backdrop and "NimbleFrameBorderDim" or "NimbleFrameBorder"),
+    "FloatBorder:" .. border,
     "CursorLine:NimbleSelect",
   }, ",")
   self.wins = { self.win, self.backdrop }

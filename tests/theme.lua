@@ -94,6 +94,7 @@ for old, role in pairs(same) do
   check("palette " .. old .. " is " .. role, p[old] == p[role], p[old])
 end
 check("the backdrop seen over the editor at 0.6", p.backdrop_dim == "#121924", p.backdrop_dim)
+check("and through a dialog's at 0.88", p.backdrop_deep == "#0f151e", p.backdrop_deep)
 check("error text at 0.7", p.error_faded == "#ba5f6b", p.error_faded)
 local bad = {}
 for role, colour in pairs(p) do

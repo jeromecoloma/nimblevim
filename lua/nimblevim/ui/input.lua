@@ -96,6 +96,7 @@ function M.open(opts, on_confirm)
     keys = not bottom and keys or nil,
     at = opts.at or "cursor",
     backdrop = backdrop,
+    dialog = true,
     zindex = zindex,
     filetype = "nimbleinputframe",
     on_close = function()

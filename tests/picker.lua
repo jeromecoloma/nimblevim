@@ -82,3 +82,24 @@ for _, v in pairs(managers.lazy.icons) do
   icons[#icons + 1] = type(v) == "table" and table.concat(v) or v
 end
 check("no icons: words or nothing", not table.concat(icons):find("[\128-\255]"), table.concat(icons, "|"))
+
+-- Search text in files: the preview shows the match on its sixth row of fifteen, as drawn, where
+-- Telescope centres it.
+vim.o.columns, vim.o.lines = 150, 42
+local pbuf = vim.api.nvim_create_buf(false, true)
+local text = {}
+for i = 1, 100 do
+  text[i] = "line " .. i
+end
+vim.api.nvim_buf_set_lines(pbuf, 0, -1, false, text)
+local pwin = vim.api.nvim_open_win(pbuf, false, { relative = "editor", row = 5, col = 5, width = 60, height = 15 })
+vim.w[pwin].nimble_match_third = true
+vim.api.nvim_win_set_cursor(pwin, { 50, 0 })
+vim.api.nvim_win_call(pwin, function()
+  vim.cmd("normal! zz")
+end)
+picker.place_match(pwin)
+check("the match on the sixth row", vim.fn.line("w0", pwin) == 45, vim.fn.line("w0", pwin))
+vim.api.nvim_win_set_cursor(pwin, { 3, 0 })
+picker.place_match(pwin)
+check("near the top, the file from its first line", vim.fn.line("w0", pwin) == 1, vim.fn.line("w0", pwin))

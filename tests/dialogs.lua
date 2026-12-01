@@ -72,6 +72,11 @@ local wc = vim.api.nvim_win_get_config(field)
 check("the field text sits 2 cells into the field", wc.row == fc.row + 3 and wc.col == fc.col + 5, vim.inspect(wc))
 check("the field is on the deep background", vim.wo[field].winhighlight:find("Normal:NimbleField", 1, true) ~= nil)
 check("a backdrop dims the editor", #floats() == 3)
+local blends = vim.tbl_map(function(w)
+  return vim.wo[w].winblend
+end, floats())
+check("the dialog's deeper backdrop, as drawn", vim.list_contains(blends, require("nimblevim.ui.frame").dialog_blend), vim.inspect(blends))
+check("the border on it", vim.wo[fr].winhighlight:find("FloatBorder:NimbleFrameBorderDeep", 1, true) ~= nil, vim.wo[fr].winhighlight)
 -- Typed keys run before the pending startinsert in a script: A stands in for it.
 keys("A_total<CR>")
 vim.wait(200, function()
@@ -163,6 +168,7 @@ check(
 check("a blank row over the rule", text[7] == "  " and text[8] == string.rep("─", 50))
 check("enter apply, 1-4 pick, esc cancel", text[9]:match("^  enter apply    1%-4 pick%s+esc cancel  $") ~= nil, text[9])
 check("52 wide, 11 rows", vim.api.nvim_win_get_width(pwin) == 50 and vim.api.nvim_win_get_height(pwin) == 9)
+check("on the dialogs' deeper backdrop", vim.wo[pwin].winhighlight:find("FloatBorder:NimbleFrameBorderDeep", 1, true) ~= nil)
 local function marked()
   local m = vim.api.nvim_buf_get_extmarks(pbuf, mark.ns, 0, -1, { details = true })
   return m[1] and m[1][2] + 1
