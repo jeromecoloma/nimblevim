@@ -66,16 +66,75 @@ t.check(
     end)
   end)
 )
-t.check("no diagnostic text beside the line", vim.diagnostic.config().virtual_text == false)
-local virt = vim.iter(vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })):any(function(m)
-  return m[4].virt_text ~= nil
-end)
-t.check("no virtual text in the buffer", not virt)
-vim.api.nvim_win_set_cursor(0, { 9, 0 })
-local _, float = vim.diagnostic.open_float()
-local text = float and table.concat(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(float), 0, -1, false), "\n")
-t.check("the popup names the source", text and text:find("Lua Diagnostics", 1, true), text)
-vim.api.nvim_win_close(float, true)
+local function virt_text(row)
+  return vim.iter(vim.api.nvim_buf_get_extmarks(buf, -1, { row, 0 }, { row, -1 }, { details = true })):any(function(m)
+    return m[4].virt_text ~= nil
+  end)
+end
+local function float()
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    if vim.api.nvim_win_get_config(win).relative ~= "" then
+      return win, table.concat(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false), "\n")
+    end
+  end
+end
+-- CursorMoved, which redraws the text, does not come by itself in a headless test.
+t.keys("gg")
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
+t.check(
+  "no diagnostic text beside another line",
+  t.wait(2000, function()
+    return not virt_text(8)
+  end)
+)
+t.keys("9G")
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
+t.check(
+  "the diagnostic's text beside the cursor's line",
+  t.wait(2000, function()
+    return virt_text(8)
+  end)
+)
+t.keys("<leader>d")
+local win, text = float()
+t.check("space d: the popup names the severity and the source", text and text:find("Lua Diagnostics", 1, true), text)
+t.check("with its keys", text and text:find("]d next", 1, true) and text:find("esc close", 1, true), text)
+t.keys("<Esc>")
+t.check("Esc closes it", float() == nil)
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+t.keys("]d")
+win, text = float()
+t.check("]d opens the popup of the next diagnostic", win and vim.api.nvim_win_get_cursor(0)[1] > 1, text)
+t.keys("gg")
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
+t.check(
+  "it closes when the cursor moves",
+  t.wait(2000, function()
+    return float() == nil
+  end)
+)
+
+vim.api.nvim_win_set_cursor(0, { 5, 7 })
+t.keys("K")
+t.check(
+  "K shows the hover box",
+  t.wait(10000, function()
+    local _, hover = float()
+    return hover and hover:find("greet", 1, true)
+  end)
+)
+win = float()
+local pos = vim.api.nvim_win_get_position(win)
+t.check(
+  "under the line, its text lined up with the word",
+  pos[1] == vim.fn.screenpos(0, 5, 1).row and pos[2] + 3 == vim.fn.screenpos(0, 5, 7).col - 1,
+  vim.inspect(pos)
+)
+t.check("no fences or <?php in it", not select(2, float()):find("```", 1, true))
+t.keys("K")
+t.check("K again goes into it", vim.api.nvim_get_current_win() == win)
+t.keys("<Esc>")
+t.check("Esc closes it", float() == nil)
 
 vim.api.nvim_win_set_cursor(0, { 5, 7 })
 t.keys("gd")

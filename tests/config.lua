@@ -77,7 +77,12 @@ check(
 )
 check("backup dir under the test state dir", vim.startswith(o.backupdir, tmp), o.backupdir)
 check("autoread", o.autoread)
-check("diagnostic text beside the line off", vim.diagnostic.config().virtual_text == false)
+local vt = vim.diagnostic.config().virtual_text
+check(
+  "diagnostic text beside the cursor's line only, four cells after it",
+  type(vt) == "table" and vt.current_line == true and vt.spacing == 2 and vt.prefix == "",
+  vim.inspect(vt)
+)
 local sign = vim.diagnostic.config().signs.text
 for _, level in ipairs({ "ERROR", "WARN", "INFO", "HINT" }) do
   local text = sign[vim.diagnostic.severity[level]]

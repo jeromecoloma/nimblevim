@@ -61,30 +61,33 @@ return {
     "n",
     "<leader>d",
     function()
-      local _, win = vim.diagnostic.open_float()
-      if not win then
-        return
-      end
-      -- Esc closes the popup, from the file or from inside it, then goes back to what it was.
-      local buf = vim.api.nvim_get_current_buf()
-      local had = vim.fn.maparg("<Esc>", "n", false, true)
-      vim.keymap.set("n", "<Esc>", function()
-        pcall(vim.api.nvim_win_close, win, true)
-      end, { buffer = buf, nowait = true, desc = "Close the diagnostic popup" })
-      vim.api.nvim_create_autocmd("WinClosed", {
-        pattern = tostring(win),
-        once = true,
-        callback = function()
-          if vim.api.nvim_buf_is_valid(buf) then
-            pcall(vim.keymap.del, "n", "<Esc>", { buffer = buf })
-            if had.buffer == 1 then
-              vim.fn.mapset("n", false, had)
-            end
-          end
-        end,
-      })
+      require("nimblevim.util.lsp").diagnostic_popup()
     end,
     desc = "Show the diagnostic in a popup (Esc closes it)",
+  },
+  {
+    "n",
+    "K",
+    function()
+      require("nimblevim.util.lsp").hover()
+    end,
+    desc = "Hover docs",
+  },
+  {
+    "n",
+    "[d",
+    function()
+      require("nimblevim.util.lsp").diagnostic_jump(-1)
+    end,
+    desc = "Previous diagnostic, in its popup",
+  },
+  {
+    "n",
+    "]d",
+    function()
+      require("nimblevim.util.lsp").diagnostic_jump(1)
+    end,
+    desc = "Next diagnostic, in its popup",
   },
 
   {
@@ -109,9 +112,6 @@ return {
   { { "n", "x" }, "gra", desc = "Code action", builtin = true },
   { "n", "grn", desc = "Rename", builtin = true },
   { "n", "grt", desc = "Type definition", builtin = true },
-  { "n", "K", desc = "Hover docs", builtin = true },
-  { "n", "[d", desc = "Previous diagnostic", builtin = true },
-  { "n", "]d", desc = "Next diagnostic", builtin = true },
   { "n", "gi", desc = "Insert where you last stopped", builtin = true },
   { "n", "ga", desc = "Show the character code", builtin = true },
   { "n", "gJ", desc = "Join lines without spaces", builtin = true },

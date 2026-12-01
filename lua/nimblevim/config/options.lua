@@ -140,7 +140,9 @@ function M.setup()
 
   local severity = vim.diagnostic.severity
   vim.diagnostic.config({
-    virtual_text = false,
+    -- The problem's text after the cursor's line only, four cells after the code (the first is the
+    -- cell past the end of the line).
+    virtual_text = { current_line = true, spacing = 2, prefix = "" },
     signs = {
       text = {
         [severity.ERROR] = "",
