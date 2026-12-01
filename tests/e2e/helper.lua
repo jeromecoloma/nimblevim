@@ -377,11 +377,10 @@ function M.cell(row, col)
 end
 
 -- The border on the outer cells of rect { row, col, width, height } (0-based screen cells) as
--- ui/frame.lua draws it: each cell holds the glyph whose line lies on the side touching the
--- window, the corners are blank, the line is in fg and the cell's background is bg, the colour
--- behind the window. Then the border's background shows only outside its line, and the window's
--- fill only inside. Returns ok and, when not, the first cell that differs.
-function M.border(rect, fg, bg)
+-- ui/frame.lua draws it: the rounded glyphs (rows in joins end a rule: ├ and ┤), the line in fg and
+-- every cell's background the window's fill, so nothing of another colour shows between the line
+-- and the fill. Returns ok and, when not, the first cell that differs.
+function M.border(rect, fg, fill, joins)
   local b = require("nimblevim.ui.frame").border
   local r0, c0 = rect.row, rect.col
   local r1, c1 = r0 + rect.height - 1, c0 + rect.width - 1
@@ -391,13 +390,14 @@ function M.border(rect, fg, bg)
     want[#want + 1] = { r1, col, col == c0 and b[7] or col == c1 and b[5] or b[6] }
   end
   for row = r0 + 1, r1 - 1 do
-    want[#want + 1] = { row, c0, b[8] }
-    want[#want + 1] = { row, c1, b[4] }
+    local join = joins and vim.list_contains(joins, row)
+    want[#want + 1] = { row, c0, join and "├" or b[8] }
+    want[#want + 1] = { row, c1, join and "┤" or b[4] }
   end
   for _, w in ipairs(want) do
     local c = M.cell(w[1], w[2])
-    if not c or c.char ~= w[3] or c.bg ~= bg or (w[3] ~= " " and c.fg ~= fg) then
-      return false, vim.inspect({ row = w[1], col = w[2], want = { w[3], fg, bg }, got = c })
+    if not c or c.char ~= w[3] or c.bg ~= fill or c.fg ~= fg then
+      return false, vim.inspect({ row = w[1], col = w[2], want = { w[3], fg, fill }, got = c })
     end
   end
   return true

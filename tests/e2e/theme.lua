@@ -112,14 +112,12 @@ t.check(
 )
 t.check("BufferlineInactive is defined for the tabs", hex(hl("BufferlineInactive").bg) == c.bg_dark)
 t.check("the panel keeps its colours", hl("NimblePanelKey").fg ~= nil, vim.inspect(hl("NimblePanelKey")))
-local editor = hex(hl("Normal").bg)
-local ok_border, bad_border = t.border(t.outer(panel.info().frame), c.border_highlight, editor)
-t.check("the panel's border is tokyonight's line on the editor behind it", ok_border, bad_border)
-t.check(
-  "a frame's border on the editor seen through the backdrop",
-  hex(hl("NimbleFrameBorderDim").bg) == util.blend(c.bg_float, 0.6, c.bg) and hex(hl("NimbleFrameBorder").bg) == editor,
-  vim.inspect(hl("NimbleFrameBorderDim"))
-)
+local fill = hex(hl("NormalFloat").bg)
+local box, L = t.outer(panel.info().frame), panel.info().layout
+local joins = { box.row + 1 + L.top_rule, box.row + 1 + L.bottom_rule }
+local ok_border, bad_border = t.border(box, hex(hl("FloatBorder").fg), fill, joins)
+t.check("the panel's border is tokyonight's, on the panel's fill", ok_border, bad_border)
+t.check("a frame's border on the frame's fill", hex(hl("NimbleFrameBorder").bg) == hex(hl("NimbleFrame").bg))
 t.keys("q")
 
 local second = next_start("tokyonight")

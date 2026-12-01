@@ -209,9 +209,7 @@ function M.groups(p)
     -- Nimble Vim's own, shared by its windows; M.links gives each one under another scheme.
     NimbleBackdrop = { bg = p.backdrop },
     NimbleFrame = { fg = p.fg, bg = p.bg_raised },
-    NimbleFrameBorder = { fg = p.border, bg = p.bg },
-    NimbleFrameBorderDim = { fg = p.border, bg = p.backdrop_dim },
-    NimbleFrameBorderDeep = { fg = p.border, bg = p.backdrop_deep },
+    NimbleFrameBorder = { fg = p.border, bg = p.bg_raised },
     NimbleFrameTitle = { fg = p.fg_bright, bg = p.bg_raised, bold = true },
     NimbleFrameCount = { fg = p.muted, bg = p.bg_raised },
     NimbleFrameText = { fg = p.fg_bright, bg = p.bg_raised },
@@ -240,7 +238,7 @@ function M.groups(p)
 
     -- The Nimble panel; panel/ui.lua links each one under another scheme.
     NimblePanelNormal = { fg = p.fg, bg = p.bg_raised },
-    NimblePanelBorder = { fg = p.border, bg = p.bg },
+    NimblePanelBorder = { fg = p.border, bg = p.bg_raised },
     NimblePanelRule = { fg = p.rule },
     NimblePanelBackdrop = { bg = p.bg },
     NimblePanelTitle = { fg = p.fg_bright, bold = true },
@@ -482,8 +480,6 @@ M.links = {
   NimbleBackdrop = "NormalFloat",
   NimbleFrame = "NormalFloat",
   NimbleFrameBorder = "FloatBorder",
-  NimbleFrameBorderDim = "FloatBorder",
-  NimbleFrameBorderDeep = "FloatBorder",
   NimbleFrameTitle = "FloatTitle",
   NimbleFrameCount = "FloatFooter",
   NimbleFrameText = "NormalFloat",
