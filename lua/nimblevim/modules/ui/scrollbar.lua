@@ -10,7 +10,7 @@ return {
         lazy = false,
         opts = {
           exclude = {
-            filetypes = { ["neo-tree"] = true, nimblestart = true, Outline = true, trouble = true },
+            filetypes = { ["neo-tree"] = true, nimblestart = true, Outline = true, trouble = true, fugitive = true },
           },
           -- The cursor mark is blank and loses to every other mark.
           marks = { Cursor = { text = " ", priority = 99 } },

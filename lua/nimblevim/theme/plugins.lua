@@ -227,6 +227,24 @@ function M.by_plugin(p)
     TroubleNimbleSelected = { fg = p.fg_bright },
   }
 
+  -- Git status: muted labels and counts, bright headings and refs, the status letters as changes.
+  g["vim-fugitive"] = {
+    fugitiveHeader = { fg = p.muted },
+    fugitiveHelpHeader = "fugitiveHeader",
+    fugitiveHelpTag = { fg = p.type, bold = true },
+    fugitiveSymbolicRef = { fg = p.fg_bright },
+    fugitiveHash = { fg = p.fg_bright },
+    fugitiveHeading = { fg = p.fg_bright, bold = true },
+    fugitiveUntrackedHeading = "fugitiveHeading",
+    fugitiveUnstagedHeading = "fugitiveHeading",
+    fugitiveStagedHeading = "fugitiveHeading",
+    fugitiveCount = { fg = p.muted },
+    fugitiveModifier = { fg = p.git_change },
+    fugitiveUntrackedModifier = { fg = p.git_add },
+    fugitiveUnstagedModifier = "fugitiveModifier",
+    fugitiveStagedModifier = "fugitiveModifier",
+    FugitiveNimbleSelected = { fg = p.fg_bright },
+  }
 
   g["neotest"] = {
     NeotestPassed = { fg = p.ok },
