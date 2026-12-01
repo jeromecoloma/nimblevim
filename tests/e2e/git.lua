@@ -85,17 +85,162 @@ local function close_floats()
   end
 end
 
+-- The change preview: Nimble's own window under the line, "Change n of m" and the lines it covers,
+-- the removed and added lines on their tints, and the keys under a rule. ]h and [h move it along.
+local function preview()
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    local b = vim.api.nvim_win_get_buf(win)
+    if vim.api.nvim_win_get_config(win).relative ~= "" and vim.bo[b].filetype == "nimbleframe" then
+      return win, vim.api.nvim_buf_get_lines(b, 0, -1, false)
+    end
+  end
+end
+local function preview_text()
+  local _, lines = preview()
+  return lines and table.concat(lines, "\n")
+end
+local function line_hl(win, row)
+  local b = vim.api.nvim_win_get_buf(win)
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(b, -1, { row, 0 }, { row, -1 }, { details = true })) do
+    if m[4].hl_eol and m[4].hl_group then
+      return m[4].hl_group
+    end
+  end
+end
+
 vim.api.nvim_win_set_cursor(0, { 4, 0 })
 t.keys("gp")
 t.check(
   "gp previews the change",
   t.wait(5000, function()
-    local text = float_text()
-    return text and text:find("-four", 1, true) and text:find("+FOUR", 1, true)
+    local text = preview_text()
+    return text and text:find("- four", 1, true) and text:find("+ FOUR", 1, true)
   end),
   float_text()
 )
+local pwin, plines = preview()
+t.check("the preview's header", plines[1]:match("^  Change 1 of 1%s+line 4$") ~= nil, plines[1])
+t.check("then a blank row and the lines", plines[2] == "" and plines[3] == "  - four" and plines[4] == "  + FOUR")
+t.check("the removed line on the delete tint", line_hl(pwin, 2) == "NimbleHunkDelete", line_hl(pwin, 2))
+t.check("the added line on the add tint", line_hl(pwin, 3) == "NimbleHunkAdd", line_hl(pwin, 3))
+t.check(
+  "the tints are the drawn ones",
+  t.hex("NimbleHunkDelete", "bg") == "#3a2530"
+    and t.hex("NimbleHunkDelete") == "#ff7a85"
+    and t.hex("NimbleHunkAdd", "bg") == "#24382e"
+    and t.hex("NimbleHunkAdd") == "#8fd694"
+)
+t.check(
+  "a rule and the keys at the bottom",
+  plines[5]:gsub("─", "") == "" and plines[6]:match("^  %]h next change    %[h previous%s+gb blame this line  $"),
+  plines[6]
+)
+local pcfg = vim.api.nvim_win_get_config(pwin)
+local crow = vim.fn.screenpos(main, 4, 1)
+t.check("the preview opens under the line", pcfg.row == crow.row, vim.inspect({ pcfg.row, crow.row }))
+t.check("its signs line up with the code", pcfg.col + 1 + 2 == crow.col - 1, vim.inspect({ pcfg.col, crow.col }))
+t.check("and focus stays in the file", vim.api.nvim_get_current_win() == main)
+t.keys("gp")
+t.check("gp again goes into it", vim.api.nvim_get_current_win() == pwin)
+t.keys("<Esc>")
+t.check(
+  "Esc closes it",
+  t.wait(2000, function()
+    return preview() == nil
+  end)
+)
+vim.api.nvim_set_current_win(main)
+
+vim.api.nvim_buf_set_lines(buf, 5, 6, false, { "SIX" })
+t.check(
+  "a second change",
+  t.wait(10000, function()
+    return #require("gitsigns").get_hunks(buf) == 2
+  end)
+)
+vim.api.nvim_win_set_cursor(0, { 4, 0 })
+t.keys("gp")
+t.check(
+  "the preview counts both changes",
+  t.wait(5000, function()
+    return (preview_text() or ""):find("Change 1 of 2", 1, true)
+  end),
+  preview_text()
+)
+t.keys("]h")
+t.check(
+  "]h with the preview open moves it to the next change",
+  t.wait(5000, function()
+    local text = preview_text() or ""
+    return vim.api.nvim_win_get_cursor(main)[1] == 6
+      and text:find("Change 2 of 2", 1, true)
+      and text:find("+ SIX", 1, true)
+  end),
+  preview_text()
+)
+t.keys("gp")
+t.keys("[h")
+t.check(
+  "[h from inside it moves it back",
+  t.wait(5000, function()
+    return vim.api.nvim_win_get_cursor(main)[1] == 4 and (preview_text() or ""):find("Change 1 of 2", 1, true)
+  end),
+  preview_text()
+)
+t.check("and focus is back in the file", vim.api.nvim_get_current_win() == main)
+t.keys("j")
+-- CursorMoved does not come by itself in a headless test.
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
+t.check(
+  "moving the cursor closes it",
+  t.wait(2000, function()
+    return preview() == nil
+  end)
+)
+t.keys("]h")
+t.check(
+  "]h without the preview opens none",
+  t.wait(5000, function()
+    return vim.api.nvim_win_get_cursor(main)[1] == 6
+  end) and preview() == nil
+)
+vim.api.nvim_buf_set_lines(buf, 5, 6, false, { "six" })
 close_floats()
+
+-- Who changed the cursor's line, after it, in muted italics.
+local function blame()
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })) do
+    local vt = m[4].virt_text
+    if vt and m[4].virt_text_pos == "eol" and vt[1][2] == "GitSignsCurrentLineBlame" then
+      return m[2] + 1, vt[1][1]
+    end
+  end
+end
+vim.api.nvim_win_set_cursor(0, { 4, 0 })
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
+t.check(
+  "an uncommitted line says so",
+  t.wait(5000, function()
+    local row, text = blame()
+    return row == 4 and text == "    you, not committed yet"
+  end),
+  vim.inspect({ blame() })
+)
+t.check(
+  "in muted italics",
+  t.hex("GitSignsCurrentLineBlame") == "#8c99ae"
+    and vim.api.nvim_get_hl(0, { name = "GitSignsCurrentLineBlame", link = false }).italic
+)
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
+t.check(
+  "a committed line names who and when",
+  t.wait(5000, function()
+    local row, text = blame()
+    return row == 2 and text:find("^    Nimble Test, .+ %- first$") ~= nil
+  end),
+  vim.inspect({ blame() })
+)
 
 vim.api.nvim_win_set_cursor(0, { 2, 0 })
 t.keys("gb")

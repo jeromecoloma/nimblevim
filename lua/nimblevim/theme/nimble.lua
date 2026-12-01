@@ -134,6 +134,9 @@ function M.groups(p)
     diffAdded = "Added",
     diffChanged = "Changed",
     diffRemoved = "Removed",
+    -- The git change preview's removed and added lines.
+    NimbleHunkAdd = { fg = p.git_add, bg = p.add_bg },
+    NimbleHunkDelete = { fg = p.git_delete, bg = p.delete_bg },
     diffFile = { fg = p.func, bold = true },
     diffOldFile = { fg = p.git_delete },
     diffNewFile = { fg = p.git_add },
@@ -441,6 +444,8 @@ end
 -- before the scheme's own colours: a default link given to a group that already has colours is lost.
 M.links = {
   NimbleGutterNrNC = "LineNr",
+  NimbleHunkAdd = "DiffAdd",
+  NimbleHunkDelete = "DiffDelete",
   NimbleSearchCount = "Comment",
   NimbleBar = "TabLineFill",
   NimbleBarModeNormal = "Search",

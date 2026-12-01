@@ -1,0 +1,246 @@
+-- The command line's look on top of noice.nvim (modules/ui/messages.lua):
+--   - the ":", "/" or "?" on the bottom row in the key colour, the text after it plain (noice puts
+--     a space after an icon, so the character itself is coloured, not given as an icon)
+--   - the completion list above the command line: a frame with the items lined up with the word
+--     being completed, the selected row marked, and "tab next   enter run" under a rule
+--   - the message box at the top right: a bold title row ("Nimble Vim", a notification's title,
+--     Error, Warning) over the message
+local M = {}
+
+local keyrow = require("nimblevim.ui.keyrow")
+local mark = require("nimblevim.ui.mark")
+
+M.ns = vim.api.nvim_create_namespace("nimblevim.cmdline")
+
+-- The command line's buffer: noice keeps it in ui.cmdline.position while it is shown.
+local function cmdline_buf()
+  local cmdline = package.loaded["noice.ui.cmdline"]
+  local pos = cmdline and cmdline.position
+  return pos and pos.buf
+end
+
+local FIRST = { [":"] = true, ["/"] = true, ["?"] = true, ["="] = true }
+
+-- The byte of the ":", "/" or "?" on the command line's row, if it shows one.
+function M.key_col(buf)
+  if not buf or buf ~= cmdline_buf() then
+    return
+  end
+  local line = vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] or ""
+  local col = #line:match("^ *")
+  if FIRST[line:sub(col + 1, col + 1)] then
+    return col
+  end
+end
+
+local function draw_first(_, _, buf)
+  local col = M.key_col(buf)
+  if col then
+    pcall(vim.api.nvim_buf_set_extmark, buf, M.ns, 0, col, {
+      end_col = col + 1,
+      hl_group = "NimbleKey",
+      ephemeral = true,
+      priority = 5000,
+    })
+  end
+  return false
+end
+
+-- The completion list, as a noice popupmenu backend for the command line. Insert mode's list
+-- (Vim's own completion, when nvim-cmp does not have it) stays with noice's nui backend.
+local MAX = 10
+local KEYS = { { "<Tab>", "next" }, { "<CR>", "run" } }
+local GAP = 3
+local PAD = 2
+-- Cells right of the longest item, so the frame is as wide as drawn.
+local SLACK = 4
+
+local pum = { win = nil, buf = nil, top = 0 }
+local pum_ns = vim.api.nvim_create_namespace("nimblevim.cmdline.pum")
+
+local function nui()
+  return require("noice.ui.popupmenu.nui")
+end
+
+local function close()
+  if pum.win and vim.api.nvim_win_is_valid(pum.win) then
+    pcall(vim.api.nvim_win_close, pum.win, true)
+  end
+  pum.win = nil
+end
+
+local function label(item)
+  return ((item.abbr or item.word or ""):gsub("[\n\r]+", " "))
+end
+
+-- Where the list goes: its outer row, col, and the rows it may take.
+local function geometry(state, inner_w, rows)
+  local pos = require("noice.api").get_cmdline_position()
+  local row = vim.o.lines - 1
+  local col = 0
+  -- noice's column is the cell of the ":" (or "/"); the command starts one cell after it.
+  if pos then
+    row = pos.screenpos.row - 1
+    col = pos.screenpos.col + 1
+  end
+  local typed = vim.fn.getcmdline():sub(1, state.col)
+  local word = col + vim.api.nvim_strwidth(typed)
+  local outer_h = rows + 4
+  local top
+  if row >= vim.o.lines - 1 or row - outer_h >= 0 then
+    top = math.max(0, row - outer_h)
+    rows = math.min(rows, row - 4)
+  else
+    top = row + 1
+    rows = math.min(rows, vim.o.lines - top - 4)
+  end
+  local left = math.max(0, math.min(word - PAD - 1, vim.o.columns - inner_w - 2))
+  return top, left, rows
+end
+
+local function render(state)
+  local items = state.items or {}
+  if #items == 0 then
+    return close()
+  end
+  local widest = 0
+  for _, item in ipairs(items) do
+    widest = math.max(widest, vim.api.nvim_strwidth(label(item)))
+  end
+  local inner_w = math.max(PAD + widest + SLACK, keyrow.width(KEYS, { pad = PAD, gap = GAP }))
+  inner_w = math.min(inner_w, vim.o.columns - 2)
+  local top, left, rows = geometry(state, inner_w, math.min(#items, MAX))
+  if rows < 1 then
+    return close()
+  end
+
+  local sel = state.selected or -1
+  if sel >= 0 then
+    if sel < pum.top then
+      pum.top = sel
+    elseif sel >= pum.top + rows then
+      pum.top = sel - rows + 1
+    end
+  end
+  pum.top = math.max(0, math.min(pum.top, #items - rows))
+
+  if not (pum.buf and vim.api.nvim_buf_is_valid(pum.buf)) then
+    pum.buf = vim.api.nvim_create_buf(false, true)
+    vim.bo[pum.buf].bufhidden = "hide"
+  end
+  local buf = pum.buf
+  local lines = {}
+  for i = 1, rows do
+    lines[i] = string.rep(" ", PAD) .. label(items[pum.top + i])
+  end
+  local keys, hls = keyrow.line(KEYS, inner_w, { pad = PAD, gap = GAP })
+  lines[#lines + 1] = string.rep("─", inner_w)
+  lines[#lines + 1] = keys
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  vim.api.nvim_buf_clear_namespace(buf, pum_ns, 0, -1)
+  vim.api.nvim_buf_set_extmark(buf, pum_ns, rows, 0, { end_row = rows + 1, hl_group = "NimbleRule" })
+  for _, h in ipairs(hls) do
+    vim.api.nvim_buf_set_extmark(buf, pum_ns, rows + 1, h[1], { end_col = h[2], hl_group = h[3] })
+  end
+  if sel >= 0 then
+    mark.set(buf, sel - pum.top)
+  else
+    mark.clear(buf)
+  end
+
+  local config = {
+    relative = "editor",
+    row = top,
+    col = left,
+    width = inner_w,
+    height = rows + 2,
+  }
+  if pum.win and vim.api.nvim_win_is_valid(pum.win) then
+    vim.api.nvim_win_set_config(pum.win, config)
+  else
+    config.style = "minimal"
+    config.border = "rounded"
+    config.focusable = false
+    config.noautocmd = true
+    config.zindex = 250
+    pum.win = vim.api.nvim_open_win(buf, false, config)
+    vim.wo[pum.win].winhighlight = "Normal:NimbleFrame,NormalFloat:NimbleFrame,FloatBorder:NimbleFrameBorder"
+    vim.wo[pum.win].wrap = false
+  end
+  local util = require("noice.util")
+  if util.is_blocking() then
+    util.redraw()
+  end
+end
+
+M.popupmenu = {
+  setup = function() end,
+  on_show = function(state)
+    if state.grid ~= -1 then
+      close()
+      return nui().on_show(state)
+    end
+    nui().on_hide()
+    pum.top = 0
+    render(state)
+  end,
+  on_select = function(state)
+    if state.grid ~= -1 then
+      return nui().on_select(state)
+    end
+    render(state)
+  end,
+  on_hide = function()
+    close()
+    nui().on_hide()
+  end,
+}
+
+-- For tests: the list's window and buffer while it shows.
+function M.popupmenu_win()
+  return pum.win and vim.api.nvim_win_is_valid(pum.win) and pum.win or nil, pum.buf
+end
+
+-- The message box's title: "Nimble Vim" for our own messages (taken off the text), a
+-- notification's title, or Error and Warning.
+function M.title(message)
+  local text = message:content()
+  if vim.startswith(text, "Nimble Vim: ") then
+    return "Nimble Vim", "NimbleFrameTitle", text:sub(#"Nimble Vim: " + 1)
+  end
+  local title = message.opts and message.opts.title
+  if type(title) == "string" and title ~= "" then
+    return title, "NimbleFrameTitle"
+  end
+  if message.level == "error" then
+    return "Error", "NimbleFrameError"
+  elseif message.level == "warn" then
+    return "Warning", "NimbleFrameWarn"
+  end
+end
+
+local function format_message(message, _, input)
+  local title, hl, rest = M.title(input)
+  if title then
+    message:append(title, hl)
+    message:newline()
+  end
+  if rest then
+    message:append(rest)
+  else
+    message:append(input)
+  end
+end
+
+-- Run when noice is set up (its own setup finishes later, on the event loop): noice picks the
+-- popupmenu backend at the first list it shows.
+function M.setup()
+  vim.api.nvim_set_decoration_provider(M.ns, { on_win = draw_first })
+  require("noice.text.format.formatters").nimble_message = format_message
+  local popupmenu = require("noice.ui.popupmenu")
+  popupmenu.setup = function()
+    popupmenu.backend = M.popupmenu
+  end
+end
+
+return M

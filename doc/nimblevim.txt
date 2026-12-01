@@ -274,6 +274,12 @@ docked at the right lists all its keys while it is open. The main ones:
   d          delete it
   Esc        leave the menu; after typing, the first Esc goes back to it
 
+                                                     *nimblevim-git-signs*
+The cursor's line says who last changed it, after its end. `gp` opens the
+change under the cursor in a window under the line; while it is open, `]h`
+and `[h` move it to the next or previous change, and `gp` again goes into
+it.
+
                                                      *nimblevim-git-stage*
 git.signs has no key to stage or throw away one change. Put the cursor in
 the change and run `:Gitsigns stage_hunk` (again to unstage it) or
