@@ -153,7 +153,7 @@ t.check("3 opens the third file", vim.fn.expand("%:t") == "README.md", vim.fn.ex
 -- A smaller screen lays it out again.
 vim.cmd("NimbleStart")
 buf = vim.api.nvim_get_current_buf()
-vim.o.lines = 20
+vim.o.lines = 19
 t.check(
   "resized: laid out again, the leaf gone",
   t.wait(2000, function()
@@ -174,11 +174,9 @@ local term = t.wait(5000, function()
   end)
 end)
 t.check("t opens the terminal", term)
-for _, b in ipairs(vim.api.nvim_list_bufs()) do
-  if vim.api.nvim_buf_is_valid(b) and vim.bo[b].buftype == "terminal" then
-    vim.api.nvim_buf_delete(b, { force = true })
-  end
-end
+local shell = require("nimblevim.util.terminal").buf()
+require("nimblevim.util.terminal").hide()
+vim.fn.jobstop(vim.b[shell].terminal_job_id)
 t.wait(1000, function()
   return vim.bo.filetype == "nimblestart"
 end)
