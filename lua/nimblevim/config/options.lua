@@ -57,20 +57,55 @@ local function clipboard_tool()
   return false
 end
 
--- The number column: as Neovim draws it, but the current line's number lines up on the right with
--- the others and takes CursorLineNr.
+-- The change mark of a line from gitsigns' sign extmarks, the unstaged change first. The column
+-- draws it itself, so 'signcolumn' stays off and the gutter keeps its width.
+local sign_ns = {}
+local function change_mark(buf, lnum)
+  for _, name in ipairs({ "gitsigns_signs_", "gitsigns_signs_staged" }) do
+    sign_ns[name] = sign_ns[name] or vim.api.nvim_get_namespaces()[name]
+    local ns = sign_ns[name]
+    if ns then
+      local marks = vim.api.nvim_buf_get_extmarks(buf, ns, { lnum - 1, 0 }, { lnum - 1, -1 }, { details = true })
+      for _, m in ipairs(marks) do
+        local text = m[4].sign_text
+        if text and text:match("%S") then
+          return vim.fn.strcharpart(vim.trim(text), 0, 1), m[4].sign_hl_group
+        end
+      end
+    end
+  end
+end
+
+-- The gutter, 10 cells: the number right-aligned in 6, a space, the change mark, 2 spaces. The
+-- cursor line shows its own number; in the current window it is the leaf number on the band. A
+-- group with no background takes the band from CursorLineNr, the base of the cursor line.
 function M.statuscolumn()
   local win = vim.g.statusline_winid
   local wo = vim.wo[win]
-  if not (wo.number or wo.relativenumber) or vim.v.virtnum ~= 0 then
+  if not (wo.number or wo.relativenumber) then
     return "%C%s"
   end
-  local lnum, rel = vim.v.lnum, vim.v.relnum
-  if rel == 0 then
-    return "%C%s%=%#CursorLineNr#" .. (wo.number and lnum or 0) .. " "
+  if vim.v.virtnum ~= 0 then
+    return ""
   end
-  local hl = lnum < vim.api.nvim_win_get_cursor(win)[1] and "LineNrAbove" or "LineNrBelow"
-  return "%C%s%=%#" .. hl .. "#" .. (wo.relativenumber and rel or lnum) .. " "
+  local lnum, rel = vim.v.lnum, vim.v.relnum
+  local num, hl
+  if rel == 0 then
+    num = wo.number and lnum or 0
+    if not wo.cursorline then
+      hl = "LineNr"
+    elseif win == vim.api.nvim_get_current_win() then
+      hl = "CursorLineNr"
+    else
+      hl = "NimbleGutterNrNC"
+    end
+  else
+    num = wo.relativenumber and rel or lnum
+    hl = lnum < vim.api.nvim_win_get_cursor(win)[1] and "LineNrAbove" or "LineNrBelow"
+  end
+  local mark, mark_hl = change_mark(vim.api.nvim_win_get_buf(win), lnum)
+  mark = mark and ("%#" .. mark_hl .. "#" .. mark:gsub("%%", "%%%%") .. "%#" .. hl .. "#") or " "
+  return ("%%#%s#%6d %s  "):format(hl, num, mark)
 end
 
 function M.setup()
@@ -109,7 +144,17 @@ function M.setup()
 
   opt.list = true
   opt.listchars = { tab = "▸ ", trail = "·" }
-  opt.fillchars:append({ eob = " " })
+  -- A blank band of the bar colour between windows (WinSeparator), junctions included.
+  opt.fillchars:append({
+    eob = " ",
+    vert = " ",
+    horiz = " ",
+    horizup = " ",
+    horizdown = " ",
+    vertleft = " ",
+    vertright = " ",
+    verthoriz = " ",
+  })
   opt.mouse = "a"
   opt.mousemoveevent = true
   opt.splitbelow = true
@@ -129,7 +174,8 @@ function M.setup()
   opt.shortmess:append({ I = true })
   opt.wildmode = "longest:full,full"
   opt.completeopt = "menuone,longest,preview"
-  opt.signcolumn = "yes:2"
+  -- The change mark is drawn by the gutter (statuscolumn).
+  opt.signcolumn = "no"
   opt.showmode = false
   opt.redrawtime = 10000
   opt.exrc = true
@@ -137,6 +183,7 @@ function M.setup()
   opt.laststatus = 3
 
   require("nimblevim.theme").setup()
+  require("nimblevim.ui.band").setup()
 
   local severity = vim.diagnostic.severity
   vim.diagnostic.config({

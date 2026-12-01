@@ -40,10 +40,14 @@ t.check(
   "a change marker sits on the changed line",
   t.wait(5000, function()
     local s = signs()
-    return #s == 1 and s[1].row == 4 and s[1].text == "│"
+    return #s == 1 and s[1].row == 4 and s[1].text == "▎"
   end),
   vim.inspect(signs())
 )
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+local gutter = t.gutter(4)
+t.check("the gutter draws it after the number", gutter.text == "     3 ▎  ", ("%q"):format(gutter.text))
+t.check("in the change colour", gutter.at(7) == "GitSignsChange", gutter.at(7))
 
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
 t.keys("]h")

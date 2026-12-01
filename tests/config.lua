@@ -34,11 +34,13 @@ else
 end
 check("relative numbers", o.number and o.relativenumber)
 do
-  -- The number column as drawn for one line: its text and the highlight of its last part.
-  local function column(lnum)
-    local got =
-      vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = lnum, highlights = true, winid = 0 })
-    return got.str, got.highlights[#got.highlights].group
+  -- The gutter as drawn for one line: its text and the group of the number.
+  local function column(lnum, win)
+    local got = vim.api.nvim_eval_statusline(
+      vim.wo[win or 0].statuscolumn,
+      { use_statuscol_lnum = lnum, highlights = true, winid = win or 0 }
+    )
+    return got.str, got.highlights[1] and got.highlights[1].group
   end
   local buf = vim.api.nvim_get_current_buf()
   local before = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
@@ -47,27 +49,63 @@ do
   local cur, cur_hl = column(5)
   local above, above_hl = column(3)
   local below, below_hl = column(104)
-  check("the current line shows its own number", cur:match("(%d+) $") == "5", cur)
+  check("10 cells: number in 6, a space, the change mark, 2 spaces", cur == "     5    ", ("%q"):format(cur))
+  check("the current line shows its own number", cur:match("^%s*(%d+) ") == "5", cur)
   check(
     "lined up on the right with the others",
-    #cur == #above and #cur == #below and above:match("(%d+) $") == "2",
-    above
+    #cur == #above and #cur == #below and above == "     2    ",
+    ("%q"):format(above)
   )
   check("and stands out", cur_hl == "CursorLineNr", cur_hl)
   check("the current line has its band", o.cursorline)
   check("synchronized redraw is off inside tmux only", o.termsync == (vim.env.TMUX == nil), o.termsync)
   check(
     "the others count from it",
-    below:match("(%d+) $") == "99" and above_hl == "LineNrAbove" and below_hl == "LineNrBelow",
+    below:match("^%s*(%d+) ") == "99" and above_hl == "LineNrAbove" and below_hl == "LineNrBelow",
     below
   )
+  check("no sign column: the gutter draws the change mark", o.signcolumn == "no", o.signcolumn)
+
+  -- A change mark from gitsigns' sign extmarks, after the number.
+  local ns = vim.api.nvim_create_namespace("gitsigns_signs_")
+  vim.api.nvim_buf_set_extmark(buf, ns, 5, 0, { sign_text = "▎", sign_hl_group = "Added" })
+  local marked = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = 6, highlights = true, winid = 0 })
+  local marked_hl
+  for _, h in ipairs(marked.highlights) do
+    if h.start == #"     1 " then
+      marked_hl = h.group
+    end
+  end
+  check("the change mark after the number", marked.str == "     1 ▎  ", ("%q"):format(marked.str))
+  check("in the colour of its kind", marked_hl == "Added", marked_hl)
+  vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+
+  -- Two windows: the band and the leaf number in the current one only.
+  vim.cmd("vsplit")
+  vim.cmd("wincmd l")
+  local right = vim.api.nvim_get_current_win()
+  vim.cmd("wincmd h")
+  local left = vim.api.nvim_get_current_win()
+  check("band in the current window", vim.wo[left].cursorline)
+  check("no band in the other", not vim.wo[right].cursorline)
+  local _, other_hl = column(5, right)
+  check("the other window's cursor line number is plain", other_hl == "LineNr", other_hl)
+  check("the band stays global", vim.go.cursorline)
+  vim.cmd("wincmd l")
+  check("the band follows the cursor", vim.wo[right].cursorline and not vim.wo[left].cursorline)
+  vim.api.nvim_set_option_value("cursorline", true, { scope = "local", win = left })
+  local _, nc_hl = column(5, left)
+  check("a band left in a window that is not current: no leaf number", nc_hl == "NimbleGutterNrNC", nc_hl)
+  vim.cmd("only")
+
   vim.wo.relativenumber = false
-  check("without relative numbers: plain line numbers", (column(104)):match("(%d+) $") == "104")
+  check("without relative numbers: plain line numbers", (column(104)):match("^%s*(%d+) ") == "104")
   vim.wo.number = false
   check("with numbers off the column is only signs", not (column(5)):find("%d"), (column(5)))
   vim.wo.number, vim.wo.relativenumber = true, true
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, before)
 end
+check("blank band between windows", vim.opt.fillchars:get().vert == " " and vim.opt.fillchars:get().horiz == " ")
 check("hidden command line", o.cmdheight == 0)
 check("persistent undo", o.undofile and o.undodir == vim.fn.stdpath("state") .. "/undo//", o.undodir)
 check(
