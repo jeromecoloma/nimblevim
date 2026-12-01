@@ -57,13 +57,107 @@ t.check("[b shows the previous buffer", current() == "one", current())
 t.keys("[b")
 t.check("[b wraps to the last buffer", current() == "three", current())
 
+-- The switcher: after ]b or [b a small window at the bottom left of the editor window names the open
+-- files in the top bar's order, the current one selected, folders muted and names in text colour.
+local p = require("nimblevim.theme.palette")
+local switcher = require("nimblevim.util.buffers")
+vim.cmd.cd(vim.fn.fnameescape(vim.fs.dirname(dir)))
+t.keys("<leader>1")
+t.keys("]b")
+local sw = switcher.switcher_frame()
+t.check("]b shows the switcher", sw ~= nil)
+local rows = vim.api.nvim_buf_get_lines(sw.buf, 0, -1, false)
+t.check(
+  "it names the files, folder first",
+  vim.deep_equal(rows, { "  buffers/one.txt", "  buffers/two.txt", "  buffers/three.txt" }),
+  vim.inspect(rows)
+)
+local icons = vim.iter(rows):any(function(line)
+  return vim.iter(vim.fn.str2list(line)):any(function(c)
+    return c >= 0xE000 and c <= 0xF8FF or c >= 0xF0000
+  end)
+end)
+t.check("with no icons", not icons)
+t.check(
+  "not focusable, and the file keeps the cursor",
+  not vim.api.nvim_win_get_config(sw.win).focusable and vim.api.nvim_get_current_win() ~= sw.win
+)
+local info = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1]
+local last = info.winrow - 1 + info.winbar + info.height - 1
+-- The frame's outer top left, its border included.
+local top, left = unpack(vim.api.nvim_win_get_position(sw.win))
+t.check(
+  "at the window's bottom left, its last row free",
+  left == info.wincol - 1 and top + #rows + 1 == last - 1,
+  vim.inspect({ top = top, left = left, last = last })
+)
+local outer = vim.api.nvim_win_get_width(sw.win) + 2
+t.check("36 cells wide with its border", outer == 36, outer)
+local corner = t.cell(top, left)
+t.check("a rounded border", corner.char == "╭" and corner.fg == p.border, vim.inspect(corner))
+local bar = t.cell(top + 2, left + 1)
+t.check(
+  "the current file has the leaf bar",
+  bar.char == "▎" and bar.fg == p.leaf and bar.bg == p.selection,
+  vim.inspect(bar)
+)
+local dir_cur, name_cur = t.cell(top + 2, left + 3), t.cell(top + 2, left + 11)
+t.check(
+  "its folder bright, not bold, on the selection",
+  dir_cur.char == "b"
+    and dir_cur.fg == p.fg_bright
+    and dir_cur.bg == p.selection
+    -- nocombine drops the row's bold (the helper does not model it)
+    and dir_cur.groups[#dir_cur.groups] == "NimbleSwitcherDirCurrent"
+    and vim.api.nvim_get_hl(0, { name = "NimbleSwitcherDirCurrent" }).nocombine
+    and not vim.api.nvim_get_hl(0, { name = "NimbleSwitcherDirCurrent" }).bold,
+  vim.inspect(dir_cur)
+)
+t.check(
+  "its name bright and bold",
+  name_cur.char == "t" and name_cur.fg == p.fg_bright and name_cur.bold,
+  vim.inspect(name_cur)
+)
+local dir_other, name_other = t.cell(top + 1, left + 3), t.cell(top + 1, left + 11)
+t.check("other folders muted", dir_other.fg == p.muted and dir_other.bg == p.bg_raised, vim.inspect(dir_other))
+t.check(
+  "other names in text colour",
+  name_other.char == "o" and name_other.fg == p.fg and not name_other.bold,
+  vim.inspect(name_other)
+)
+t.keys("]b")
+t.check("]b again moves the selection", t.cell(top + 3, left + 1).char == "▎" and current() == "three", current())
+local count = #vim.tbl_filter(function(w)
+  return vim.bo[vim.api.nvim_win_get_buf(w)].filetype == "nimbleswitcher"
+end, vim.api.nvim_tabpage_list_wins(0))
+t.check("in the same one switcher", count == 1, count)
+t.check(
+  "it goes after a moment",
+  t.wait(3000, function()
+    return switcher.switcher_frame() == nil
+  end)
+)
+t.keys("[b")
+t.check(
+  "[b shows it too",
+  switcher.switcher_frame() ~= nil and t.cell(top + 2, left + 1).char == "▎" and current() == "two",
+  current()
+)
+switcher.hide()
+
+-- The file windows (floats such as the scrollbar come and go).
+local function splits()
+  return #vim.tbl_filter(function(w)
+    return vim.api.nvim_win_get_config(w).relative == ""
+  end, vim.api.nvim_tabpage_list_wins(0))
+end
 vim.cmd.vsplit()
-local wins = #vim.api.nvim_tabpage_list_wins(0)
+local wins = splits()
 t.keys("<leader>2")
 local two = vim.api.nvim_get_current_buf()
 t.keys("<leader>q")
 t.check("<leader>q closes the buffer", not vim.api.nvim_buf_is_valid(two) or not vim.bo[two].buflisted)
-t.check("<leader>q keeps the windows", #vim.api.nvim_tabpage_list_wins(0) == wins, #vim.api.nvim_tabpage_list_wins(0))
+t.check("<leader>q keeps the windows", splits() == wins, splits())
 t.check("two buffers are left", listed() == 2, listed())
 shown = tabline()
 t.check("the top bar numbers them again", shown:find("   2  three.txt   ", 1, true) ~= nil, shown)
@@ -77,7 +171,7 @@ t.check(
     return not vim.bo[b].buflisted or vim.api.nvim_buf_get_name(b) == ""
   end)
 )
-t.check("<leader>Q keeps the windows", #vim.api.nvim_tabpage_list_wins(0) == wins, #vim.api.nvim_tabpage_list_wins(0))
+t.check("<leader>Q keeps the windows", splits() == wins, splits())
 
 local util = require("nimblevim.util.buffers")
 for _, name in ipairs({ "go_to", "last", "prev", "next", "close", "close_all" }) do
