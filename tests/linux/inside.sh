@@ -102,7 +102,7 @@ idle() {
 }
 blocked() { tx capture-pane -t nv -p 2>/dev/null | grep -q 'Press ENTER'; }
 settled() { blocked || idle; }
-on_start_screen() { [ "$(probe start)" = alpha ]; }
+on_start_screen() { [ "$(probe start)" = nimblestart ]; }
 php_ready() { probe php | grep -q '^php ts=on lsp=.*intelephense'; }
 exited() { tx capture-pane -t nv -p 2>/dev/null | grep -q '^nv exited'; }
 capture() {

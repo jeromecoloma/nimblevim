@@ -162,6 +162,7 @@ Switching a module on happens now. Switching one off waits for a restart. The fo
 | `:NimbleOff <id>` | Switch a module off at the next start |
 | `:NimbleKeys` | List every key in a split: owner, mode, key, what it does. `q` closes it |
 | `:NimbleSession` | Open the files of the last session in this folder (while `editor.session` is on) |
+| `:NimbleStart` | Show the start screen (while `ui.dashboard` is on) |
 | `:Rfinder` | Show the current file in Finder on macOS; elsewhere open its folder |
 
 `:NimbleOn` saves the module as on in `nimble.json`, lets lazy.nvim install and load its plugins (and those of the modules it needs), and sets its keys, without a restart. If that cannot be done live, the module stays saved as on and the message says to restart.
@@ -447,7 +448,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `git.fugitive` | off | Git commands (`:Git`, `:G`) | vim-fugitive |
 | `git.diffview` | off | Diff viewer (`:DiffviewOpen`, `:DiffviewFileHistory`) | diffview-plus.nvim |
 | `ui.statusline` | on | Status line: the mode, a macro being recorded, errors and warnings, branch, changes and position in the top bar; there is no bottom status line | none |
-| `ui.dashboard` | on | Start screen when Nimble Vim starts with no file | alpha-nvim |
+| `ui.dashboard` | on | Start screen when Nimble Vim starts with no file: the files last opened in this folder (`1` to `5` open them), the folder's git branch and changes, plugin updates waiting | none |
 | `ui.indent` | on | A guide on the block the cursor is in, `ii` and `ai` | mini.indentscope |
 | `ui.messages` | on | Message popups and history | noice |
 | `ui.breadcrumbs` | on | Path row at the top of each window, with an empty row under it | dropbar.nvim |

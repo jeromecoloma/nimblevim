@@ -2,10 +2,10 @@
 -- the same root): open two files and quit, start with no file and the start screen offers them back.
 -- A start with a file and a restart from the panel restore nothing. session.json starts it off.
 
-local function alpha_lines()
+local function start_lines()
   for _, win in ipairs(vim.api.nvim_list_wins()) do
     local buf = vim.api.nvim_win_get_buf(win)
-    if vim.bo[buf].filetype == "alpha" then
+    if vim.bo[buf].filetype == "nimblestart" then
       return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
     end
   end
@@ -32,7 +32,7 @@ if vim.env.SESSION_PROBE_OUT then
       end
     end
     return {
-      alpha = alpha_lines() or vim.NIL,
+      start = start_lines() or vim.NIL,
       bufs = bufs,
       current = vim.fn.expand("%:t"),
       panel = require("nimblevim.panel").is_open(),
@@ -51,6 +51,7 @@ if vim.env.SESSION_PROBE_OUT then
     out.after = report()
   end
   out.errmsg = vim.v.errmsg
+  out.messages = vim.fn.execute("messages")
   vim.fn.writefile({ vim.json.encode(out) }, vim.env.SESSION_PROBE_OUT)
   vim.cmd("qall")
   return
@@ -114,14 +115,15 @@ local function start(name, args, opts)
 end
 
 local first = start("two files", { "a.txt", "b.lua" })
-t.check("with files there is no start screen", first.before.alpha == vim.NIL, vim.inspect(first))
+t.check("with files there is no start screen", first.before.start == vim.NIL, vim.inspect(first))
 local saved = first.file
 t.check("quitting saves the session", vim.fn.filereadable(saved) == 1, saved)
 t.check("in the state folder", vim.startswith(saved, vim.fn.stdpath("state")), saved)
 
 local back = start("no file", {}, { keys = "s" })
-t.check("with no file the start screen shows", back.before.alpha ~= vim.NIL, vim.inspect(back))
-t.check("it offers the session", back.before.alpha:find("Restore session", 1, true), back.before.alpha)
+t.check("with no file the start screen shows", back.before.start ~= vim.NIL, vim.inspect(back))
+t.check("it offers the session", back.before.start:find("Last session", 1, true), back.before.start)
+t.check("and the file last opened here", back.before.start:find("1  a.txt", 1, true), back.before.start)
 t.check("nothing is restored before asked", vim.tbl_isempty(back.before.bufs), vim.inspect(back.before))
 t.check("s brings both files back", back.after.bufs["a.txt"] and back.after.bufs["b.lua"], vim.inspect(back.after))
 t.check(
@@ -129,7 +131,7 @@ t.check(
   back.after.current == "a.txt" and back.after.bufs["a.txt"] == "text",
   vim.inspect(back.after)
 )
-t.check("the start screen is gone", back.after.alpha == vim.NIL, vim.inspect(back.after))
+t.check("the start screen is gone", back.after.start == vim.NIL, vim.inspect(back.after))
 
 local other = start("one file", { "c.txt" })
 t.check(
@@ -137,20 +139,22 @@ t.check(
   vim.deep_equal(vim.tbl_keys(other.before.bufs), { "c.txt" }),
   vim.inspect(other)
 )
-t.check("and shows no start screen", other.before.alpha == vim.NIL, vim.inspect(other))
+t.check("and shows no start screen", other.before.start == vim.NIL, vim.inspect(other))
 
--- A folder with nothing saved still offers it, as the place to look: s then says so and opens nothing.
+-- A folder with nothing saved does not offer it: s does nothing there.
 local none = start("empty folder", {}, { cwd = empty, keys = "s" })
 t.check(
-  "no session, Restore session is still offered",
-  none.before.alpha ~= vim.NIL and none.before.alpha:find("Restore session", 1, true),
+  "no session, Last session is not offered",
+  none.before.start ~= vim.NIL and not none.before.start:find("session", 1, true),
   vim.inspect(none)
 )
+t.check("nothing opened there yet", none.before.start:find("Nothing opened in this folder yet.", 1, true), none.before.start)
 t.check("s restores nothing there", vim.tbl_isempty(none.after.bufs), vim.inspect(none.after))
-t.check("and leaves the start screen up", none.after.alpha ~= vim.NIL, vim.inspect(none.after))
+t.check("and says nothing", not none.messages:find("session", 1, true), none.messages)
+t.check("and leaves the start screen up", none.after.start ~= vim.NIL, vim.inspect(none.after))
 
 local panel = start("modules", {}, { cwd = empty, keys = "m" })
-t.check("the start screen offers Modules", panel.before.alpha:find("Modules", 1, true), panel.before.alpha)
+t.check("the start screen offers Modules", panel.before.start:find("Modules", 1, true), panel.before.start)
 t.check("the panel is closed before m", panel.before.panel == false, vim.inspect(panel.before))
 t.check("m opens the panel", panel.after.panel == true, vim.inspect(panel.after))
 
@@ -161,7 +165,7 @@ vim.cmd.edit(vim.fn.fnameescape(project .. "/a.txt"))
 vim.cmd("mksession! " .. vim.fn.fnameescape(restart.session_path()))
 local resumed = start("restart", {}, { env = { NIMBLEVIM_RESUME = "1" } })
 t.check("a restart is resuming", resumed.resuming == true, vim.inspect(resumed))
-t.check("a restart shows no start screen", resumed.before.alpha == vim.NIL, vim.inspect(resumed))
+t.check("a restart shows no start screen", resumed.before.start == vim.NIL, vim.inspect(resumed))
 t.check(
   "a restart reopens its own files",
   vim.deep_equal(vim.tbl_keys(resumed.before.bufs), { "a.txt" }),
@@ -174,6 +178,6 @@ local off = start("session off", {})
 t.check("off, no :NimbleSession", off.command == false, vim.inspect(off))
 t.check(
   "off, the start screen offers no session",
-  off.before.alpha ~= vim.NIL and not off.before.alpha:find("Restore session", 1, true),
+  off.before.start ~= vim.NIL and not off.before.start:find("Last session", 1, true),
   vim.inspect(off)
 )

@@ -1,0 +1,21 @@
+{
+  "modules": {
+    "editor.completion": false,
+    "editor.format": false,
+    "editor.lsp": false,
+    "git.signs": false,
+    "lang.dart": false,
+    "lang.data": false,
+    "lang.lua": false,
+    "lang.markdown": false,
+    "lang.php": false,
+    "lang.python": false,
+    "lang.rust": false,
+    "lang.shell": false,
+    "lang.web": false,
+    "tools.markdown-render": false,
+    "tools.php-refactor": false,
+    "tools.tag-jump": false,
+    "ui.messages": false
+  }
+}

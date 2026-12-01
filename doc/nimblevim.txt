@@ -86,8 +86,15 @@ panel's restart, which needs bin/nv.
         Open the files of the last session in this folder. Nimble Vim
         saves the open files of a folder (and of its git branch, other
         than main or master) when you quit. The start screen offers the
-        same as "Restore session". Only exists while the module
-        editor.session is on.
+        same as "Last session" when this folder has one. Only exists
+        while the module editor.session is on.
+
+:NimbleStart                                                    *:NimbleStart*
+        Show the start screen in the current window: the files last
+        opened in this folder (`1` to `5` open them, `j` and `k` move,
+        Enter opens), the folder's git branch and changes, and the keys
+        f, n, t, s, m and q. Only exists while the module ui.dashboard is
+        on.
 
 :Rfinder                                                            *:Rfinder*
         Show the current file in the Finder on macOS. Elsewhere, open the

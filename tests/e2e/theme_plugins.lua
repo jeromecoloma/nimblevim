@@ -157,7 +157,7 @@ open("buffer switcher", function()
   require("cybu").cycle("next")
 end)
 open("start screen", function()
-  vim.cmd("Alpha")
+  vim.cmd("NimbleStart")
   vim.wait(300)
   vim.cmd("bdelete!")
 end)
@@ -250,10 +250,10 @@ t.check("no plugin group is left empty", #empty == 0, table.concat(empty, "\n"))
 t.check("no plugin group links to a missing group", #dangling == 0, table.concat(dangling, "\n"))
 
 local drawn = {
-  "AlphaHeader",
-  "AlphaButtons",
-  "AlphaShortcut",
-  "AlphaFooter",
+  "NimbleStartLeaf",
+  "NimbleStartName",
+  "NimbleStartKeycap",
+  "NimbleStartSelect",
   "NimbleWindowPick",
   "IronLastSent",
   "CopilotSuggestion",

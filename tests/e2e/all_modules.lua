@@ -151,7 +151,7 @@ local WORKS = {
   ["ui.statusline"] = function()
     return require("nimblevim.ui.bar").show.status and t.bar().text:find("NORMAL", 1, true) ~= nil
   end,
-  ["ui.dashboard"] = cmd("Alpha"),
+  ["ui.dashboard"] = cmd("NimbleStart"),
   ["ui.messages"] = function()
     return package.loaded["noice"] ~= nil and cmd("Noice")()
   end,

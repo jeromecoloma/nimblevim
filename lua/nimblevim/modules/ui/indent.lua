@@ -67,7 +67,7 @@ local M = {
             group = group,
             pattern = {
               "help",
-              "alpha",
+              "nimblestart",
               "dashboard",
               "neo-tree",
               "Trouble",
