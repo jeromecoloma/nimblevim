@@ -108,6 +108,13 @@ do
   vim.cmd("only")
   vim.api.nvim_buf_delete(side, { force = true })
 
+  -- A plugin's buffer that takes over a new split, as :Git does: the band stays in the file.
+  local file = vim.api.nvim_get_current_win()
+  vim.cmd("split")
+  vim.api.nvim_win_set_buf(0, vim.api.nvim_create_buf(false, true))
+  check("a plugin's buffer in a new split leaves the band in the file", vim.wo[file].cursorline)
+  vim.cmd("close")
+
   vim.wo.relativenumber = false
   check("without relative numbers: plain line numbers", (column(104)):match("^%s*(%d+) ") == "104")
   vim.wo.number = false

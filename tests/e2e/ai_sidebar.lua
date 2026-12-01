@@ -62,6 +62,18 @@ end
 local sk = require("sidekick.config")
 sk.cli.mux.enabled = false
 sk.cli.tools.fake = { cmd = { "cat" } }
+
+-- Its tool list (space as) has no glyphs: sidekick marks each tool's state with Nerd Font icons.
+local function tool_row(state)
+  return table.concat(vim.tbl_map(function(part)
+    return part[1]
+  end, require("sidekick.cli.ui.select").format(state)))
+end
+local installed = tool_row({ tool = { name = "fake" }, installed = true })
+t.check("the tool list shows an installed tool by its name alone", installed == "fake", installed)
+local missing = tool_row({ tool = { name = "nope" }, installed = false })
+t.check("and a missing one in words", missing == "nope  not installed", missing)
+
 require("sidekick.cli").toggle({ name = "fake", focus = false })
 local function sidekick_win()
   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do

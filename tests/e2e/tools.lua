@@ -519,6 +519,47 @@ checks["tools.diagnostics-list"] = function(p)
       return window("trouble") == nil
     end)
   )
+  -- The preview of an item the file already shows keeps the file where it is: trouble centres
+  -- it (zz) in a float over the file.
+  local lines_before = vim.o.lines
+  vim.o.lines = 42
+  local long = {}
+  for i = 1, 200 do
+    long[i] = ("line %d"):format(i)
+  end
+  local lbuf = t.edit(sample("long.txt", long))
+  local main = vim.api.nvim_get_current_win()
+  vim.diagnostic.set(ns, lbuf, { { lnum = 49, col = 0, message = "nimble long problem", severity = 1 } })
+  vim.cmd("Trouble diagnostics open")
+  win = nil
+  t.wait(10000, function()
+    win = window("trouble")
+    return win and text(vim.api.nvim_win_get_buf(win)):find("nimble long problem", 1, true)
+  end)
+  vim.api.nvim_win_set_cursor(main, { 48, 0 })
+  vim.api.nvim_win_call(main, function()
+    vim.fn.winrestview({ topline = 40 })
+  end)
+  vim.cmd("redraw")
+  local top = vim.api.nvim_win_call(main, vim.fn.winsaveview).topline
+  local shown
+  if win then
+    vim.api.nvim_set_current_win(win)
+    local row = vim.fn.match(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false), "nimble long")
+    vim.api.nvim_win_set_cursor(win, { row + 1, 0 })
+    vim.api.nvim_exec_autocmds("CursorMoved", { buffer = vim.api.nvim_win_get_buf(win) })
+    t.wait(3000, function()
+      for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        if vim.w[w].trouble_preview and vim.api.nvim_win_get_buf(w) == lbuf then
+          shown = vim.api.nvim_win_call(w, vim.fn.winsaveview).topline
+          return shown == 40
+        end
+      end
+    end)
+  end
+  t.check(p .. "the preview keeps the file where it is", top == 40 and shown == top, { top, shown })
+  vim.cmd("Trouble diagnostics close")
+  vim.o.lines = lines_before
   vim.diagnostic.reset(ns)
   reset()
 end
@@ -911,6 +952,18 @@ checks["tools.test"] = function(p)
     p .. "the title bold and bright on the deep background",
     title.char == "T" and title.bold and title.fg == t.hex("NimbleListTitle") and title.bg == t.hex("NimbleList", "bg"),
     vim.inspect(title)
+  )
+  t.check(
+    p .. "drawn 54 wide on its background, the separator beside it in the editor colour",
+    t.cell(2, 96).bg == t.hex("NimbleList", "bg")
+      and t.wait(2000, function()
+        local left = vim.api.nvim_win_call(side, function()
+          return vim.fn.win_getid(vim.fn.winnr("h"))
+        end)
+        return vim.wo[left].winhighlight:find("WinSeparator:NimbleOpenEdge", 1, true) ~= nil
+      end)
+      and t.hex("NimbleOpenEdge", "bg") == t.hex("Normal", "bg"),
+    vim.inspect(t.cell(2, 96))
   )
   local sidebar = require("nimblevim.ui.sidebar")
   t.check(

@@ -83,6 +83,38 @@ local function sidebar()
   })
 end
 
+-- sidekick marks each tool's state in its tool list (space as) with Nerd Font glyphs: none, and
+-- "not installed" after a tool that is missing.
+local ICONS = {
+  nes = "",
+  attached = "",
+  started = "",
+  installed = "",
+  missing = "",
+  external_attached = "",
+  external_started = "",
+  terminal_attached = "",
+  terminal_started = "",
+}
+
+local function plain_tools()
+  local select = require("sidekick.cli.ui.select")
+  local format = select.format
+  select.format = function(state, picker)
+    local out, after_icon = {}, false
+    for _, part in ipairs(format(state, picker)) do
+      if part[1] ~= "" and not (after_icon and part[1] == " ") then
+        out[#out + 1] = part
+      end
+      after_icon = part[1] == ""
+    end
+    if not state.installed then
+      out[#out + 1] = { "  not installed", "NimbleListMeta" }
+    end
+    return out
+  end
+end
+
 return {
   id = "ai.sidekick",
   name = "Sidekick",
@@ -131,10 +163,12 @@ return {
             },
             -- Its Copilot status handler would replace copilot.vim's own on the same client.
             copilot = { status = { enabled = false } },
+            ui = { icons = ICONS },
           }
         end,
         config = function(_, opts)
           require("sidekick").setup(opts)
+          plain_tools()
           sidebar()
         end,
       },
