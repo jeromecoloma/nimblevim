@@ -3,6 +3,8 @@
 local t = require("e2e.helper")
 
 vim.o.swapfile = false
+-- The path row keeps 13 cells of padding: give the panes of a diff the drawn screen width.
+vim.o.columns, vim.o.lines = 150, 42
 local ok, pending = t.wait_lazy(300000)
 t.check("lazy.nvim has nothing left to install", ok, pending)
 
