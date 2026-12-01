@@ -202,17 +202,22 @@ function M.by_plugin(p)
     DropBarIconUISeparator = "NimbleCrumb",
   }
 
-  -- Markdown rendering: each heading on a tint of its own colour, code on the deep background.
+  -- Markdown rendering: each heading's marker in its own colour and its text bright, code on the deep
+  -- background, the table's head in the function colour and its body muted.
   local md = {
     RenderMarkdownCode = { bg = p.bg_deep },
-    RenderMarkdownCodeInline = { bg = p.bg_raised },
+    RenderMarkdownCodeInfo = { fg = p.muted },
+    RenderMarkdownCodeInline = { fg = p.fg, bg = p.bg_raised },
     RenderMarkdownBullet = { fg = p.keyword },
     RenderMarkdownDash = { fg = p.line },
-    RenderMarkdownTableHead = { fg = p.func, bold = true },
-    RenderMarkdownTableRow = { fg = p.muted2 },
+    RenderMarkdownTableHead = { fg = p.func },
+    RenderMarkdownTableRow = { fg = p.muted },
   }
+  local levels = { p.func, p.keyword, p.type, p.leaf, p.number, p.constant }
   for i = 1, 6 do
     md["RenderMarkdownH" .. i .. "Bg"] = { bg = t["h" .. i .. "_bg"] }
+    md["RenderMarkdownH" .. i] = { fg = levels[i], bold = true }
+    md["@markup.heading." .. i .. ".markdown"] = { fg = p.fg_bright, bold = true }
   end
   g["render-markdown.nvim"] = md
 
