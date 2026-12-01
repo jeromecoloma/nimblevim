@@ -702,8 +702,9 @@ local function setup()
     end
   end, { desc = "Show the start screen" })
   vim.api.nvim_create_autocmd({ "VimResized", "WinResized" }, { group = group, callback = render_all })
-  -- lazy.nvim's checker (or Health) found what is new: the update count.
-  vim.api.nvim_create_autocmd("User", { group = group, pattern = "LazyCheck", callback = render_all })
+  -- lazy.nvim's checker (or Health) has looked for updates: the count. The checker compares what
+  -- it fetched before at once, then reads the logs (LazyLog) or fetches again (LazyCheck).
+  vim.api.nvim_create_autocmd("User", { group = group, pattern = { "LazyCheck", "LazyLog" }, callback = render_all })
   vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, { group = group, callback = sync })
   vim.api.nvim_create_autocmd("WinClosed", {
     group = group,
