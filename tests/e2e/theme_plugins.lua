@@ -299,41 +299,40 @@ t.check(
   table.concat(outside, "\n") .. table.concat(empty, "\n")
 )
 
--- The tabs: current, visible, hidden and modified told apart.
+-- The top bar's tabs: current, other and unsaved told apart.
 local tabs = {}
-for _, group in ipairs({ "Current", "Visible", "Hidden", "ModifiedCurrent", "ModifiedVisible", "ModifiedHidden" }) do
-  local r = hl("MiniTabline" .. group)
+for _, group in ipairs({ "TabCurrent", "Tab", "ModifiedCurrent", "Modified" }) do
+  local r = hl("NimbleBar" .. group)
   tabs[#tabs + 1] = hex(r.fg) .. hex(r.bg)
 end
-t.check("the six tab looks differ", #vim.fn.uniq(vim.fn.sort(vim.deepcopy(tabs))) == 6, vim.inspect(tabs))
+t.check("the four tab looks differ", #vim.fn.uniq(vim.fn.sort(vim.deepcopy(tabs))) == 4, vim.inspect(tabs))
 
--- The status line: lualine takes lua/lualine/themes/nimble.lua, one colour per mode.
+-- The top bar's mode block, one colour per mode.
 vim.cmd.edit("src/a.lua")
 local modes = {}
-for mode, c in pairs({ normal = p.func, insert = p.leaf, visual = p.keyword, replace = p.error, command = p.number }) do
-  local r = hl("lualine_a_" .. mode)
-  t.check("lualine's " .. mode .. " block is " .. c, hex(r.bg) == c and hex(r.fg) == p.bg_deep, vim.inspect(r))
+for mode, c in pairs({
+  Normal = p.leaf,
+  Insert = p.func,
+  Visual = p.keyword,
+  Replace = p.error,
+  Command = p.number,
+  Terminal = p.type,
+}) do
+  local r = hl("NimbleBarMode" .. mode)
+  t.check("the " .. mode .. " block is " .. c, hex(r.bg) == c and hex(r.fg) == p.bg_deep, vim.inspect(r))
   modes[c] = true
 end
-t.check("five modes, five colours", vim.tbl_count(modes) == 5)
+t.check("six modes, six colours", vim.tbl_count(modes) == 6)
 
--- The status line's own colours: the file type's, per scheme.
-local function filetype_colour()
-  require("lualine").refresh({ force = true, place = { "statusline" } })
-  local eval = vim.api.nvim_eval_statusline(vim.o.statusline, { highlights = true })
-  local col = eval.str:find(" lua ", 1, true)
-  local group
-  for _, h in ipairs(eval.highlights) do
-    if col and h.start <= col then
-      group = h.group
-    end
-  end
-  return group and hl(group) or {}, eval.str
+-- The mode block as the top bar draws it, per scheme.
+local function mode_colour()
+  local bar = t.bar()
+  return hl(bar.at(0) or "NimbleBar"), bar.text
 end
-local ft, str = filetype_colour()
+local ft, str = mode_colour()
 t.check(
-  "the file type shows in blue on the raised background",
-  hex(ft.fg) == p.func and hex(ft.bg) == p.bg_raised,
+  "the NORMAL block is leaf on the bar",
+  hex(ft.bg) == p.leaf and hex(ft.fg) == p.bg_deep,
   vim.inspect(ft) .. " " .. str
 )
 
@@ -364,13 +363,12 @@ end
 
 choose_theme()
 t.check("switched to tokyonight", vim.startswith(vim.g.colors_name or "", "tokyonight"), vim.g.colors_name)
-ft, str = filetype_colour()
+ft, str = mode_colour()
 t.check(
-  "under tokyonight the file type has its tokyonight colours",
-  hex(ft.fg) == "#7aa2f7",
+  "under tokyonight the NORMAL block takes tokyonight's colours",
+  ft.bg ~= nil and hex(ft.bg) == hex(hl("Search").bg) and hex(ft.bg) ~= p.leaf,
   vim.inspect(ft) .. " " .. str
 )
-t.check("under tokyonight lualine's normal block is not Nimble's", hex(hl("lualine_a_normal").bg) ~= p.func)
 -- A group Nimble set comes back after the switch as the plugin's own default, not blank: nothing is
 -- empty that a start under tokyonight (nimble.json now says tokyonight) fills.
 local start_file = vim.fn.stdpath("cache") .. "/theme_plugins_tokyonight.json"
@@ -407,6 +405,6 @@ t.check(
 )
 
 choose_theme()
-ft = filetype_colour()
-t.check("back on nimble the file type is blue again", hex(ft.fg) == p.func, vim.inspect(ft))
-t.check("and the tabs have Nimble colours again", hex(hl("MiniTablineCurrent").bg) == p.bg)
+ft = mode_colour()
+t.check("back on nimble the NORMAL block is leaf again", hex(ft.bg) == p.leaf, vim.inspect(ft))
+t.check("and the tabs have Nimble colours again", hex(hl("NimbleBarTabCurrent").bg) == p.bg)

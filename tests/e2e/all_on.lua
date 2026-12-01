@@ -3,9 +3,8 @@
 -- same root), every plugin's keys against the Nimble keys, the Health tab, and the startup time
 -- with the default modules and a PHP file.
 
-local function statusline(win)
-  local stl = vim.wo[win].statusline ~= "" and vim.wo[win].statusline or vim.go.statusline
-  return vim.api.nvim_eval_statusline(stl, { winid = win }).str
+local function topbar()
+  return vim.o.tabline ~= "" and vim.api.nvim_eval_statusline(vim.o.tabline, { use_tabline = true }).str or ""
 end
 
 local function winbar(win)
@@ -48,7 +47,7 @@ if vim.env.ALL_ON_OUT then
       alpha = alpha_lines() or vim.NIL,
       bufs = bufs,
       current = vim.fn.expand("%:t"),
-      statusline = statusline(win),
+      bar = topbar(),
       winbar = winbar(win),
     }
   end
@@ -136,23 +135,23 @@ local function scrollbar()
   end
 end
 local function screen_ok()
-  return statusline(win):find("NORMAL", 1, true)
-    and statusline(win):find("probe.lua", 1, true)
+  return topbar():find("NORMAL", 1, true)
+    and topbar():find("probe.lua", 1, true)
     and winbar(win):find("probe.lua", 1, true)
     and scrollbar() ~= nil
-    and vim.o.tabline:find("MiniTabline", 1, true)
+    and vim.o.tabline == require("nimblevim.ui.bar").tabline
 end
 local function screen()
   return vim.inspect({
-    statusline = statusline(win),
+    bar = topbar(),
     winbar = winbar(win),
     scrollbar = scrollbar(),
     tabline = vim.o.tabline,
     laststatus = vim.o.laststatus,
   })
 end
-t.check("the status line, breadcrumbs, scrollbar and tab line all show", t.wait(10000, screen_ok), screen())
-t.check("one status line for all windows", vim.o.laststatus == 3, vim.o.laststatus)
+t.check("the top bar, breadcrumbs and scrollbar all show", t.wait(10000, screen_ok), screen())
+t.check("no status line at the bottom", vim.o.laststatus == 0 and vim.o.showtabline == 2, vim.o.laststatus)
 t.check("noice has the command line", vim.o.cmdheight == 0 and package.loaded["noice"] ~= nil, vim.o.cmdheight)
 
 vim.notify("Nimble probe message", vim.log.levels.INFO)
@@ -342,8 +341,8 @@ vim.fn.delete(saved)
 local first = start("two files", { "b.lua", "a.txt" })
 t.check("with files: no start screen", first.before.alpha == vim.NIL, vim.inspect(first.before))
 t.check(
-  "the status line and breadcrumbs show",
-  first.before.statusline:find("b.lua", 1, true) and first.before.winbar:find("b.lua", 1, true),
+  "the top bar and breadcrumbs show",
+  first.before.bar:find("b.lua", 1, true) and first.before.winbar:find("b.lua", 1, true),
   vim.inspect(first.before)
 )
 t.check("quitting saves the session", vim.fn.filereadable(saved) == 1, saved)
