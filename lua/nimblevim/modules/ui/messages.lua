@@ -38,17 +38,59 @@ return {
         dependencies = { "MunifTanjim/nui.nvim" },
         opts = {
           lsp = {
-            message = { view = "mini" },
+            message = { view = "nimble_message" },
             override = {
               ["vim.lsp.util.convert_input_to_markdown_lines"] = true,
               ["vim.lsp.util.stylize_markdown"] = true,
               ["cmp.entry.get_documentation"] = true,
             },
           },
-          cmdline = { view = "cmdline" },
-          -- Notifications and messages pop up in noice's own small view, bottom right.
-          messages = { view = "mini", view_error = "mini", view_warn = "mini" },
-          notify = { view = "mini" },
+          -- The command line on the bottom row: two blank cells, then ":" and the command, with no
+          -- icons. The "icon" is a blank cell, and noice adds one more after it.
+          cmdline = {
+            view = "cmdline",
+            format = {
+              cmdline = { icon = " ", conceal = false, lang = false },
+              search_down = { icon = " ", conceal = false, lang = false },
+              search_up = { icon = " ", conceal = false, lang = false },
+              filter = { icon = " ", conceal = false },
+              lua = { icon = " ", conceal = false },
+              help = { icon = " ", conceal = false },
+              calculator = { icon = " ", conceal = false },
+              input = { icon = false },
+            },
+          },
+          -- Notifications and messages pop up in a box at the top right (ui/cmdline.lua titles them).
+          messages = { view = "nimble_message", view_error = "nimble_message", view_warn = "nimble_message" },
+          notify = { view = "nimble_message" },
+          views = {
+            nimble_message = {
+              backend = "mini",
+              relative = "editor",
+              align = "message-left",
+              timeout = 3000,
+              reverse = false,
+              focusable = false,
+              -- The text's place: the border then sits under the top bar, the path row and its
+              -- empty row, three cells from the right edge.
+              position = { row = 4, col = -6 },
+              size = { width = "auto", height = "auto", min_width = 28, max_height = 12 },
+              border = { style = "rounded", padding = { 0, 2 } },
+              zindex = 60,
+              format = { "{nimble_message}" },
+              win_options = {
+                winbar = "",
+                foldenable = false,
+                winhighlight = {
+                  Normal = "NimbleFrame",
+                  FloatBorder = "NimbleFrameBorder",
+                  IncSearch = "",
+                  CurSearch = "",
+                  Search = "",
+                },
+              },
+            },
+          },
           routes = {
             {
               filter = {
@@ -78,6 +120,10 @@ return {
           },
           presets = { bottom_search = true, command_palette = false },
         },
+        config = function(_, opts)
+          require("noice").setup(opts)
+          require("nimblevim.ui.cmdline").setup()
+        end,
       }),
     }
   end,
