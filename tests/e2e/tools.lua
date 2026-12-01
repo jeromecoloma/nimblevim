@@ -563,6 +563,8 @@ checks["tools.markdown-render"] = function(p)
   -- language name muted on the fence row, the table's lines between its rows and its numbers in
   -- the number colour.
   vim.api.nvim_win_set_cursor(0, { 3, 0 })
+  -- CursorMoved does not come by itself in a headless test.
+  vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
   local marks = {}
   -- The cursor's line shows its source: away from the heading, its marks come back a moment later.
   t.wait(5000, function()
