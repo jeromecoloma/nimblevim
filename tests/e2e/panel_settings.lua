@@ -87,7 +87,7 @@ local first = intelephense()
 t.keys(",m3")
 t.check(",m then 3 shows Settings", panel.is_open() and panel.info().tab == "settings")
 local line = press("PHP version", "<CR>")
-t.check("Enter makes it 8.5, in use now", line and line:match("^   PHP version%s+8%.5.-%s+in use$") ~= nil, line)
+t.check("Enter makes it 8.5, in use now", line and line:match("^   PHP version%s+8%.5$") ~= nil, line)
 t.check("saved", vim.tbl_get(state.read(), "settings", "lang.php", "php_version") == "8.5", vim.inspect(state.read()))
 t.check("the message says so", message() == "PHP version is 8.5, in use now", message())
 t.check(
@@ -126,7 +126,7 @@ t.check(
 )
 t.keys(",m3")
 line = press("Format on save", "<CR>")
-t.check("Enter switches it on, in use now", line and line:match("Format on save%s+yes.-%s+in use$") ~= nil, line)
+t.check("Enter switches it on, in use now", line and line:match("Format on save%s+yes$") ~= nil, line)
 t.check(
   "saved",
   vim.deep_equal(state.read().settings["editor.format"], { format_on_save = true }),
@@ -152,7 +152,7 @@ local notes = t.edit(project .. "/notes.txt")
 t.check("a text file starts at 2", vim.bo[notes].shiftwidth == 2)
 t.keys(",m3")
 line = press("Indent width", "<CR>")
-t.check("Enter makes it 4, now", line and line:match("Indent width%s+4.-%s+in use$") ~= nil, line)
+t.check("Enter makes it 4, now", line and line:match("Indent width%s+4$") ~= nil, line)
 t.keys("q")
 t.check("the open text file now indents by 4", vim.bo[notes].shiftwidth == 4 and vim.bo[notes].tabstop == 4)
 t.check("so does the open PHP file", vim.bo[php].shiftwidth == 4)

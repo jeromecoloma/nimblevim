@@ -342,7 +342,13 @@ end
 
 panel.open("health")
 check("the Health tab opens", panel.info().tab == "health")
-for _, h in ipairs({ "^   TOOLS", "^   PROGRAMS ON YOUR PATH", "^   PLUGIN UPDATES", "^   GONE QUIET", "^   NIMBLE VIM" }) do
+for _, h in ipairs({
+  "^   TOOLS",
+  "^   PROGRAMS ON YOUR PATH",
+  "^   PLUGIN UPDATES",
+  "^   GONE QUIET",
+  "^   NIMBLE VIM",
+}) do
   check("it has the section " .. h:sub(5), line_of(h), table.concat(lines(), "\n"))
 end
 local _, tl = line_of("^   TOOLS")
@@ -350,11 +356,21 @@ check("a section heading sums up its rows", tl:find("%d+ installed, %d+ missing"
 local _, l = line_of("badtool")
 check("a tool row: name, status", l and l:match("^   badtool%s+missing$") ~= nil, l)
 local d = details_at("badtool")
-check("its details: what it is, what to do", d:find("A tool Mason installs", 1, true) and d:find("switch on Off by default", 1, true), d)
+check(
+  "its details: what it is, what to do",
+  d:find("A tool Mason installs", 1, true) and d:find("switch on Off by default", 1, true),
+  d
+)
 _, l = line_of("nimble%-no%-such%-program")
 check("a program row", l and l:match("^   nimble%-no%-such%-program%s+missing$") ~= nil, l)
 d = details_at("nimble%-no%-such%-program")
-check("its details", d:find("A program on your PATH", 1, true) and d:find("install nimble-no-such-program", 1, true) and d:find("does things", 1, true), d)
+check(
+  "its details",
+  d:find("A program on your PATH", 1, true)
+    and d:find("install nimble-no-such-program", 1, true)
+    and d:find("does things", 1, true),
+  d
+)
 _, l = line_of("%s1 update$")
 check("the update count is shown", l ~= nil, table.concat(lines(), "\n"))
 check(

@@ -112,10 +112,22 @@ panel.open("settings")
 check("open('settings') shows Settings", panel.info().tab == "settings")
 check("Core options come first", lines()[1] == "   CORE OPTIONS", lines()[1])
 local _, indent = row("Indent width")
-check("a row has the label, and the value at the right", indent and indent:match("^   Indent width%s+2$") ~= nil, indent)
-check("the header says everything is at its default", vim.endswith(panel.header(), "everything at its default"), panel.header())
+check(
+  "a row has the label, and the value at the right",
+  indent and indent:match("^   Indent width%s+2$") ~= nil,
+  indent
+)
+check(
+  "the header says everything is at its default",
+  vim.endswith(panel.header(), "everything at its default"),
+  panel.header()
+)
 local d = details("Indent width")
-check("the details have the label and the description", d:find("^Indent width\n" .. vim.pesc(options.settings.indent_width.desc)), d)
+check(
+  "the details have the label and the description",
+  d:find("^Indent width\n" .. vim.pesc(options.settings.indent_width.desc)),
+  d
+)
 check("the choices, the one in use marked", d:find("● 2%s+in use · the default") and d:find("○ 4"), d)
 check("when a change takes effect", effect("Indent width") == "at once", d)
 check("where it is saved", d:find("Saved in      nimble.json, under settings.core.indent_width", 1, true), d)
@@ -197,7 +209,11 @@ check("d puts 2 back", vim.go.shiftwidth == 2 and state.read().settings == nil, 
 -- Changes that wait for a restart.
 
 line = press("A flag", "<CR>")
-check("a flag without apply waits", line:match("A flag%s+no$") ~= nil and effect("A flag") == "after a restart, R restarts", line)
+check(
+  "a flag without apply waits",
+  line:match("A flag%s+no$") ~= nil and effect("A flag") == "after a restart, R restarts",
+  line
+)
 check("saved as false", saved("fixture.kinds", "flag") == false)
 check(
   "it is listed for R",
@@ -237,7 +253,11 @@ line = press("Width", "<CR>")
 check("a number is asked for", asked.prompt == "Width: " and asked.default == "80", vim.inspect(asked))
 check("saved as a number", saved("fixture.kinds", "width") == 120, vim.inspect(state.read()))
 check("the row shows it", line:match("Width%s+120$") ~= nil and effect("Width") == "after a restart, R restarts", line)
-check("the details ask for a value", details("Width"):find("Value         120\n              enter types a new value", 1, true), details("Width"))
+check(
+  "the details ask for a value",
+  details("Width"):find("Value         120\n              enter types a new value", 1, true),
+  details("Width")
+)
 answer = "wide"
 press("Width", "<CR>")
 check("not a number: refused", saved("fixture.kinds", "width") == 120 and message():find("must be a number"), message())

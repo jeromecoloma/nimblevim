@@ -91,13 +91,9 @@ t.check(
 t.keys(",m3")
 t.check(",m then 3 shows Settings", panel.is_open() and panel.info().tab == "settings")
 local _, line = row("Colour theme")
-t.check("Colour theme shows nimble (default)", line and line:match("Colour theme%s+nimble  %(default%)") ~= nil, line)
+t.check("Colour theme shows nimble (default)", line and line:match("Colour theme%s+nimble$") ~= nil, line)
 line = press("Colour theme", "<CR>")
-t.check(
-  "Enter makes it tokyonight, in use now",
-  line and line:match("Colour theme%s+tokyonight.-%s+in use$") ~= nil,
-  line
-)
+t.check("Enter makes it tokyonight, in use now", line and line:match("Colour theme%s+tokyonight$") ~= nil, line)
 t.check("the message says so", message() == "Colour theme is tokyonight, in use now", message())
 t.check("saved", vim.tbl_get(state.read(), "settings", "core", "theme") == "tokyonight", vim.inspect(state.read()))
 t.check("the scheme is tokyonight moon", vim.g.colors_name == "tokyonight-moon", vim.g.colors_name)
@@ -130,11 +126,7 @@ t.check(
 -- And back.
 t.keys(",m3")
 line = press("Colour theme", "<CR>")
-t.check(
-  "Enter makes it nimble again, in use now",
-  line and line:match("Colour theme%s+nimble.-%s+in use$") ~= nil,
-  line
-)
+t.check("Enter makes it nimble again, in use now", line and line:match("Colour theme%s+nimble$") ~= nil, line)
 t.check("the scheme is nimble", vim.g.colors_name == "nimble", vim.g.colors_name)
 t.check("Normal has the editor background again", hex(hl("Normal").bg) == "#19212f", vim.inspect(hl("Normal")))
 t.check("nothing is saved for the default", vim.tbl_get(state.read(), "settings", "core", "theme") == nil)

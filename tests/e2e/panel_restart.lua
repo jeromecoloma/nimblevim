@@ -33,18 +33,17 @@ vim.cmd = setmetatable({}, {
 t.keys(",m")
 t.keys("/floating<CR>")
 t.keys(" ")
-local footer = table.concat(vim.tbl_map(function(c)
-  return c[1]
-end, vim.api.nvim_win_get_config(panel.info().win).footer))
+t.check(
+  "the message points at R",
+  panel.info().message == "Floating terminal is off after restart. R restarts now",
+  panel.info().message
+)
+t.keys("gg")
+local footer = panel.footer()
 t.check(
   "started with nv, the footer offers R restart (1 pending)",
   footer:find("R restart (1 pending)", 1, true),
   footer
-)
-t.check(
-  "and the message points at R",
-  panel.info().message == "Floating terminal is off after restart. R restarts now",
-  panel.info().message
 )
 t.keys("R")
 vim.cmd = cmd
