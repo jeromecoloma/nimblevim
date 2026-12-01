@@ -8,6 +8,7 @@ It comes in two folders: this plugin (`nimblevim`) and a starter config (`nimble
 
 - Neovim 0.11.0 or newer. Nimble Vim is developed on 0.11.6.
 - macOS, or Linux with glibc 2.39 or newer: Ubuntu 24.04 or Debian 13, or later. Older releases, such as Debian 12, are not supported: the tree-sitter program that Mason installs does not run there, so no syntax parsers are built (Health shows it as "does not run"), and their PHP is too old for Pint.
+- Any terminal font. Nimble Vim uses no Nerd Font icons.
 
 Needed by modules that are on by default:
 
@@ -260,7 +261,7 @@ Without an Intelephense licence, PHP has no rename, code actions, implementation
 | `gp` | normal | Preview the change | `git.signs` |
 | `gb` | normal | Blame this line | `git.signs` |
 
-The cursor's line says who last changed it, after its end. `gp` opens the change under the cursor in a window under the line; while it is open, `]h` and `[h` move it to the next or previous change, and `gp` again goes into it.
+`gp` opens the change under the cursor in a window under the line, and the cursor's line then says who last changed it, after its end. While the window is open, `]h` and `[h` move it to the next or previous change, and `gp` again goes into it.
 
 No key stages or throws away a single change. Put the cursor in the change and run `:Gitsigns stage_hunk` to stage it (run it again to unstage it), or `:Gitsigns reset_hunk` to throw it away. With `git.fugitive` on, `:Git` opens the status window at the top: `=` on a file shows its changes, `s` on one of them stages only that change, and `u` on a staged one unstages it.
 
@@ -430,7 +431,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | Module | Default | What it does | Main plugins |
 | --- | --- | --- | --- |
 | `editor.finder` | on | Find files, text, buffers, recent files, symbols, functions | telescope, live-grep-args, fzf-native |
-| `editor.tree` | on | File tree; Enter asks which window when there are several, and the tree closes once the file is open; `a` adds a file, or a folder when the name ends with `/` | neo-tree |
+| `editor.tree` | on | File tree; Enter asks which window when there are several, and the tree closes once the file is open; `a` adds a file, or a folder when the name ends with `/`; `A` adds a folder | neo-tree |
 | `editor.syntax` | on | Highlighting, indent, text objects, jumps, grow and shrink the selection, swap parameters | nvim-treesitter, nvim-treesitter-textobjects |
 | `editor.lsp` | on | Language servers; Mason installs every running module's tools | nvim-lspconfig, mason.nvim |
 | `editor.format` | on | Format on `space f`, and on save when that setting is on (off by default) | conform.nvim |

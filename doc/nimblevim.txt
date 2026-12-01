@@ -186,7 +186,7 @@ it does not name goes back to its default. Settings stay as they are.
 The details show what the preset switches on (+) and off (-), and what it
 leaves alone. In a narrow terminal they open under the row when Enter asks.
 
-  Enter    asks once: "Apply it? enter yes, esc no"
+  Enter    asks once: "Apply {name}? enter yes, esc no"
   Enter    again: apply (or `y`)
   Esc      do not apply (or `n`, or move to another row)
 
@@ -277,10 +277,10 @@ the mode you are in. The main ones:
              the selections
 
                                                      *nimblevim-git-signs*
-The cursor's line says who last changed it, after its end. `gp` opens the
-change under the cursor in a window under the line; while it is open, `]h`
-and `[h` move it to the next or previous change, and `gp` again goes into
-it.
+`gp` opens the change under the cursor in a window under the line, and the
+cursor's line then says who last changed it, after its end. While the
+window is open, `]h` and `[h` move it to the next or previous change, and
+`gp` again goes into it.
 
                                                      *nimblevim-git-stage*
 git.signs has no key to stage or throw away one change. Put the cursor in
