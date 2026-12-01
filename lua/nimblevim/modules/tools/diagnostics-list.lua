@@ -154,8 +154,49 @@ local function dress(args)
   end)
 end
 
+-- trouble previews the item under the list cursor in a float over the file's window, centred
+-- (zz). An item the file already shows keeps the file where it is, under its empty row, as drawn.
+local function steady_preview()
+  local preview = require("trouble.view.preview")
+  local open = preview.open
+  preview.open = function(view, item, o)
+    local ret = open(view, item, o)
+    pcall(function()
+      local main, shown = view:main(), preview.preview
+      local win = shown and shown.win
+      if not (main and win and vim.api.nvim_win_is_valid(win) and item.pos) then
+        return
+      end
+      if vim.api.nvim_win_get_buf(win) ~= vim.api.nvim_win_get_buf(main.win) then
+        return
+      end
+      local before = vim.api.nvim_win_call(main.win, vim.fn.winsaveview)
+      local lnum = item.pos[1]
+      if lnum < before.topline or lnum > vim.fn.line("w$", main.win) then
+        return
+      end
+      local cfg = vim.api.nvim_win_get_config(win)
+      if before.topfill > 0 and cfg.row == 0 then
+        local place = { relative = cfg.relative, win = cfg.win, row = 1, col = cfg.col, height = cfg.height - 1 }
+        vim.api.nvim_win_set_config(win, place)
+      end
+      vim.api.nvim_win_call(win, function()
+        vim.fn.winrestview({ topline = before.topline, topfill = 0, lnum = lnum, col = item.pos[2] })
+      end)
+      -- The file's indent guide (ui.indent) shows in the float too.
+      local guide = vim.api.nvim_create_namespace("MiniIndentscope")
+      local scoped = vim.api.nvim__ns_get(guide).wins or {}
+      if vim.tbl_contains(scoped, main.win) and not vim.tbl_contains(scoped, win) then
+        vim.api.nvim__ns_set(guide, { wins = vim.list_extend({ win }, scoped) })
+      end
+    end)
+    return ret
+  end
+end
+
 local function setup(_, opts)
   require("trouble").setup(opts)
+  steady_preview()
   group = vim.api.nvim_create_augroup("nimblevim.diagnostics-list", { clear = true })
   vim.api.nvim_create_autocmd("FileType", {
     group = group,
