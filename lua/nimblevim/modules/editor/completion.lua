@@ -39,7 +39,8 @@ local function format(entry, item)
   return item
 end
 
--- The selected row: the bar in the first cell, the label bright and bold, the kind bright. cmp
+-- The selected row: the bar in the first cell, the label bright and bold, the kind bright, on the
+-- selection colour ('cursorline' as Visual: a background only, so the kind is not bold). cmp
 -- turns 'cursorline' on only while an item is selected, on that item's row.
 local select_ns = vim.api.nvim_create_namespace("nimblevim.completion.select")
 local menu = { win = nil, keys_win = nil, keys_buf = nil }
@@ -223,7 +224,7 @@ local function opts()
       -- The label lines up with the word being typed: one border cell and one padding cell.
       completion = {
         border = MENU_BORDER,
-        winhighlight = "Normal:NimbleFrame,FloatBorder:NimbleFrameBorder,CursorLine:NimbleSelectLine,Search:None",
+        winhighlight = "Normal:NimbleFrame,FloatBorder:NimbleFrameBorder,CursorLine:Visual,Search:None",
         scrollbar = false,
         side_padding = 1,
         col_offset = -2,
