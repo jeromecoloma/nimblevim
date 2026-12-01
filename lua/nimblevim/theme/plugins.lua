@@ -47,29 +47,36 @@ function M.by_plugin(p)
   local t = M.tones(p)
   local g = {}
 
-  -- Finder, as in the tokyonight tweaks: borders melt into their panes, the prompt is raised, only
-  -- its title shows.
+  -- Finder, in the shared frame (ui/picker.lua): the field on the deep background, the list on the
+  -- frame, the preview on the editor's background. Borders and titles are not drawn.
   g["telescope.nvim"] = {
-    TelescopeNormal = { fg = p.fg, bg = p.bg_deep },
-    TelescopeBorder = { fg = p.bg_deep, bg = p.bg_deep },
-    TelescopeTitle = { fg = p.bg_deep, bg = p.bg_deep },
+    TelescopeNormal = { fg = p.fg, bg = p.bg_raised },
+    TelescopeBorder = { fg = p.bg_raised, bg = p.bg_raised },
+    TelescopeTitle = { fg = p.bg_raised, bg = p.bg_raised },
     TelescopeResultsTitle = "TelescopeTitle",
     TelescopePreviewTitle = "TelescopeTitle",
-    TelescopePromptNormal = { fg = p.fg, bg = p.bg_raised },
-    TelescopePromptBorder = { fg = p.bg_raised, bg = p.bg_raised },
-    TelescopePromptTitle = { fg = p.fg, bg = p.bg, bold = true },
-    TelescopePromptPrefix = { fg = p.func, bg = p.bg_raised },
-    TelescopePromptCounter = { fg = p.muted, bg = p.bg_raised },
+    TelescopePromptNormal = { fg = p.fg, bg = p.bg_deep },
+    TelescopePromptBorder = { fg = p.bg_deep, bg = p.bg_deep },
+    TelescopePromptTitle = { fg = p.fg_bright, bg = p.bg_raised, bold = true },
+    TelescopePromptPrefix = { fg = p.leaf, bg = p.bg_deep, bold = true },
+    TelescopePromptCounter = { fg = p.muted, bg = p.bg_deep },
+    TelescopePreviewNormal = { fg = p.fg, bg = p.bg },
+    TelescopePreviewLine = { bg = p.band },
+    TelescopePreviewMatch = { fg = p.number, bold = true },
     TelescopeSelection = { bg = p.selection },
-    TelescopeSelectionCaret = { fg = p.func, bg = p.selection },
-    TelescopeMatching = { fg = p.func, bold = true },
+    TelescopeSelectionCaret = { fg = p.leaf, bg = p.selection },
+    TelescopeMatching = { fg = p.number, bold = true },
     TelescopeMultiSelection = { fg = p.keyword },
     TelescopeMultiIcon = { fg = p.keyword },
-    TelescopeResultsComment = "Comment",
+    TelescopeResultsComment = { fg = p.muted },
+    TelescopeResultsLineNr = { fg = p.muted },
     TelescopeResultsMethod = "@function.method",
     TelescopeResultsStruct = "Structure",
     TelescopeResultsVariable = "@variable",
     TelescopeResultsField = "@variable.member",
+    NimbleFinderSelPath = { fg = p.fg_bright, bg = p.selection, nocombine = true },
+    NimbleFinderSelText = { fg = p.fg, bg = p.selection, nocombine = true },
+    NimbleFinderSelNumber = { fg = p.fg_bright, bg = p.selection, bold = true, nocombine = true },
   }
 
   -- File tree: a side bar on the deep background, like the user's old tree.
@@ -248,26 +255,38 @@ function M.by_plugin(p)
 
   -- Plugin manager and tool installer windows
   g["lazy.nvim"] = {
-    LazyH1 = { fg = p.bg_deep, bg = p.func, bold = true },
-    LazyButton = { fg = p.fg, bg = p.line },
-    LazyButtonActive = { fg = p.bg_deep, bg = p.func, bold = true },
+    LazyNormal = { fg = p.fg, bg = p.bg_raised },
+    LazyBackdrop = { bg = p.backdrop },
+    LazyH1 = { fg = p.bg_deep, bg = p.leaf, bold = true },
+    LazyH2 = { fg = p.fg_bright, bold = true },
+    LazyButton = { fg = p.fg, bg = p.bg_deep },
+    LazyButtonActive = { fg = p.bg_deep, bg = p.leaf, bold = true },
+    LazySpecial = { fg = p.type, bold = true },
+    LazyComment = { fg = p.muted },
+    LazyReasonEvent = { fg = p.keyword },
+    LazyReasonStart = { fg = p.property },
+    LazyReasonPlugin = { fg = p.func },
+    LazyReasonFt = { fg = p.param },
+    LazyReasonCmd = { fg = p.constant },
     LazyProgressDone = { fg = p.func },
     LazyProgressTodo = { fg = p.line },
   }
   g["mason.nvim"] = {
+    MasonNormal = { fg = p.fg, bg = p.bg_raised },
     MasonBackdrop = { bg = p.backdrop },
-    MasonHeader = { fg = p.bg_deep, bg = p.func, bold = true },
-    MasonHeaderSecondary = { fg = p.bg_deep, bg = p.type, bold = true },
-    MasonHighlight = { fg = p.type },
+    MasonHeader = { fg = p.fg_bright, bg = p.selection, bold = true },
+    MasonHeaderSecondary = { fg = p.fg_bright, bg = p.selection, bold = true },
+    MasonHeading = { fg = p.fg_bright, bold = true },
+    MasonHighlight = { fg = p.type, bold = true },
     MasonHighlightBlock = { fg = p.bg_deep, bg = p.type },
-    MasonHighlightBlockBold = { fg = p.bg_deep, bg = p.type, bold = true },
-    MasonHighlightSecondary = { fg = p.func },
+    MasonHighlightBlockBold = { fg = p.bg_deep, bg = p.leaf, bold = true },
+    MasonHighlightSecondary = { fg = p.type, bold = true },
     MasonHighlightBlockSecondary = { fg = p.bg_deep, bg = p.func },
-    MasonHighlightBlockBoldSecondary = { fg = p.bg_deep, bg = p.func, bold = true },
+    MasonHighlightBlockBoldSecondary = { fg = p.bg_deep, bg = p.leaf, bold = true },
     MasonLink = { fg = p.func, underline = true },
     MasonMuted = { fg = p.muted },
-    MasonMutedBlock = { fg = p.fg, bg = p.line },
-    MasonMutedBlockBold = { fg = p.fg, bg = p.line, bold = true },
+    MasonMutedBlock = { fg = p.muted, bg = p.bg_deep },
+    MasonMutedBlockBold = { fg = p.muted, bg = p.bg_deep, bold = true },
   }
 
   -- Buffer switcher popup. It sets its groups once, from the scheme it starts under.

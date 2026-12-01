@@ -88,6 +88,7 @@ function M.setup(opts)
   modules.finish_pending()
   require("nimblevim.panel.restart").setup()
   require("nimblevim.ui.bar").setup()
+  require("nimblevim.ui.managers").setup()
 
   if vim.g.mapleader == nil then
     vim.g.mapleader = " "
