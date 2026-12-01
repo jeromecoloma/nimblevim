@@ -217,13 +217,16 @@ function M.by_plugin(p)
   end
   g["render-markdown.nvim"] = md
 
-  -- Diagnostics list: a bottom bar on the deep background.
+  -- Diagnostics list: a bottom bar on the deep background, the previewed range as a selection.
   g["trouble.nvim"] = {
     TroubleNormal = { fg = p.fg, bg = p.bg_deep },
     TroubleNormalNC = "TroubleNormal",
-    TroubleText = "Normal",
-    TroubleCount = "TabLineSel",
+    TroubleText = { fg = p.fg },
+    TroubleCount = "NimbleListMeta",
+    TroublePreview = { bg = p.selection },
+    TroubleNimbleSelected = { fg = p.fg_bright },
   }
+
 
   g["neotest"] = {
     NeotestPassed = { fg = p.ok },
