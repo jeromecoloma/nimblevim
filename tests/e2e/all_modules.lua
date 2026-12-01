@@ -150,7 +150,7 @@ local WORKS = {
   ["ui.statusline"] = function()
     return package.loaded["lualine"] ~= nil and vim.o.statusline:find("lualine", 1, true) ~= nil
   end,
-  ["ui.dashboard"] = cmd("Alpha"),
+  ["ui.dashboard"] = cmd("NimbleStart"),
   ["ui.messages"] = function()
     return package.loaded["noice"] ~= nil and cmd("Noice")()
   end,

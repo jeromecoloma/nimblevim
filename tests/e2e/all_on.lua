@@ -16,7 +16,7 @@ end
 local function alpha_lines()
   for _, win in ipairs(vim.api.nvim_list_wins()) do
     local buf = vim.api.nvim_win_get_buf(win)
-    if vim.bo[buf].filetype == "alpha" then
+    if vim.bo[buf].filetype == "nimblestart" then
       return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
     end
   end
@@ -351,7 +351,7 @@ t.check("as editor.session names it", session.file ~= nil)
 
 local back = start("no file", {}, { keys = "s" })
 t.check("with no file the start screen shows", back.before.alpha ~= vim.NIL, vim.inspect(back.before))
-t.check("it offers the session", back.before.alpha:find("Restore session", 1, true), back.before.alpha)
+t.check("it offers the session", back.before.alpha:find("Last session", 1, true), back.before.alpha)
 t.check("nothing is restored before asked", vim.tbl_isempty(back.before.bufs), vim.inspect(back.before))
 t.check(
   "s brings both files back",
