@@ -57,7 +57,7 @@ return {
             group = vim.api.nvim_create_augroup("nimblevim.indentscope", { clear = true }),
             pattern = {
               "help",
-              "alpha",
+              "nimblestart",
               "dashboard",
               "neo-tree",
               "Trouble",
