@@ -26,6 +26,7 @@ function M.tones(p)
     h5_bg = mix(p.number, p.bg, 0.12),
     h6_bg = mix(p.constant, p.bg, 0.12),
     modified_dim = mix(p.number, p.bg, 0.7),
+    tab = mix(p.bg_deep, "#000000", 0.72),
   }
 end
 
@@ -49,16 +50,16 @@ function M.by_plugin(p)
   local t = M.tones(p)
   local g = {}
 
-  -- Tabs: the current buffer on the editor navy, the rest on the deep navy.
+  -- Tabs: the current buffer on the editor background, the rest on a darker bar, so it stands out.
   g["mini.tabline"] = {
     MiniTablineCurrent = { fg = p.fg_bright, bg = p.bg, bold = true },
     MiniTablineVisible = { fg = p.fg, bg = p.bg_deep },
-    MiniTablineHidden = { fg = p.muted, bg = p.bg_deep },
+    MiniTablineHidden = { fg = p.muted, bg = t.tab },
     MiniTablineModifiedCurrent = { fg = p.number, bg = p.bg, bold = true },
     MiniTablineModifiedVisible = { fg = p.number, bg = p.bg_deep },
-    MiniTablineModifiedHidden = { fg = t.modified_dim, bg = p.bg_deep },
-    MiniTablineFill = { bg = p.bg_deep },
-    MiniTablineTrunc = { fg = p.muted, bg = p.bg_deep },
+    MiniTablineModifiedHidden = { fg = t.modified_dim, bg = t.tab },
+    MiniTablineFill = { bg = t.tab },
+    MiniTablineTrunc = { fg = p.muted, bg = t.tab },
     MiniTablineTabpagesection = { fg = p.bg_deep, bg = p.func, bold = true },
   }
 
@@ -87,7 +88,7 @@ function M.by_plugin(p)
     TelescopeResultsField = "@variable.member",
   }
 
-  -- File tree: a side bar on the deep navy, like the user's old tree.
+  -- File tree: a side bar on the deep background, like the user's old tree.
   g["neo-tree.nvim"] = {
     NeoTreeNormal = { fg = p.fg, bg = p.bg_deep },
     NeoTreeNormalNC = "NeoTreeNormal",
@@ -221,7 +222,7 @@ function M.by_plugin(p)
     FloatermBorder = { fg = p.bg_raised, bg = p.bg_raised },
   }
 
-  -- Markdown rendering: each heading on a tint of its own colour, code on the deep navy.
+  -- Markdown rendering: each heading on a tint of its own colour, code on the deep background.
   local md = {
     RenderMarkdownCode = { bg = p.bg_deep },
     RenderMarkdownCodeInline = { bg = p.bg_raised },
@@ -235,7 +236,7 @@ function M.by_plugin(p)
   end
   g["render-markdown.nvim"] = md
 
-  -- Diagnostics list: a bottom bar on the deep navy.
+  -- Diagnostics list: a bottom bar on the deep background.
   g["trouble.nvim"] = {
     TroubleNormal = { fg = p.fg, bg = p.bg_deep },
     TroubleNormalNC = "TroubleNormal",

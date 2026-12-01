@@ -17,7 +17,7 @@ local function hl(name)
 end
 
 t.check("the default scheme is nimble", vim.g.colors_name == "nimble", vim.g.colors_name)
-t.check("Normal has the logo navy", hex(hl("Normal").bg) == "#101a29", vim.inspect(hl("Normal")))
+t.check("Normal has the editor background", hex(hl("Normal").bg) == "#222436", vim.inspect(hl("Normal")))
 t.check("tokyonight is not in the plugin list", Config.plugins["tokyonight.nvim"] == nil)
 t.check("tokyonight is not loaded", package.loaded["tokyonight"] == nil)
 
@@ -136,7 +136,7 @@ t.check(
   line
 )
 t.check("the scheme is nimble", vim.g.colors_name == "nimble", vim.g.colors_name)
-t.check("Normal has the logo navy again", hex(hl("Normal").bg) == "#101a29", vim.inspect(hl("Normal")))
+t.check("Normal has the editor background again", hex(hl("Normal").bg) == "#222436", vim.inspect(hl("Normal")))
 t.check("nothing is saved for the default", vim.tbl_get(state.read(), "settings", "core", "theme") == nil)
 t.keys("q")
 

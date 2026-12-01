@@ -1,5 +1,5 @@
 -- The Nimble colours, by role. The first twelve are the plan's; every other tone is mixed from them,
--- so the set stays one family. The navy bg is read from the logo and does not change.
+-- so the set stays one family. The four backgrounds sit where tokyonight moon's do.
 local function hex(c)
   return tonumber(c:sub(2, 3), 16), tonumber(c:sub(4, 5), 16), tonumber(c:sub(6, 7), 16)
 end
@@ -15,12 +15,12 @@ local function mix(a, b, amount)
 end
 
 local p = {
-  bg = "#101a29", -- editor background, the logo navy
-  bg_deep = "#0b1320", -- status line, message area, side bars
-  bg_raised = "#172438", -- floats, popup menu, folds
-  line = "#223250", -- separators, indent guides, borders
+  bg = "#222436", -- editor background
+  bg_deep = "#1e2030", -- status line, message area, side bars
+  bg_raised = "#2a2e45", -- floats, popup menu, folds
+  line = "#333955", -- separators, indent guides, borders
   fg = "#d6deeb", -- text
-  muted = "#7c8ba3", -- comments, quiet text that still carries meaning
+  muted = "#8c99ae", -- comments, quiet text that still carries meaning
   leaf = "#8fd694", -- strings, the leaf
   func = "#7fb4ff", -- functions and methods
   keyword = "#b69cff", -- keywords
@@ -58,13 +58,13 @@ p.ok_bg = mix(p.ok, p.bg, 0.1)
 p.git_add = mix(p.leaf, p.type, 0.5) -- teal, as in the tokyonight tweaks
 p.git_change = p.keyword
 p.git_delete = p.error
-p.diff_add = mix(p.git_add, p.bg, 0.15)
+p.diff_add = mix(p.git_add, p.bg, 0.12)
 p.diff_change = mix(p.git_change, p.bg, 0.12)
 p.diff_delete = mix(p.git_delete, p.bg, 0.15)
-p.diff_text = mix(p.git_change, p.bg, 0.3)
+p.diff_text = mix(p.git_change, p.bg, 0.22)
 
 -- Backgrounds that text sits on.
-p.selection = mix(p.func, p.bg, 0.2)
+p.selection = mix(p.func, p.bg, 0.14)
 p.search = mix(p.number, p.bg, 0.4)
 p.cursor_line = mix(p.line, p.bg, 0.35)
 

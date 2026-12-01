@@ -44,16 +44,16 @@ local ok, err = pcall(vim.cmd.colorscheme, "nimble")
 check(":colorscheme nimble loads", ok, err)
 check("g:colors_name is nimble", vim.g.colors_name == "nimble", vim.g.colors_name)
 check("background is dark", vim.o.background == "dark")
-check("Normal has the logo navy", hex(hl("Normal").bg) == "#101a29", vim.inspect(hl("Normal")))
+check("Normal has the editor background", hex(hl("Normal").bg) == "#222436", vim.inspect(hl("Normal")))
 
 local p = require("nimblevim.theme.palette")
 local plan = {
-  bg = "#101a29",
-  bg_deep = "#0b1320",
-  bg_raised = "#172438",
-  line = "#223250",
+  bg = "#222436",
+  bg_deep = "#1e2030",
+  bg_raised = "#2a2e45",
+  line = "#333955",
   fg = "#d6deeb",
-  muted = "#7c8ba3",
+  muted = "#8c99ae",
   leaf = "#8fd694",
   func = "#7fb4ff",
   keyword = "#b69cff",
@@ -238,7 +238,7 @@ check(
 
 ok, err = pcall(vim.cmd.colorscheme, "nimble")
 check(":colorscheme nimble twice is fine", ok and vim.g.colors_name == "nimble", err)
-check("Normal is unchanged", hex(hl("Normal").bg) == "#101a29" and hex(hl("Normal").fg) == p.fg)
+check("Normal is unchanged", hex(hl("Normal").bg) == "#222436" and hex(hl("Normal").fg) == p.fg)
 check("added groups survive :colorscheme nimble", hex(hl("NimbleTestGroup").fg) == p.leaf)
 
 vim.cmd.colorscheme("habamax")
@@ -248,7 +248,7 @@ theme.add(function()
 end)
 check("add() under another scheme waits", hl("NimbleTestLater").fg == nil)
 vim.cmd.colorscheme("nimble")
-check("back to nimble, Normal is navy", hex(hl("Normal").bg) == "#101a29")
+check("back to nimble, Normal is its own again", hex(hl("Normal").bg) == "#222436")
 check(
   "and the added groups are back",
   hex(hl("NimbleTestGroup").fg) == p.leaf and hex(hl("NimbleTestLater").fg) == "#123456"

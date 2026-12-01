@@ -322,7 +322,7 @@ local function filetype_colour()
 end
 local ft, str = filetype_colour()
 t.check(
-  "the file type shows in blue on the raised navy",
+  "the file type shows in blue on the raised background",
   hex(ft.fg) == p.func and hex(ft.bg) == p.bg_raised,
   vim.inspect(ft) .. " " .. str
 )

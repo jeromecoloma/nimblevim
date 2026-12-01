@@ -38,6 +38,7 @@ return {
         main = "ibl",
         event = EVENTS,
         opts = {
+          indent = { char = "│", tab_char = "│" },
           scope = { show_start = false },
           exclude = { filetypes = { "dashboard" } },
         },

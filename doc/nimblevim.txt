@@ -387,7 +387,7 @@ A preset with the name of a built-in one replaces it.
 
 Two colour schemes, picked with the core setting `theme`:
 
-  nimble      the default. Nimble Vim's own scheme, on the navy #101a29.
+  nimble      the default. Nimble Vim's own scheme, on the slate #222436.
               `:colorscheme nimble` loads it.
   tokyonight  tokyonight (moon) with Nimble Vim's tweaks. Downloaded the
               first time you choose it.

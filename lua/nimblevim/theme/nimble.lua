@@ -51,7 +51,7 @@ function M.groups(p)
     Underlined = { underline = true },
     Ignore = "Normal",
 
-    -- Messages; the message area sits on the deep navy, like the status line.
+    -- Messages; the message area sits on the deep background, like the status line.
     MsgArea = { fg = p.fg, bg = p.bg_deep },
     MsgSeparator = { fg = p.line, bg = p.bg_deep },
     ErrorMsg = { fg = p.error },
