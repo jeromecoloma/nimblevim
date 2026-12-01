@@ -127,7 +127,9 @@ local function row(group, s, value, when)
   local shown = M.show(value)
   local label = M.label(s.key, s.def)
   local desc = type(s.def.desc) == "string" and s.def.desc or ""
-  local hl = when == "off" and "NimblePanelDim" or when == "after restart" and "NimblePanelPending" or "NimblePanelValue"
+  local hl = when == "off" and "NimblePanelDim"
+    or when == "after restart" and "NimblePanelPending"
+    or "NimblePanelValue"
   return {
     { label, when == "off" and "NimblePanelDim" or nil },
     right = { { shown, hl } },
