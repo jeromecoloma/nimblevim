@@ -55,7 +55,7 @@ local cfg = vim.api.nvim_win_get_config(fr)
 local top, left = cfg.row, cfg.col
 t.check("under the cursor's line", top == pos.row, ("%d vs %d"):format(top, pos.row))
 local c = t.cell(top, left)
-t.check("a rounded border on the dim", c.char == "╭" and c.fg == p.border and c.bg == p.backdrop_dim, vim.inspect(c))
+t.check("a rounded border on the dialogs' deeper dim", c.char == "╭" and c.fg == p.border and c.bg == p.backdrop_deep, vim.inspect(c))
 c = t.cell(top + 1, left + 3)
 t.check(
   "Rename bold and bright",

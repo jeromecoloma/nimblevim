@@ -86,6 +86,7 @@ p.diff_text = mix(p.git_change, p.bg, 0.15)
 -- More backgrounds that are not drawn.
 p.reference = mix(p.selection, p.bg, 0.6) -- other uses of the word under the cursor
 p.backdrop_dim = mix(p.backdrop, p.bg, 0.6) -- the editor seen through the backdrop
+p.backdrop_deep = mix(p.backdrop, p.bg, 0.88) -- the same through a dialog's deeper backdrop
 
 -- p.mix(a, b, amount) for a shade of your own; kept out of pairs(p), which holds only colours.
 return setmetatable(p, { __index = { mix = mix } })
