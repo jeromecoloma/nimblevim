@@ -268,8 +268,8 @@ docked at the right lists all its keys while it is open. The main ones:
 git.signs has no key to stage or throw away one change. Put the cursor in
 the change and run `:Gitsigns stage_hunk` (again to unstage it) or
 `:Gitsigns reset_hunk`. With git.fugitive on, `:Git` opens the status
-window: `=` on a file shows its changes, `s` on one of them stages only
-that change, `u` on a staged one unstages it.
+window at the top: `=` on a file shows its changes, `s` on one of them
+stages only that change, `u` on a staged one unstages it.
 
                                                            *nimblevim-dialogs*
 Rename (`grn`, `space rn`) asks for the new name in a small window under
