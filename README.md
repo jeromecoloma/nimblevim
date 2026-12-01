@@ -371,6 +371,8 @@ Use these after an operator (`d`, `c`, `y`) or in visual mode: `daf` deletes a f
 | `space na` | normal | All messages | `ui.messages` |
 | `space nd` | normal | Dismiss messages | `ui.messages` |
 
+With `ui.messages` on, the command line is the bottom row, Tab lists its completions just above it, and messages show for a few seconds in a box at the top right.
+
 ### Tools
 
 `tools.repl` and `tools.test` are off by default.
