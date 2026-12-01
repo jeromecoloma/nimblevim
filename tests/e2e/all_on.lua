@@ -244,38 +244,54 @@ t.check(
     panel.open("health")
     return not health.scanning()
       and vim.iter(panel.lines()):any(function(l)
-        return l:find("^   GONE QUIET%s+%d+ of %d+ plugins") ~= nil
+        return l:find("Plugins gone quiet%s+%d+ of %d+") ~= nil or l:find("Plugins gone quiet%s+none of") ~= nil
       end)
   end, 200)
 )
+-- Every category open, so its rows show.
+local function open_all()
+  for i, l in ipairs(panel.lines()) do
+    if vim.startswith(l, "   ▸ ") then
+      vim.api.nvim_win_set_cursor(panel.info().win, { i, 0 })
+      panel.press("<CR>")
+      return open_all()
+    end
+  end
+end
+open_all()
 local tab_lines = panel.lines()
 vim.fn.writefile(tab_lines, t.root .. "/logs/all_on.health")
-local function section(title)
+-- The rows of the category named title, when open.
+local function category(title)
   local out, inside = {}, false
   for _, l in ipairs(tab_lines) do
-    if l:match("^   [A-Z][A-Z /]+$") or l:match("^   [A-Z][A-Z /]+  ") then
-      inside = l:find("^   " .. title) ~= nil
-    elseif inside and l ~= "" then
+    if not vim.startswith(l, "        ") then
+      inside = vim.startswith(l, "   ▾ " .. title .. " ")
+    elseif inside then
       out[#out + 1] = l
     end
   end
   return out
 end
-local not_installed = vim.tbl_filter(function(l)
-  return not l:match("%sinstalled$")
-end, section("TOOLS"))
-t.check("every tool is installed", #not_installed == 0, table.concat(not_installed, "\n"))
+local tools_row = vim.iter(tab_lines):find(function(l)
+  return vim.startswith(l, "   ▾ Tools ")
+end)
+t.check(
+  "every tool is installed",
+  tools_row and tools_row:match("%s(%d+) installed$") == tostring(#health.tools()),
+  table.concat(tab_lines, "\n")
+)
 local missing = vim.tbl_filter(function(l)
   return l:match("%smissing$") ~= nil
-end, section("PROGRAMS"))
+end, category("Optional programs"))
 t.check("programs that are missing are named", true, table.concat(missing, "\n"))
 -- Every quiet plugin left is one the step 4 decisions keep, and the row says why. A plugin that goes
 -- quiet later fails this until it is replaced or kept on purpose in health.kept_quiet.
 local quiet = vim.tbl_filter(function(l)
   return l:match("%d%d%d%d%-%d%d%-%d%d$") ~= nil
-end, section("GONE QUIET"))
+end, category("Plugins gone quiet"))
 for _, row in ipairs(quiet) do
-  local name = row:match("^   (%S+)")
+  local name = row:match("^%s+%S+ (%S+)")
   vim.api.nvim_win_set_cursor(panel.info().win, { vim.fn.index(tab_lines, row) + 1, 0 })
   vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
   if panel.info().narrow then
@@ -287,12 +303,12 @@ for _, row in ipairs(quiet) do
   end
   t.check(
     name .. " is quiet and kept on purpose, with its reason",
-    health.kept_quiet[name] and why:find("kept:", 1, true),
+    health.kept_quiet[name] and why:find("\nKept%s+%S"),
     why
   )
 end
 t.check("the tab says they are kept on purpose", #quiet == 0 or vim.iter(tab_lines):any(function(l)
-  return l:find("Each one is kept on purpose.", 1, true) ~= nil
+  return l:find("Plugins gone quiet%s+%d+ of %d+, kept on purpose$") ~= nil
 end))
 for _, name in ipairs({
   "bufferline.nvim",

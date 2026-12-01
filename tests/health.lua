@@ -114,12 +114,18 @@ check(
   vim.inspect(missing)
 )
 check("and which module wants it", missing.text == "does things (With tools)", missing.text)
+check(
+  "and what for and by which modules, as fields",
+  missing.why == "does things" and vim.deep_equal(missing.by, { "fixture.tooled" }),
+  vim.inspect(missing)
+)
 local optional = find(rows, "program:nimble-optional")
 check("a missing optional program is only a note", optional.level == "info" and optional.todo:find("optional", 1, true))
 check("programs of off modules are not checked", not find(rows, "program:nimble-off"))
 health.programs = {
   { name = "git", why = "downloads plugins", by = { "core" } },
   { name = "nimble-no-such-program", why = "does things", by = { "fixture.tooled" } },
+  { name = "nimble-optional", optional = true, why = "helps", by = { "fixture.tooled" } },
 }
 
 -- Nimble Vim itself.
@@ -342,54 +348,118 @@ end
 
 panel.open("health")
 check("the Health tab opens", panel.info().tab == "health")
-for _, h in ipairs({
-  "^   TOOLS",
-  "^   PROGRAMS ON YOUR PATH",
-  "^   PLUGIN UPDATES",
-  "^   GONE QUIET",
-  "^   NIMBLE VIM",
-}) do
-  check("it has the section " .. h:sub(5), line_of(h), table.concat(lines(), "\n"))
+local function text()
+  return table.concat(lines(), "\n")
 end
-local _, tl = line_of("^   TOOLS")
-check("a section heading sums up its rows", tl:find("%d+ installed, %d+ missing"), tl)
+local look_at, look_line = line_of("^   NEEDS A LOOK  %d+$")
+check("what needs a look comes first", look_at == 1, text())
+check("then what is all good", line_of("^   ALL GOOD$"), text())
+check("then what is worth knowing", line_of("^   WORTH KNOWING$"), text())
+local n = tonumber(look_line:match("(%d+)$"))
+check(
+  "the header counts what needs a look",
+  panel.header():match("(%d+) things? to look at$") == tostring(n),
+  panel.header()
+)
+local look_rows = 0
+for i = 2, #lines() do
+  if lines()[i] == "" then
+    break
+  end
+  look_rows = look_rows + 1
+end
+check("as many rows as the heading says", look_rows == n, text())
 local _, l = line_of("badtool")
-check("a tool row: name, status", l and l:match("^   badtool%s+missing$") ~= nil, l)
+check("a tool that needs a look: a blank lead, name, status", l and l:match("^     badtool%s+missing$") ~= nil, l)
 local d = details_at("badtool")
 check(
-  "its details: what it is, what to do",
-  d:find("A tool Mason installs", 1, true) and d:find("switch on Off by default", 1, true),
+  "its details: what it is, used by, what to do",
+  d:find("A tool Mason installs", 1, true)
+    and d:find("Used by     With tools", 1, true)
+    and d:find("What to do  switch on Off by default", 1, true),
   d
 )
+check("its status beside the name", d:match("^badtool%s+● missing\n") ~= nil, d)
 _, l = line_of("nimble%-no%-such%-program")
-check("a program row", l and l:match("^   nimble%-no%-such%-program%s+missing$") ~= nil, l)
+check("a program row", l and l:match("^     nimble%-no%-such%-program%s+missing$") ~= nil, l)
 d = details_at("nimble%-no%-such%-program")
 check(
-  "its details",
+  "its details: what for, used by, what to do",
   d:find("A program on your PATH", 1, true)
-    and d:find("install nimble-no-such-program", 1, true)
-    and d:find("does things", 1, true),
+    and d:find("What for    does things", 1, true)
+    and d:find("Used by     With tools", 1, true)
+    and d:find("install nimble-no-such-program", 1, true),
   d
 )
-_, l = line_of("%s1 update$")
-check("the update count is shown", l ~= nil, table.concat(lines(), "\n"))
+check("updates not checked need a look", line_of("^     1 plugin%s+not checked$"), text())
+check("the update count is shown", line_of("^     Plugin updates%s+1 update$"), text())
+
+-- Categories: closed at first, enter opens and closes them.
+check("all good tools are one closed row", line_of("^   ▸ Tools%s+1 installed$") and not line_of("goodtool"), text())
+check("programs found", line_of("^   ▸ Programs on your PATH%s+1 found$"), text())
+check("Nimble Vim's checks", line_of("^   ▸ Nimble Vim%s+%d+ checks ok$"), text())
+check("optional programs are worth knowing", line_of("^   ▸ Optional programs%s+1 missing$"), text())
+d = details_at("^   ▸ Tools")
+check("a category's details list its rows", d:find("^Tools%s+1 installed\n") and d:find("● goodtool", 1, true), d)
+check("enter opens or closes it", footer():find("enter open/close a section", 1, true), footer())
+panel.press("<CR>")
+check("enter opens it", line_of("^   ▾ Tools%s+1 installed$") and line_of("^        ● goodtool$"), text())
+d = details_at("goodtool")
+check("a row inside shows its own details", d:find("^goodtool%s+● installed\n"), d)
+check("on it too, enter closes the section", footer():find("enter open/close a section", 1, true), footer())
+panel.press("<CR>")
+check(
+  "enter on a row inside closes it, the cursor back on the category",
+  not line_of("goodtool") and panel.lines()[vim.api.nvim_win_get_cursor(panel.info().win)[1]]:find("Tools", 1, true),
+  text()
+)
+details_at("^     badtool")
+check("no enter on a row that needs a look", not footer():find("enter", 1, true), footer())
+local before = text()
+panel.press("<CR>")
+check("and enter does nothing there", text() == before, text())
+vim.api.nvim_win_set_cursor(panel.info().win, { (line_of("^   ▸ Optional programs")), 0 })
+panel.press("<CR>")
+check("a missing optional program shows a ring", line_of("^        ○ nimble%-optional%s+missing$"), text())
 check(
   "the tab fills in once the history is read",
   vim.wait(5000, function()
-    return line_of("^   old%.nvim%s+%d%d%d%d%-%d%d%-%d%d$") ~= nil
+    return line_of("^   ▸ Plugins gone quiet%s+%d+ of 4, %d+ due for replacement$") ~= nil
   end, 20),
-  table.concat(lines(), "\n")
+  text()
 )
-_, l = line_of("^   Neovim .*%sok$")
-check("Neovim's version row", l ~= nil)
-check("the header counts what needs a look", panel.header():find("%d+ things? to look at$"), panel.header())
+vim.api.nvim_win_set_cursor(panel.info().win, { (line_of("^   ▸ Plugins gone quiet")), 0 })
+panel.press("<CR>")
+check("a quiet plugin, with its date", line_of("^        ● old%.nvim%s+%d%d%d%d%-%d%d%-%d%d$"), text())
+d = details_at("old%.nvim")
+check(
+  "its details: last commit, used by, what to do",
+  d:find("Last commit", 1, true) and d:find("What to do  replace it before version 1", 1, true),
+  d
+)
+check("quiet plugins are not counted as needing a look", panel.header():match("(%d+) things?") == tostring(n))
+
+-- Narrow: enter opens the details under a row.
+vim.o.columns = 100
+vim.api.nvim_exec_autocmds("VimResized", {})
+check("the panel is narrow", panel.info().narrow)
+vim.api.nvim_win_set_cursor(panel.info().win, { (line_of("^     badtool")), 0 })
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
+check("narrow, enter opens the details", footer():find("enter open/close", 1, true), footer())
+panel.press("<CR>")
+check("under the row", table.concat(panel.details(), "\n"):find("A tool Mason installs", 1, true), text())
+panel.press("<CR>")
+check("and closes them", #panel.details() == 0, text())
+vim.o.columns = 160
+vim.api.nvim_exec_autocmds("VimResized", {})
+
 local f = footer()
 check("footer offers u and U", f:find("u check updates", 1, true) and f:find("U update all", 1, true), f)
 check("footer offers r", f:find("r check again", 1, true), f)
 check("no i while no tool can be installed here", not f:find("i install", 1, true), f)
 check("nothing touched the network on open", manage_calls == 1)
 
-vim.api.nvim_win_set_cursor(panel.info().win, { (line_of("^   Neovim .*%sok$")), 0 })
+vim.api.nvim_win_set_cursor(panel.info().win, { (line_of("^     Plugin updates")), 0 })
 panel.press("i")
 check(
   "i off a tool row says where to put the cursor",
@@ -466,7 +536,7 @@ check("and says so", panel.info().message == "Installing badtool with Mason…",
 check(
   "the row reads installing",
   vim.wait(1000, function()
-    return line_of("^   badtool .*installing$") ~= nil
+    return line_of("^     badtool .*installing$") ~= nil
   end, 20),
   table.concat(lines(), "\n")
 )
@@ -477,7 +547,7 @@ check(
   "a failed install reads failed, and how to try again",
   vim.wait(1000, function()
     local _, x = line_of("badtool")
-    return x and x:match("^   badtool%s+failed$") ~= nil
+    return x and x:match("^     badtool%s+failed$") ~= nil
   end, 20),
   table.concat(lines(), "\n")
 )
@@ -498,9 +568,9 @@ check(
 installed.badtool = true
 emit("package:install:success", pkgs.badtool)
 check(
-  "a later success reads installed",
+  "a later success is all good",
   vim.wait(1000, function()
-    return line_of("^   badtool .*installed$") ~= nil
+    return line_of("^   ▸ Tools%s+2 installed$") ~= nil and not line_of("^     badtool")
   end, 20),
   table.concat(lines(), "\n")
 )
@@ -508,7 +578,7 @@ check(
 panel.filter("old.nvim")
 check(
   "the filter finds a quiet plugin",
-  line_of("old%.nvim") and line_of("^   GONE QUIET") and not line_of("^   TOOLS"),
+  line_of("old%.nvim") and line_of("^   ▾ Plugins gone quiet") and not line_of("Tools"),
   table.concat(lines(), "\n")
 )
 panel.filter("")
@@ -539,7 +609,7 @@ state.write({ modules = all_off })
 panel.open("health")
 check(
   "with every module off the tab still shows",
-  line_of("No running module installs tools") ~= nil,
+  line_of("^     Tools%s+no running module installs tools$") ~= nil,
   table.concat(lines(), "\n")
 )
 panel.close()

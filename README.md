@@ -149,9 +149,9 @@ The same keys do the same thing on every tab. Space switches or changes the row,
 - **Keys** (`2`): the keys that work now, by owner. `a` shows every key Nimble Vim knows, marked when it does nothing (module off, or replaced by yours). Enter goes to the key's module.
 - **Settings** (`3`): colour theme, indent width, PHP version, format on save, Sidekick's AI tool. Saved in `nimble.json` and put to use at once where the setting allows. The details show the choices and when a change takes effect. In a narrow terminal Enter opens them under the row and Space changes the setting.
 - **Presets** (`4`): PHP / Laravel, Python, Flutter, Writing, Minimal and Defaults, plus yours from `lua/user/presets.lua`. The details show what a preset changes; Enter asks once, a second Enter applies it.
-- **Health** (`5`): missing tools (`i` installs), programs on your PATH, plugin updates (`u` checks, `U` updates), plugins with no upstream commit for a year, and problems with `nimble.json`, module files or keys.
+- **Health** (`5`): what needs a look comes first, then what is all good and what is worth knowing, each kind of check in a section that Enter opens and closes: tools (`i` installs a missing one), programs on your PATH, plugin updates (`u` checks, `U` updates), plugins with no upstream commit for a year, and problems with `nimble.json`, module files or keys. The details say what a row is, what it is for, which modules use it and what to do. `r` checks again.
 
-Switching a module on happens now. Switching one off waits for a restart. The footer then shows `R restart (N pending)`: `R` saves the list of open files, quits, and `bin/nv` starts Nimble Vim again with them open. `R` refuses while a file has unsaved changes, and asks for a second `R` while a program runs in a terminal.
+Switching a module on happens now. Switching one off waits for a restart. The footer then shows `R restart (N pending)`: `R` saves the list of open files, quits, and `bin/nv` starts Nimble Vim again with them open. `R` refuses while a file has unsaved changes. While a program runs in a terminal, `R` first opens a window that lists what waits for the restart and the programs it would end: `R` there restarts, Esc goes back to the panel.
 
 ## Commands
 

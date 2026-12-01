@@ -98,8 +98,9 @@ with the same lhs.
 Frame keys: j k <Down> <Up> gg G move between items; [ ] to the previous and next group; <Tab>
 <S-Tab> and 1-5 switch tabs; "/" filters; <C-d> <C-u> scroll the details; <CR> opens and closes a
 row's details when narrow; ? shows every key of the tab; R restarts when something waits for a
-restart (footer "R restart (N pending)"; with a job still running in a terminal it asks for a second
-R; started without bin/nv, the footer says "N pending: quit and start again" instead); q closes;
+restart (footer "R restart (N pending)"; with a job still running in a terminal it opens a window
+over the panel that lists what waits and the programs a restart ends, where R restarts and esc goes
+back; started without bin/nv, the footer says "N pending: quit and start again" instead); q closes;
 <Esc> closes the help, else clears the filter, else closes; editing keys (x d i p u ...) say the
 panel cannot be edited.
 
@@ -1140,19 +1141,18 @@ local function restart()
   if why then
     return message(why, "warn")
   end
+  local function go()
+    M.close()
+    local _, err = r.restart()
+    if err then
+      vim.notify("Nimble Vim: " .. err, vim.log.levels.WARN)
+    end
+  end
   local jobs = r.terminals()
-  if #jobs > 0 and not P.restart_ok then
-    P.restart_ok = true
-    return message(
-      ("%s still running in a terminal: R again restarts and ends it"):format(table.concat(jobs, ", ")),
-      "warn"
-    )
+  if #jobs > 0 then
+    return r.ask(jobs, go)
   end
-  M.close()
-  local _, err = r.restart()
-  if err then
-    vim.notify("Nimble Vim: " .. err, vim.log.levels.WARN)
-  end
+  go()
 end
 
 local function scroll_details(key)
@@ -1247,9 +1247,6 @@ function M.press(lhs)
   end
   local tab = tab_module(P.tab)
   local key = tab_keys(tab)[lhs]
-  if lhs ~= "R" then
-    P.restart_ok = nil
-  end
   P.message = nil
   if key and key.fn and key.saves and M.problem() then
     P.message, P.level = "Not saved: " .. M.problem() .. ", fix it first", "warn"

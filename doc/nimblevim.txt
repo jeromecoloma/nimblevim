@@ -192,8 +192,15 @@ leaves alone. In a narrow terminal they open under the row when Enter asks.
 
 Health tab                                            *nimblevim-panel-health*
 
-The same checks as |nimblevim-health|, and what to do about each.
+The same checks as |nimblevim-health|, grouped by need: NEEDS A LOOK
+(every row with a problem, and plugin updates not checked yet), ALL GOOD
+and WORTH KNOWING. Under the last two, each kind of check (tools, programs
+on your PATH, Nimble Vim's own checks, plugins gone quiet) is one row with
+a count, closed at first. The details say what a row is, what it is for,
+which modules use it and what to do.
 
+  Enter    open or close the section under the cursor; on a row inside
+           one, close it
   i        install the missing tool under the cursor (through Mason)
   u        check for plugin updates (uses the network)
   U        update all plugins (opens :Lazy update)
@@ -205,9 +212,10 @@ Switching a module on happens at once. Switching one off, and a few
 settings, wait for a restart. The footer then shows "R restart (N
 pending)". R saves the list of open files, quits, and bin/nv starts Nimble
 Vim again with the same files open. R refuses while a file has unsaved
-changes. While a program runs in a terminal it asks for a second R.
-Started without bin/nv, the footer reads "N pending: quit and start
-again" instead.
+changes. While a program runs in a terminal, R first opens a window over
+the panel that lists what waits for the restart and the programs it would
+end: R there restarts, Esc (or q) goes back to the panel. Started without
+bin/nv, the footer reads "N pending: quit and start again" instead.
 
 While nimble.json is not valid JSON, the panel says so in its footer and
 saves nothing, so it never overwrites the file.
