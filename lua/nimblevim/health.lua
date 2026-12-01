@@ -1,6 +1,7 @@
 -- Health checks, shared by the panel's Health tab and :checkhealth nimblevim.
 -- Each check returns rows: { id, level = "ok"|"info"|"busy"|"warn"|"error", status, name, text,
--- todo? (what to do, in the panel), advice? (what to do, in :checkhealth) }.
+-- todo? (what to do, in the panel), advice? (what to do, in :checkhealth), by? (the module ids
+-- that use it), why? (what a program is for) }.
 -- Only check_updates() and install() use the network, and only when called.
 local modules = require("nimblevim.modules")
 local state = require("nimblevim.state")
@@ -289,7 +290,15 @@ function M.tools()
   local rows = {}
   for _, tool in ipairs(order) do
     local s = M.tool_state(tool)
-    local row = { id = "tool:" .. tool, kind = "tool", tool = tool, status = s, name = tool, text = names(by[tool]) }
+    local row = {
+      id = "tool:" .. tool,
+      kind = "tool",
+      tool = tool,
+      status = s,
+      name = tool,
+      text = names(by[tool]),
+      by = by[tool],
+    }
     local why = s == "installed" and M.run_error(tool)
     if why then
       row.status, row.level = "does not run", "error"
@@ -383,6 +392,8 @@ function M.programs_check()
         kind = "program",
         name = p.name,
         text = p.why .. " (" .. names(wanted) .. ")",
+        why = p.why,
+        by = wanted,
         path = path,
       }
       if path then
@@ -584,6 +595,7 @@ function M.quiet(plugins, now)
       text = (#ids > 0 and names(ids) or "your plugins")
         .. (M.kept_quiet[q.p.name] and ("; " .. M.kept_quiet[q.p.name]) or ""),
       kept = M.kept_quiet[q.p.name] ~= nil,
+      by = ids,
       time = q.t,
     }
   end
