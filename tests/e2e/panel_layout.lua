@@ -1,7 +1,7 @@
 -- The panel's layout and key labels in a real session, at the sizes people use: names in full from
 -- 100 columns on, the state against the right edge, the details beside the list when there is
 -- room, Option keys named by their chord, the <C-_> twins folded into their Ctrl-/ key, and the
--- Keys tab on the active keys until "a".
+-- Keys tab on the active keys until "a". Then the Keys and Main drawings at 150x42.
 local t = require("e2e.helper")
 
 t.check("lazy.nvim has nothing left to install", t.wait_lazy(300000))
@@ -124,5 +124,49 @@ t.check("a shows them all", footer():find("a only keys that work", 1, true) ~= n
 t.check("an off module's keys are back, marked", find("   PYTHON REPL  off", true) ~= nil)
 t.keys("a")
 t.check("a again: active only", find("   PYTHON REPL", true) == nil)
+
+-- The Keys drawing at 150x42: space g under Finder, its details beside the list, enter to Finder.
+resize(150, 42)
+t.keys("gg")
+t.check("the Keys header sums up", vim.endswith(panel.header(), "keys that work now"), panel.header())
+local L = panel.info().layout
+local more = vim.api.nvim_buf_get_lines(panel.info().frame_buf, L.list + L.list_rows, L.list + L.list_rows + 1, false)[1]
+t.check("the Keys list ends in more, without a count", more:match("^│   ↓ more%s+│") ~= nil, more)
+local _, finder = find("^   FINDER  %d+ keys$")
+t.check("Finder's keys sit under FINDER  N keys", finder ~= nil, table.concat(lines(), "\n"))
+local grep = details_of("Search text in files")
+t.check(
+  "space g's details: mode, owner with its dot, works, more from Finder",
+  vim.startswith(grep, "space g\nSearch text in files\n\nMode      normal\nFrom      Finder  ● on\n")
+    and grep:find("\nWorks     yes, nothing of yours replaces it\n\nMore from Finder  %d+\n") ~= nil,
+  grep
+)
+local dpos = vim.api.nvim_win_get_position(panel.info().details)
+local title = t.cell(dpos[1], dpos[2])
+t.check("the key on top is the key colour, bold", title.char == "s" and title.bold and title.fg == t.hex("NimbleKey"), vim.inspect(title))
+t.keys("<CR>")
+t.check(
+  "enter goes to Finder on the Modules tab",
+  panel.info().tab == "modules" and vim.api.nvim_get_current_line() == "   ● Finder",
+  vim.api.nvim_get_current_line()
+)
+t.check(
+  "the Modules header counts the modules on",
+  panel.header():match("%d+ of " .. #modules.all() .. " on$") ~= nil,
+  panel.header()
+)
+local fdetails = table.concat(panel.details(), "\n")
+t.check(
+  "Finder's details as drawn",
+  fdetails:match("^Finder%s+● on\neditor%.finder · Editor · on by default\n\nKeys  %d+\nCtrl%-p        Find a file\n") ~= nil
+    and fdetails:find("\nNeeds         nothing else\nInstalls      no tools\nSettings      none\n\nPlugins  %d+\n") ~= nil,
+  fdetails
+)
+t.check(
+  "the wide footer as drawn",
+  vim.startswith(footer(), "space toggle   s settings   d default   / filter   [ ] group   Ctrl-d Ctrl-u scroll details")
+    and vim.endswith(footer(), "? help   q close"),
+  footer()
+)
 t.keys("q")
 t.check("q closes", not panel.is_open())

@@ -41,6 +41,7 @@ TABS. lua/nimblevim/panel/<id>.lua returns:
     list_width = 52,                 -- optional: the list column's width when details show beside it
     list_min = 60,                   -- optional: narrower list column allowed to keep the details
     placeholder = "type to filter",  -- optional: the filter field's text while it is empty
+    more = "↓ %d more",              -- optional: the line under a list that goes on, %d the items
   }
 
 render(ctx) returns the list's lines, top to bottom. A line is a string, or a table:
@@ -661,7 +662,8 @@ local function draw_frame()
       return fill(out, lw)
     elseif r == overflow then
       local n = more()
-      return fill({ { spaces(LEFT) }, { n > 0 and ("↓ %d more"):format(n) or "", "NimblePanelDim" } }, lw)
+      local text = (tab_module(P.tab).more or "↓ %d more"):format(n)
+      return fill({ { spaces(LEFT) }, { n > 0 and text or "", "NimblePanelDim" } }, lw)
     end
     return { { spaces(lw) } }
   end
