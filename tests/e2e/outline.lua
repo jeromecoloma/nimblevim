@@ -1,8 +1,13 @@
 -- The outline sidebar (editor.outline) with the default modules: Markdown headings from the file,
 -- Lua symbols from lua_ls. The drawn look: 40 columns on the right, a header with the file name,
--- kinds as words on the right, the leaf bar on the symbol under the cursor, no icons.
+-- an icon for each symbol's kind and its kind as a word on the right, the leaf bar on the symbol
+-- under the cursor.
 local t = require("e2e.helper")
 local p = require("nimblevim.theme.palette")
+local icons = require("nimblevim.ui.icons")
+local function glyph(name)
+  return icons.get(name).glyph
+end
 
 t.check("lazy.nvim installed everything", t.wait_lazy(300000))
 vim.o.swapfile = false
@@ -25,7 +30,7 @@ local function outline_lines()
 end
 local function row_of(name)
   for i, line in ipairs(outline_lines()) do
-    if vim.trim((line:gsub("▾ ", ""):gsub("▸ ", ""))) == name then
+    if vim.endswith(line, " " .. name) then
       return i
     end
   end
@@ -88,7 +93,11 @@ t.check("a blank row above the header", vim.wo[win].winbar == " ")
 t.check("no number, sign or status column", not vim.wo[win].number and vim.wo[win].statuscolumn == "")
 
 local lines = outline_lines()
-t.check("the header names the outline", lines[1] == "   Outline", lines[1])
+t.check(
+  "the header names the outline, after its icon",
+  lines[1] == "   " .. glyph("ui.outline") .. " Outline",
+  lines[1]
+)
 local header = vim.api.nvim_buf_get_extmarks(buf, -1, 0, 0, { details = true })
 local meta = vim.iter(header):find(function(m)
   return m[4].virt_text_pos == "right_align"
@@ -100,24 +109,29 @@ t.check(
 )
 t.check("a blank row under the header", meta and meta[4].virt_lines and #meta[4].virt_lines == 1, vim.inspect(meta))
 t.check(
-  "headings nest by level, with arrows on parents",
+  "headings nest by level, with chevrons on parents and an icon for each level",
   vim.deep_equal(lines, {
-    "   Outline",
-    "   ▾ Guide",
-    "     ▾ Install",
-    "         From source",
-    "       Use",
+    "   " .. glyph("ui.outline") .. " Outline",
+    "   " .. glyph("chevron.open") .. " " .. glyph("markdown.heading_1") .. " Guide",
+    "     " .. glyph("chevron.open") .. " " .. glyph("markdown.heading_2") .. " Install",
+    "         " .. glyph("markdown.heading_3") .. " From source",
+    "       " .. glyph("markdown.heading_2") .. " Use",
   }),
   vim.inspect(lines)
 )
 t.check("a code block's # line is no heading", not table.concat(lines, "\n"):find("not a heading"))
 t.check("the kind is a word on the right", kind_at(row_of("Install")) == "h2", kind_at(row_of("Install")))
-local icons = vim.iter(lines):any(function(line)
-  return vim.iter(vim.fn.str2list(line)):any(function(c)
-    return c >= 0xE000 and c <= 0xF8FF or c >= 0xF0000
-  end)
-end)
-t.check("no icon glyphs", not icons, vim.inspect(lines))
+local function icon_at(lnum, col, name, what)
+  local c = t.text_cell(win, lnum, col)
+  local role = icons.get(name)
+  t.check(what, c.char == role.glyph and c.fg == t.hex(role.hl), vim.inspect(c))
+end
+icon_at(1, 3, "ui.outline", "the header icon is muted")
+local title = t.text_cell(win, 1, 5)
+t.check("the title bright and bold", title.char == "O" and title.fg == p.fg_bright and title.bold, vim.inspect(title))
+icon_at(row_of("Guide"), 3, "chevron.open", "the chevron is muted")
+icon_at(row_of("Guide"), 5, "markdown.heading_1", "a level 1 heading's icon in its colour")
+icon_at(row_of("From source"), 9, "markdown.heading_3", "a level 3 heading's icon in its colour")
 
 local sidebar = require("nimblevim.ui.sidebar")
 t.check(
@@ -146,8 +160,8 @@ t.check(
   vim.wo[source].winhighlight
 )
 
--- The symbol under the editor's cursor: the leaf bar in the first cell, the row on the band and
--- the name bright and bold.
+-- The symbol under the editor's cursor: the leaf bar in the first cell, the row on the selection
+-- and the name bright and bold.
 vim.api.nvim_set_current_win(source)
 t.check(
   "the key row goes when the editor has focus",
@@ -159,10 +173,10 @@ t.check(
 local here = row_of("From source")
 local bar = t.text_cell(win, here, 0)
 t.check("the symbol under the cursor has the leaf bar", bar.char == "▎" and bar.fg == p.leaf, vim.inspect(bar))
-t.check("on the band", bar.bg == p.band, vim.inspect(bar))
-local name = t.text_cell(win, here, 9)
+t.check("on the selection", bar.bg == p.selection, vim.inspect(bar))
+local name = t.text_cell(win, here, 11)
 t.check("its name bright and bold", name.char == "F" and name.fg == p.fg_bright and name.bold, vim.inspect(name))
-local other = t.text_cell(win, row_of("Install"), 7)
+local other = t.text_cell(win, row_of("Install"), 9)
 t.check("another row is plain", other.char == "I" and other.bg == p.bg_deep and not other.bold, vim.inspect(other))
 t.check("the editor keeps the cursor", vim.api.nvim_get_current_win() == source)
 t.check("the cursor shows again in the editor", vim.o.guicursor:find("NimbleCursorHidden", 1, true) == nil, vim.o.guicursor)
@@ -177,7 +191,7 @@ vim.api.nvim_win_set_cursor(win, { row_of("Install"), 0 })
 t.keys("<Tab>")
 t.check(
   "Tab folds a heading",
-  row_of("From source") == nil and outline_lines()[row_of("Install")]:find("▸", 1, true),
+  row_of("From source") == nil and outline_lines()[row_of("Install")]:find(glyph("chevron.closed"), 1, true),
   vim.inspect(outline_lines())
 )
 t.keys("<Tab>")
@@ -235,8 +249,16 @@ t.check(
 )
 local add = row_of("M.add") or row_of("add")
 t.check("a function is a function", kind_at(add) == "function", kind_at(add))
-local last = t.text_cell(outline_win(), add, vim.fn.strdisplaywidth(outline_lines()[add]) - 1)
-t.check("named in the function colour", last.fg == p.func, vim.inspect(last))
+local width = vim.fn.strdisplaywidth(outline_lines()[add])
+local last = t.text_cell(outline_win(), add, width - 1)
+t.check("named in the text colour", last.fg == p.fg, vim.inspect(last))
+local name_width = vim.fn.strdisplaywidth(row_of("M.add") and "M.add" or "add")
+local icon = t.text_cell(outline_win(), add, width - name_width - 2)
+t.check(
+  "after the function icon in its colour",
+  icon.char == glyph("kind.function") and icon.fg == t.hex(icons.get("kind.function").hl),
+  vim.inspect(icon)
+)
 t.check("its local variables are left out", row_of("sum") == nil, vim.inspect(outline_lines()))
 t.keys("<C-w>p")
 vim.api.nvim_win_set_cursor(lua_win, { 5, 2 })

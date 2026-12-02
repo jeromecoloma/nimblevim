@@ -1,6 +1,6 @@
 -- The outline sidebar: the symbols of the file in the editor, from its language server (Markdown
--- headings from the file itself), in a column on the right. Kinds are words, no icons. The symbol
--- under the editor's cursor carries the leaf bar.
+-- headings from the file itself), in a column on the right. Each symbol has its kind's icon, and its
+-- kind as a word on the right. The symbol under the editor's cursor carries the leaf bar.
 local M = {
   id = "editor.outline",
   name = "Outline sidebar",
@@ -28,21 +28,25 @@ local HEADING = { Namespace = true, Module = true, Package = true }
 -- Kinds whose local variables are left out.
 local BODY = { Function = true, Method = true, Constructor = true }
 
+-- Type names keep the type colour; other names are plain, their icon carries the kind's colour.
 local NAME_HL = {
   Class = "NimbleOutlineType",
   Interface = "NimbleOutlineType",
   Struct = "NimbleOutlineType",
   Enum = "NimbleOutlineType",
   TypeParameter = "NimbleOutlineType",
-  Method = "NimbleOutlineFunction",
-  Function = "NimbleOutlineFunction",
-  Constructor = "NimbleOutlineFunction",
-  Operator = "NimbleOutlineFunction",
-  Property = "NimbleOutlineProperty",
-  Field = "NimbleOutlineProperty",
-  Constant = "NimbleOutlineConstant",
-  EnumMember = "NimbleOutlineConstant",
 }
+
+local icons = require("nimblevim.ui.icons")
+
+-- A symbol kind's icon; Markdown headings ("h2") take the heading icons, the deeper ones level 3's.
+local function kind_icon(kind)
+  local level = tonumber(kind:match("^h(%d)$"))
+  if level then
+    return icons.get("markdown.heading_" .. math.min(level, 3))
+  end
+  return icons.kind(kind)
+end
 
 local KEYROW = {
   { "<CR>", "go to" },
@@ -320,8 +324,9 @@ local function render(st)
     return
   end
   local name = st.source and vim.api.nvim_buf_is_valid(st.source) and vim.api.nvim_buf_get_name(st.source) or ""
-  local lines = { (" "):rep(PAD) .. "Outline" }
-  local marks = {}
+  local title_icon = icons.chunk("ui.outline")
+  local lines = { (" "):rep(PAD) .. title_icon[1] .. "Outline" }
+  local marks = { { 0, PAD, PAD + #title_icon[1], title_icon[2] } }
   st.rows = st.symbols and rows_of(st, st.symbols) or nil
   for _, row in ipairs(st.rows or {}) do
     local s = row.symbol
@@ -331,11 +336,15 @@ local function render(st)
       text = lead
     elseif #s.children > 0 then
       local open = not (st.folded[st.source] or {})[row.key]
-      marks[#marks + 1] = { #lines, #lead, #lead + #"▾", "NimbleListMeta" }
-      text = lead .. (open and "▾" or "▸") .. " "
+      local chevron = icons.chunk(open and "chevron.open" or "chevron.closed")
+      marks[#marks + 1] = { #lines, #lead, #lead + #chevron[1], chevron[2] }
+      text = lead .. chevron[1]
     else
       text = lead .. "  "
     end
+    local icon = icons.chunk(kind_icon(s.kind))
+    marks[#marks + 1] = { #lines, #text, #text + #icon[1], icon[2] }
+    text = text .. icon[1]
     row.name_col, row.name_end = #text, #text + #s.name
     marks[#marks + 1] = {
       #lines,
@@ -351,7 +360,8 @@ local function render(st)
   end
   set_lines(buf, lines)
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-  vim.api.nvim_buf_set_extmark(buf, ns, 0, PAD, { end_col = PAD + #"Outline", hl_group = "NimbleListTitle" })
+  local title_col = PAD + #title_icon[1]
+  vim.api.nvim_buf_set_extmark(buf, ns, 0, title_col, { end_col = title_col + #"Outline", hl_group = "NimbleListTitle" })
   vim.api.nvim_buf_set_extmark(buf, ns, 0, 0, {
     virt_text = { { vim.fn.fnamemodify(name, ":t"), "NimbleListMeta" }, { (" "):rep(PAD) } },
     virt_text_pos = "right_align",

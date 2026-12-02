@@ -66,7 +66,7 @@ check("a fraction sizes by the screen", frame.layout({ width = 0.5, height = 0.5
 local fit = frame.layout({ title = "Rename", count = "1 of 1", body_width = 30 }, screen)
 check("width fits the body plus padding and border", fit.outer.width == 30 + 4 + 2)
 local titled = frame.layout({ title = "Restart", count = "2 pending" }, screen)
-local with_icon = frame.layout({ title = "Restart", title_icon = "ui.restart", count = "2 pending" }, screen)
+local with_icon = frame.layout({ title = "Restart", icon = "ui.restart", count = "2 pending" }, screen)
 check("a title icon widens the title by its cell and a space", with_icon.outer.width == titled.outer.width + 2)
 local keys_fit = frame.layout({ keys = { { "enter", "apply" }, { "esc", "cancel", right = true } } }, screen)
 check("or the key row", keys_fit.outer.width == keyrow.width({ { "enter", "apply" }, { "esc", "cancel" } }) + 4 + 2)
@@ -160,6 +160,15 @@ check("the border sits on the fill", vim.wo[f.win].winhighlight:find("FloatBorde
 check("opened without focus, it takes none", vim.api.nvim_win_get_config(f.win).focusable == false)
 f:set_count("2 of 20")
 check("set_count redraws", vim.api.nvim_buf_get_lines(f.buf, 0, 1, false)[1]:sub(-7) == "2 of 20")
+
+-- A title icon, as a heading has: the icon and its space before the title, in the icon's group.
+local add = require("nimblevim.ui.icons").get("ui.new_file")
+local titled_frame = frame.open({ width = 56, title = "Add file", icon = "ui.new_file", backdrop = false })
+local head = vim.api.nvim_buf_get_lines(titled_frame.buf, 0, 1, false)[1]
+check("the title icon before the title", head == "  " .. add.glyph .. " Add file" .. (" "):rep(40), ("%q"):format(head))
+local icon_marks = vim.api.nvim_buf_get_extmarks(titled_frame.buf, -1, { 0, 2 }, { 0, 2 }, { details = true })
+check("in the icon's group", #icon_marks == 1 and icon_marks[1][4].hl_group == add.hl, vim.inspect(icon_marks))
+titled_frame:close()
 local function joins(fr)
   return vim.tbl_map(function(w)
     local c = vim.api.nvim_win_get_config(w)

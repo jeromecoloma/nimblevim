@@ -234,7 +234,7 @@ function M.ask(jobs, on_restart)
   local f = frame.open({
     width = math.max(M.width, widest + 2 * frame.pad + 2),
     title = "Restart",
-    title_icon = "ui.restart",
+    icon = "ui.restart",
     count = #pending .. " pending",
     body = body,
     body_height = #body,

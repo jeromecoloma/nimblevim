@@ -1,8 +1,8 @@
 -- trouble.nvim v3. The list sits at the bottom, 12 rows high, grouped by file, with a preview of
 -- the item under the cursor, and the old list keys j k Tab Ctrl-x m on top of v3's own. It wears
--- the panel look of ui/plugin_list.lua: a title row with the counts, file rows with their folder,
--- a severity word and the message on item rows, line:col and counts at the right edge, a blank
--- row between files and no icons.
+-- the panel look of ui/plugin_list.lua: a title row with its icon and the counts, file rows with
+-- their type icon and folder, a severity icon and word and the message on item rows, line:col and
+-- counts at the right edge, and a blank row between files.
 local KEYROW = {
   { "<CR>", "jump" },
   { "<C-x>", "jump in a split" },
@@ -15,10 +15,20 @@ local KEYROW = {
 local SEVERITY = { "error", "warning", "info", "hint" }
 local SEVERITY_HL = { "DiagnosticError", "DiagnosticWarn", "DiagnosticInfo", "DiagnosticHint" }
 local COUNT = { { "error", "errors" }, { "warning", "warnings" }, { "info", "info" }, { "hint", "hints" } }
--- The severity column, and where the message starts after the 2-cell indent.
+-- The severity word's column, after the 2-cell indent and the severity icon.
 local SEVERITY_WIDTH = 10
-local MESSAGE_COL = 2 + SEVERITY_WIDTH
 local FILE_FILTER = "nimble.file"
+
+local icons = require("nimblevim.ui.icons")
+
+local function severity_icon(severity)
+  return icons.chunk(icons.diagnostic(SEVERITY[severity] and severity or 1))
+end
+
+-- The byte where an item's message starts.
+local function message_col(item)
+  return 2 + #severity_icon(item.severity)[1] + SEVERITY_WIDTH
+end
 
 local current_ns = vim.api.nvim_create_namespace("nimblevim.diagnostics-list.current")
 local group -- made at setup
@@ -29,14 +39,19 @@ local formatters = {
   nv_severity = function(ctx)
     local name = SEVERITY[ctx.item.severity] or SEVERITY[1]
     local hl = SEVERITY_HL[ctx.item.severity] or SEVERITY_HL[1]
-    return { text = name .. (" "):rep(SEVERITY_WIDTH - #name), hl = hl }
+    local icon = severity_icon(ctx.item.severity)
+    return { { text = icon[1], hl = icon[2] }, { text = name .. (" "):rep(SEVERITY_WIDTH - #name), hl = hl } }
   end,
   nv_file = function(ctx)
     local file = ctx.item.filename or ""
     local dir = vim.fn.fnamemodify(file, ":~:.:h")
-    local out = { { text = vim.fn.fnamemodify(file, ":t"), hl = "NimbleListTitle" } }
+    local icon = icons.chunk(icons.file(file))
+    local out = {
+      { text = icon[1], hl = icon[2] },
+      { text = vim.fn.fnamemodify(file, ":t"), hl = "NimbleListTitle" },
+    }
     if dir ~= "." and dir ~= "" then
-      out[2] = { text = "  " .. dir, hl = "NimbleListMeta" }
+      out[3] = { text = "  " .. dir, hl = "NimbleListMeta" }
     end
     return out
   end,
@@ -80,7 +95,8 @@ end
 -- edge, and a blank row between files.
 local function decorate(d, view)
   if d.win then
-    vim.wo[d.win].winbar = require("nimblevim.ui.plugin_list").winbar("Diagnostics", meta(view))
+    local title = { icons.chunk("diagnostic.diagnostics"), { "Diagnostics", "NimbleListTitle" } }
+    vim.wo[d.win].winbar = require("nimblevim.ui.plugin_list").winbar(title, meta(view))
   end
   local rows = view.renderer._locations
   for row, loc in pairs(rows) do
@@ -106,8 +122,8 @@ local function mark_current(buf, win, view)
   local row = vim.api.nvim_win_get_cursor(win)[1]
   local loc = view.renderer._locations[row]
   local line = vim.api.nvim_buf_get_lines(buf, row - 1, row, false)[1] or ""
-  if loc and loc.item and loc.first_line and #line > MESSAGE_COL then
-    vim.api.nvim_buf_set_extmark(buf, current_ns, row - 1, MESSAGE_COL, {
+  if loc and loc.item and loc.first_line and #line > message_col(loc.item) then
+    vim.api.nvim_buf_set_extmark(buf, current_ns, row - 1, message_col(loc.item), {
       end_col = #line,
       hl_group = "TroubleNimbleSelected",
       priority = 4096,

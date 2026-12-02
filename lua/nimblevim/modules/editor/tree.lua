@@ -3,6 +3,7 @@ local LETTERS = "FJDKSLACMRUEIWOQP"
 local SKIP_FT = { ["neo-tree"] = true, ["neo-tree-popup"] = true, noice = true }
 local SKIP_BT = { terminal = true, quickfix = true }
 local picking = false
+local icons = require("nimblevim.ui.icons")
 
 local function candidates()
   return vim.tbl_filter(function(win)
@@ -142,7 +143,7 @@ local function mark_target(d)
   end
 end
 
-local function asked(command, title, hint)
+local function asked(command, title, hint, icon)
   return function(state)
     local win = vim.api.nvim_get_current_win()
     local node = state.tree:get_node()
@@ -167,13 +168,12 @@ local function asked(command, title, hint)
       mark(node)
       require("nimblevim.ui.input").open({
         title = title,
+        icon = icon,
         default = default,
         hint = hint,
-        -- The frame 4 cells in from the tree's edge, its title 3 more.
+        -- The frame 4 cells in from the tree's edge, its title icon 3 more.
         at = { row = row, col = left + 7 },
-        width = 50,
-        backdrop = false,
-        keys_at = "bottom",
+        width = 56,
         keys = { { "<CR>", "add" }, { "<C-w>", "delete a word" }, { "<Esc>", "cancel", right = true } },
       }, function(text)
         mark(nil)
@@ -188,11 +188,12 @@ local function asked(command, title, hint)
   end
 end
 
-local add = asked("add", "Add file", "End with / to add a folder")
-local add_folder = asked("add_directory", "Add folder")
+local add = asked("add", "Add file", "End with / to add a folder", "ui.new_file")
+local add_folder = asked("add_directory", "Add folder", nil, "ui.new_folder")
 
--- The look of the tree: no icons, a header row with the folder and its branch, arrows on folders,
--- git letters on the right, and the leaf bar on the file shown in the editor.
+-- The look of the tree: a header row with the folder and its branch, chevrons on folders, folder
+-- and file-type icons, git state as an icon on the right, and the leaf bar on the file shown in the
+-- editor.
 local here, here_real -- that file's path, as named and resolved
 
 local function is_here(node)
@@ -216,42 +217,55 @@ local function branch(path)
   return head:match("^ref: refs/heads/(.+)$") or (head:match("^%x+$") and head:sub(1, 7)) or nil
 end
 
--- Git status codes as one letter and its colour.
-local function git_letter(status)
-  if status == "?" then
-    return "U", "NeoTreeGitUntracked"
-  elseif status == "!" then
-    return nil
+-- A git status code as its icon role.
+local function git_icon(status)
+  if status == "?" or status == "!" then
+    return icons.git(status)
   end
   local x, y = status:sub(1, 1), status:sub(2, 2)
   if x == "U" or y == "U" or (x == y and (x == "A" or x == "D")) then
-    return "!", "NeoTreeGitConflict"
+    return icons.git("conflict")
   end
   local code = (y ~= "." and y ~= " " and y ~= "") and y or x
   if code == "A" or code == "C" then
-    return "A", "NeoTreeGitAdded"
-  elseif code == "D" then
-    return "D", "NeoTreeGitDeleted"
-  elseif code == "R" then
-    return "R", "NeoTreeGitRenamed"
+    return icons.git("added")
   elseif code == "M" or code == "T" then
-    return "M", "NeoTreeGitModified"
+    return icons.git("modified")
   end
+  return icons.git(code)
+end
+
+local function icon_text(role)
+  local chunk = icons.chunk(role)
+  return { text = chunk[1], highlight = chunk[2] }
+end
+
+-- A folder's icon: open, closed, or empty once its contents are known.
+local function folder_icon(node)
+  if node.loaded and not node:has_children() then
+    return icons.folder("empty")
+  end
+  return icons.folder(node:is_expanded() and "open" or "closed")
 end
 
 local components = {
   -- The left padding, with the leaf bar in its first cell on the file shown in the editor, then
-  -- two cells per level and the folder's arrow (two blanks on a file).
+  -- two cells per level, the folder's chevron (two blanks on a file) and the icon. The root row
+  -- shows the open folder.
   nimble_lead = function(_, node)
     local level = node.level or 0
     local out = {
       { text = is_here(node) and "▎" or " ", highlight = "NimbleHere", no_padding = true },
       { text = (" "):rep(2 + 2 * math.max(level - 1, 0)) },
     }
-    if level > 0 then
-      local expanded = node.type == "directory" and node:is_expanded()
-      out[3] = node.type == "directory" and { text = expanded and "▾ " or "▸ ", highlight = "NeoTreeExpander" }
-        or { text = "  " }
+    if level == 0 then
+      out[3] = icon_text(icons.folder("open"))
+    elseif node.type == "directory" then
+      out[3] = icon_text(icons.get(node:is_expanded() and "chevron.open" or "chevron.closed"))
+      out[4] = icon_text(folder_icon(node))
+    else
+      out[3] = { text = "  " }
+      out[4] = icon_text(icons.file(node.path))
     end
     return out
   end,
@@ -266,18 +280,18 @@ local components = {
     end
     return name
   end,
-  -- The branch on the root row, a git letter on the others (none on an open folder).
+  -- The branch on the root row, a git icon on the others (none on an open folder).
   nimble_git = function(_, node, state)
     if (node.level or 0) == 0 then
       local name = branch(node.path)
-      return name and { text = name, highlight = "NimbleListMeta" } or {}
+      return name and { icon_text(icons.get("git.branch")), { text = name, highlight = "NimbleListMeta" } } or {}
     end
     if node.type == "directory" and node:is_expanded() then
       return {}
     end
     local status = require("neo-tree.git").find_existing_status_code(node.path, state.git_base_by_worktree)
-    local letter, hl = git_letter(type(status) == "table" and status[1] or status or "")
-    return letter and { text = letter, highlight = hl } or {}
+    local role = git_icon(type(status) == "table" and status[1] or status or "")
+    return role and { text = role.glyph, highlight = role.hl } or {}
   end,
 }
 
@@ -437,8 +451,8 @@ return {
             indent = {
               padding = 0,
               with_markers = false,
-              expander_collapsed = "▸",
-              expander_expanded = "▾",
+              expander_collapsed = icons.get("chevron.closed").glyph,
+              expander_expanded = icons.get("chevron.open").glyph,
             },
             icon = {
               folder_closed = "",

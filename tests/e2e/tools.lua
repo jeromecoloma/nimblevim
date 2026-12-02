@@ -413,32 +413,36 @@ checks["tools.diagnostics-list"] = function(p)
   local list = win and vim.api.nvim_win_get_buf(win)
   if win then
     local pal = require("nimblevim.theme.palette")
+    local icons = require("nimblevim.ui.icons")
+    local file_icon, err_icon, warn_icon = icons.file("diag.txt"), icons.diagnostic(1), icons.diagnostic(2)
     local lines
     t.check(
-      p .. "a file row with its folder, then the severity word and the message",
+      p .. "a file row with its type icon and folder, then the severity icon and word and the message",
       t.wait(5000, function()
         lines = vim.api.nvim_buf_get_lines(list, 0, -1, false)
         return lines[1] == ""
-          and vim.startswith(lines[2], "diag.txt  ")
-          and lines[3] == "  error     nimble sample problem"
-          and vim.startswith(lines[4], "other.txt  ")
-          and lines[5] == "  warning   nimble sample warning"
+          and vim.startswith(lines[2], file_icon.glyph .. " diag.txt  ")
+          and lines[3] == "  " .. err_icon.glyph .. " error     nimble sample problem"
+          and vim.startswith(lines[4], file_icon.glyph .. " other.txt  ")
+          and lines[5] == "  " .. warn_icon.glyph .. " warning   nimble sample warning"
       end),
       vim.inspect(lines)
     )
-    local glyphs = vim.tbl_filter(function(c)
-      return c >= 0x2500
+    local guides = vim.tbl_filter(function(c)
+      return c >= 0x2500 and c < 0x2600
     end, vim.fn.str2list(text(list)))
-    t.check(p .. "no icons or tree guides", #glyphs == 0, vim.inspect(glyphs))
+    t.check(p .. "no tree guides", #guides == 0, vim.inspect(guides))
     local bar
     t.check(
-      p .. "the title row has the counts and the scope",
+      p .. "the title row has its icon, the counts and the scope",
       t.wait(5000, function()
         bar = t.winbar(win).text
-        return bar:match("^   Diagnostics +1 error  1 warning  all files   $") and #bar == vim.o.columns
+        return bar:match("^   " .. icons.get("diagnostic.diagnostics").glyph .. " Diagnostics +1 error  1 warning  all files   $")
+          and vim.api.nvim_strwidth(bar) == vim.o.columns
       end),
       bar
     )
+    t.check(p .. "the title icon is muted", t.winbar(win).at(3) == "NimbleIconMuted", t.winbar(win).at(3))
     local marks = vim.api.nvim_buf_get_extmarks(list, require("nimblevim.ui.plugin_list").ns, 0, -1, { details = true })
     local function right(row)
       for _, m in ipairs(marks) do
@@ -458,11 +462,21 @@ checks["tools.diagnostics-list"] = function(p)
       end),
       vim.inspect(marks)
     )
-    local name = t.text_cell(win, 2, 0)
+    local icon = t.text_cell(win, 2, 0)
+    t.check(
+      p .. "the file's type icon in its colour",
+      icon.char == file_icon.glyph and icon.fg == t.hex(file_icon.hl),
+      vim.inspect(icon)
+    )
+    local name = t.text_cell(win, 2, 2)
     t.check(p .. "the file name is bright and bold", name.fg == pal.fg_bright and name.bold, vim.inspect(name))
-    local severity = t.text_cell(win, 3, 2)
+    icon = t.text_cell(win, 3, 2)
+    t.check(p .. "the error icon", icon.char == err_icon.glyph and icon.fg == t.hex(err_icon.hl), vim.inspect(icon))
+    local severity = t.text_cell(win, 3, 4)
     t.check(p .. "error in the error colour", severity.fg == pal.error, vim.inspect(severity))
-    t.check(p .. "warning in the warning colour", t.text_cell(win, 5, 2).fg == pal.number)
+    icon = t.text_cell(win, 5, 2)
+    t.check(p .. "the warning icon", icon.char == warn_icon.glyph and icon.fg == t.hex(warn_icon.hl), vim.inspect(icon))
+    t.check(p .. "warning in the warning colour", t.text_cell(win, 5, 4).fg == pal.number)
     local sidebar = require("nimblevim.ui.sidebar")
     vim.api.nvim_set_current_win(win)
     t.check(
@@ -484,7 +498,7 @@ checks["tools.diagnostics-list"] = function(p)
         bar = t.winbar(win).text
         return bar:find("1 error  this file", 1, true)
           and lines[1] == ""
-          and vim.startswith(lines[2], "diag.txt")
+          and vim.startswith(lines[2], file_icon.glyph .. " diag.txt")
           and #lines == 3
       end),
       vim.inspect({ bar, lines })

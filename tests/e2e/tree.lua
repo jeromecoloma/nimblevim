@@ -1,5 +1,9 @@
 local t = require("e2e.helper")
 local p = require("nimblevim.theme.palette")
+local icons = require("nimblevim.ui.icons")
+local function glyph(name)
+  return icons.get(name).glyph
+end
 
 local ok, pending = t.wait_lazy()
 t.check("plugins installed", ok, pending)
@@ -10,6 +14,7 @@ for path, lines in pairs({
   ["src/alpha.lua"] = { "return 1" },
   ["README.md"] = { "# Project" },
   [".env"] = { "KEY=1" },
+  ["docs/guide.md"] = { "# Guide" },
 }) do
   vim.fn.mkdir(vim.fs.dirname(project .. "/" .. path), "p")
   vim.fn.writefile(lines, project .. "/" .. path)
@@ -19,7 +24,8 @@ local function git(...)
   return vim.system({ "git", "-c", "user.name=t", "-c", "user.email=t@t", ... }, { cwd = project }):wait()
 end
 git("init", "-q", "-b", "main")
-git("add", "src/alpha.lua", "README.md")
+vim.fn.mkdir(project .. "/empty", "p")
+git("add", "src/alpha.lua", "README.md", "docs/guide.md")
 git("commit", "-q", "-m", "start")
 vim.fn.writefile({ "# Project", "more" }, project .. "/README.md")
 vim.cmd.cd(vim.fn.fnameescape(project))
@@ -70,9 +76,9 @@ for _, key in ipairs({ "<leader>e", ",e" }) do
   )
 end
 
--- The drawn look: a header row with the folder and its branch, arrows on folders, the leaf bar on
--- the file in the editor, git letters on the right, blank rows, no icons, and the key row while
--- the tree has focus.
+-- The drawn look: a header row with the open folder icon, the folder and its branch, chevrons and
+-- folder icons on folders, file-type icons, the leaf bar on the file in the editor, git state as an
+-- icon on the right, blank rows, and the key row while the tree has focus.
 vim.api.nvim_set_current_win(vim.fn.bufwinid(file))
 t.keys("<leader>e")
 local function line_of(name)
@@ -83,10 +89,11 @@ local function line_of(name)
     end
   end
 end
+local modified = glyph("git.modified")
 t.check(
-  "git letters show on the right",
+  "git icons show on the right",
   t.wait(10000, function()
-    return (select(2, line_of("README.md")) or ""):match("M$") ~= nil
+    return vim.endswith(select(2, line_of("README.md")) or "", modified)
   end),
   tree_text()
 )
@@ -99,23 +106,68 @@ t.check(
   vim.api.nvim_win_get_width(win)
 )
 t.check("a blank row above the header", vim.wo[win].winbar == " ")
-t.check("the header has the folder and the branch", lines[1]:match("^   tree%-test +main$") ~= nil, lines[1])
-t.check("the folder name is bright and bold", t.text_cell(win, 1, 3).fg == p.fg_bright and t.text_cell(win, 1, 3).bold)
+t.check(
+  "the header has the open folder, the folder, and the branch with its icon",
+  lines[1]:match("^   " .. glyph("folder.open") .. " tree%-test +" .. glyph("git.branch") .. " main$") ~= nil,
+  lines[1]
+)
+local function icon_at(lnum, col, name, what)
+  local c = t.text_cell(win, lnum, col)
+  local role = icons.get(name)
+  t.check(what, c.char == role.glyph and c.fg == t.hex(role.hl), vim.inspect(c))
+end
+icon_at(1, 3, "folder.open", "the header's folder icon is bright")
+t.check("the folder name is bright and bold", t.text_cell(win, 1, 5).fg == p.fg_bright and t.text_cell(win, 1, 5).bold)
+icon_at(1, 31, "git.branch", "the branch icon is muted")
 t.check("the branch is muted", t.text_cell(win, 1, 33).fg == p.muted, vim.inspect(t.text_cell(win, 1, 33)))
-local src, src_line = line_of("src")
-t.check("folders have an arrow", src_line == "   ▾ src", src_line)
-t.check("in the muted colour", t.text_cell(win, src, 3).fg == p.muted)
-t.check("and the folder colour", t.text_cell(win, src, 5).fg == p.func, vim.inspect(t.text_cell(win, src, 5)))
+local src, src_line = line_of(" src")
+t.check(
+  "an open folder has the open chevron and the open folder icon",
+  src_line == "   " .. glyph("chevron.open") .. " " .. glyph("folder.open") .. " src",
+  src_line
+)
+icon_at(src, 3, "chevron.open", "the chevron is muted")
+icon_at(src, 5, "folder.open", "the open folder icon is bright")
+t.check("and the name in the folder colour", t.text_cell(win, src, 7).fg == p.func, vim.inspect(t.text_cell(win, src, 7)))
+local docs, docs_line = line_of(" docs")
+t.check(
+  "a closed folder has the closed chevron and the closed folder icon",
+  docs_line == "   " .. glyph("chevron.closed") .. " " .. glyph("folder.closed") .. " docs",
+  docs_line
+)
+icon_at(docs, 5, "folder.closed", "the closed folder icon is muted")
 local here, here_line = line_of("alpha.lua")
-t.check("the file in the editor has the leaf bar", here_line == "▎      alpha.lua", here_line)
+t.check(
+  "a file has its type icon, under its folder's icon column",
+  here_line == "▎      " .. glyph("file.lua") .. " alpha.lua",
+  here_line
+)
 local bar = t.text_cell(win, here, 0)
-t.check("in the leaf colour", bar.char == "▎" and bar.fg == p.leaf, vim.inspect(bar))
-local name = t.text_cell(win, here, 7)
+t.check("the file in the editor has the leaf bar", bar.char == "▎" and bar.fg == p.leaf, vim.inspect(bar))
+icon_at(here, 7, "file.lua", "the Lua icon in its type colour")
+local name = t.text_cell(win, here, 9)
 t.check("and its name is bright and bold", name.fg == p.fg_bright and name.bold, vim.inspect(name))
 local readme, readme_line = line_of("README.md")
-t.check("root files sit under the folders", readme_line:match("^     README%.md +M$") ~= nil, readme_line)
-t.check("a changed file is M", t.text_cell(win, readme, 36).fg == p.number, vim.inspect(t.text_cell(win, readme, 36)))
-t.check("a new file is U", (select(2, line_of(".env")) or ""):match("U$") ~= nil, select(2, line_of(".env")))
+t.check(
+  "root files sit under the folders, the git state an icon only",
+  readme_line:match("^     " .. glyph("file.markdown") .. " README%.md +" .. modified .. "$") ~= nil,
+  readme_line
+)
+icon_at(readme, 36, "git.modified", "a changed file has the modified icon")
+local env, env_line = line_of(".env")
+t.check(
+  "a new file has the untracked icon",
+  vim.endswith(env_line, glyph("git.untracked")) and env_line:find(glyph("file.env"), 1, true) ~= nil,
+  env_line
+)
+icon_at(env, 36, "git.untracked", "in the untracked colour")
+t.check(
+  "no git letters",
+  vim.iter(lines):all(function(line)
+    return not line:match(" [MAUDR!]$")
+  end),
+  table.concat(lines, "\n")
+)
 local gaps = {}
 for _, m in
   ipairs(vim.api.nvim_buf_get_extmarks(tbuf, require("nimblevim.ui.plugin_list").ns, 0, -1, { details = true }))
@@ -124,18 +176,23 @@ do
     gaps[#gaps + 1] = m[2] + 1
   end
 end
-local first_file = math.min(line_of(".env"), readme)
+local first_file = math.min(env, readme)
 t.check(
   "blank rows under the header and between folders and files",
   vim.deep_equal(gaps, { 1, first_file - 1 }),
   vim.inspect({ gaps = gaps, first_file = first_file })
 )
-local icons = vim.iter(lines):any(function(line)
-  return vim.iter(vim.fn.str2list(line)):any(function(c)
-    return c >= 0xE000 and c <= 0xF8FF or c >= 0xF0000
-  end)
-end)
-t.check("no icon glyphs", not icons, table.concat(lines, "\n"))
+vim.api.nvim_set_current_win(win)
+vim.api.nvim_win_set_cursor(win, { (line_of(" empty")), 0 })
+t.keys("<CR>")
+t.check(
+  "an opened folder with nothing in it has the empty folder icon",
+  t.wait(3000, function()
+    return (select(2, line_of(" empty")) or ""):find(glyph("folder.empty") .. " empty", 1, true) ~= nil
+  end),
+  select(2, line_of(" empty"))
+)
+icon_at((line_of(" empty")), 5, "folder.empty", "muted")
 local sidebar = require("nimblevim.ui.sidebar")
 vim.api.nvim_set_current_win(win)
 t.check(
@@ -251,8 +308,8 @@ t.check("and leaves no letters", #floats() == 0, #floats())
 vim.wait(300)
 t.check("a cancelled pick leaves the tree open", tree_win() ~= nil)
 
--- a: the add-a-file input under the cursor's row, starting with the folder the file goes in, its
--- key row at the bottom, the folder marked in the tree while it is open.
+-- a: the add-a-file input under the cursor's row over a faded editor, starting with the folder the
+-- file goes in, its title icon and its key row inside, the folder marked in the tree while it is open.
 local function input_win()
   for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     if vim.bo[vim.api.nvim_win_get_buf(w)].filetype == "nimbleinput" then
@@ -305,32 +362,40 @@ local fw = frame_win()
 local cfg = vim.api.nvim_win_get_config(fw)
 local left = vim.fn.getwininfo(tw)[1].wincol - 1
 t.check("right under the row", cfg.row == screen_row + 1, ("%d vs %d"):format(cfg.row, screen_row + 1))
-t.check("4 cells in from the tree's edge, 50 wide", cfg.col == left + 4 and cfg.width + 2 == 50, vim.inspect(cfg))
+t.check("4 cells in from the tree's edge, 56 wide", cfg.col == left + 4 and cfg.width + 2 == 56, vim.inspect(cfg))
 local frame_text = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(fw), 0, -1, false)
-t.check("titled Add file", vim.trim(frame_text[1]) == "Add file", vim.inspect(frame_text))
+t.check(
+  "titled Add file, after the new file icon",
+  vim.trim(frame_text[1]) == glyph("ui.new_file") .. " Add file",
+  vim.inspect(frame_text)
+)
 t.check("with the folder hint", vim.trim(frame_text[5] or "") == "End with / to add a folder", vim.inspect(frame_text))
 t.check(
-  "a blank row under it, no rule or keys",
-  #frame_text == 6 and vim.trim(frame_text[6]) == "",
+  "a blank row under it, then the rule and the keys",
+  #frame_text == 8 and vim.trim(frame_text[6]) == "" and frame_text[7]:gsub("─", "") == "",
   vim.inspect(frame_text)
+)
+t.check(
+  "with the drawn keys",
+  frame_text[8]:match("^  enter add    Ctrl%-w delete a word +esc cancel  $") ~= nil,
+  frame_text[8]
 )
 local dims = vim.tbl_filter(function(w)
   return vim.wo[w].winhighlight:find("NimbleBackdrop", 1, true) ~= nil
 end, vim.api.nvim_tabpage_list_wins(0))
-t.check("no backdrop", #dims == 0, #dims)
+t.check("the editor behind fades", #dims == 1, #dims)
 local c = t.cell(cfg.row + 1, cfg.col + 3)
+t.check("the title icon muted", c.char == glyph("ui.new_file") and c.fg == t.hex("NimbleIconMuted"), vim.inspect(c))
+c = t.cell(cfg.row + 1, cfg.col + 5)
 t.check("the title bold and bright", c.char == "A" and c.fg == p.fg_bright and c.bold, vim.inspect(c))
+c = t.cell(cfg.row + 3, cfg.col + 5)
+t.check("the field text 2 cells into the field", c.char == "s" and c.bg == t.hex("NimbleField", "bg"), vim.inspect(c))
 c = t.cell(cfg.row + 5, cfg.col + 3)
 t.check("the hint muted", c.char == "E" and c.fg == p.muted, vim.inspect(c))
-t.check("the key row is the input's", sidebar.current() == "input", sidebar.current())
-t.check(
-  "with the drawn keys",
-  (sidebar.text() or ""):match("^   Add file    enter add    Ctrl%-w delete a word +esc cancel   $") ~= nil,
-  sidebar.text()
-)
+t.check("no key row at the bottom", sidebar.current() ~= "input", sidebar.current())
 t.check("the folder is marked", target_marks() == 2, target_marks())
 -- t.cell() does not count the tree's blank virtual rows: read the buffer cell.
-c = t.text_cell(tw, src_row, 5)
+c = t.text_cell(tw, src_row, 7)
 t.check(
   "its name bold on the selection",
   c.char == "s" and c.bold and c.fg == p.func and c.bg == p.selection,
@@ -447,7 +512,11 @@ on_row(" src")
 t.keys("A")
 t.check("A opens the input", t.wait(2000, input_win))
 local folder_text = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(frame_win()), 0, -1, false)
-t.check("titled Add folder", vim.trim(folder_text[1]) == "Add folder", vim.inspect(folder_text))
+t.check(
+  "titled Add folder, after the new folder icon",
+  vim.trim(folder_text[1]) == glyph("ui.new_folder") .. " Add folder",
+  vim.inspect(folder_text)
+)
 t.check("with no hint", not table.concat(folder_text, "\n"):find("End with", 1, true), vim.inspect(folder_text))
 t.keys("Abin<CR>")
 t.check(
