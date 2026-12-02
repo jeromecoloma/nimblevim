@@ -44,6 +44,8 @@ function M.groups(p)
     VertSplit = "WinSeparator",
     -- In the editor colour left of a sidebar that marks its rows in its first column.
     NimbleOpenEdge = { fg = p.bg, bg = p.bg },
+    -- The thin line between two files side by side.
+    NimbleSplitEdge = { fg = p.border, bg = p.bg },
     Visual = { bg = p.selection },
     VisualNOS = "Visual",
     Search = { bg = p.search },
@@ -466,6 +468,7 @@ M.links = {
   NimbleHunkDelete = "DiffDelete",
   NimbleSearchCount = "Comment",
   NimbleOpenEdge = "Normal",
+  NimbleSplitEdge = "WinSeparator",
   NimbleBar = "TabLineFill",
   NimbleBarModeNormal = "Search",
   NimbleBarModeInsert = "PmenuSel",

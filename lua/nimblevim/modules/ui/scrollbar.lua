@@ -36,9 +36,13 @@ return {
             GitDelete = { text = { "─" } },
           },
           -- Marks sit by screen row, so virtual lines (table borders, the row above the code) count.
+          -- No track: only the thumb and the marks cover the column, the rest shows the window
+          -- below with its own background (the current line's band too). A blend of 1 keeps the
+          -- thumb and the marks in their own colours: Neovim rounds the 1% mix away.
           scrollbar = {
             unit = "screenline",
-            track = { highlight = "NimbleScrollTrack" },
+            layout = { columns = { { "thumb", "marks" } } },
+            overlap = { show_through = 1 },
             thumb = { blend = 0, highlight = "NimbleScrollThumb" },
           },
         },

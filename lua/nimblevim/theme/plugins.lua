@@ -338,10 +338,11 @@ function M.by_plugin(p)
     CopilotAnnotation = { fg = p.muted3 },
   }
 
-  -- The scrollbar: a deep track, the thumb on the selection colour.
+  -- The scrollbar: the thumb on the selection colour. Its public group is set too, with no
+  -- blend, so the 1% of the window below that show_through mixes into it does not shift the colour.
   g["nvim-scrollbar"] = {
-    NimbleScrollTrack = { bg = p.bg_deep },
     NimbleScrollThumb = { bg = p.selection },
+    ScrollbarThumb = { bg = p.selection, blend = 0 },
   }
 
   -- Multi-cursor: every selection on the selection colour, its last character a cursor cell
