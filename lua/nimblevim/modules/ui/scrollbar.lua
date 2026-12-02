@@ -8,6 +8,10 @@ return {
       {
         "petertriho/nvim-scrollbar",
         lazy = false,
+        config = function(_, opts)
+          require("scrollbar").setup(opts)
+          require("nimblevim.ui.scroll_marks").setup()
+        end,
         opts = {
           exclude = {
             filetypes = {

@@ -316,6 +316,105 @@ t.check(
   bar_hl("ScrollbarError", "fg")
 )
 
+-- A mark sits on the background of its row: on the current line, the band, not the editor colour
+-- behind its glyph. Read from the scrollbar's own grid (the grid other than the editor's that holds
+-- the scrollbar's rows), and the current line put on the row a mark is drawn on, whichever line
+-- the scrollbar gave it.
+local function bar_rows(bw)
+  local rows = {}
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(vim.api.nvim_win_get_buf(bw), -1, 0, -1, { details = true })) do
+    if m[4].virt_text and m[4].virt_text_pos == "overlay" then
+      rows[m[2]] = table.concat(vim.tbl_map(function(c)
+        return c[1]
+      end, m[4].virt_text))
+    end
+  end
+  return rows
+end
+local function bar_grid(bw)
+  local want = bar_rows(bw)
+  for g = 2, 400 do
+    if
+      pcall(vim.api.nvim__inspect_cell, g, 0, 0)
+      and next(want)
+      and vim.iter(pairs(want)):all(function(row, text)
+        return vim.api.nvim__inspect_cell(g, row, 0)[1] == text
+      end)
+    then
+      return g
+    end
+  end
+end
+local function bar_cell(row)
+  vim.cmd.redraw()
+  local bw = scrollbar_float()
+  local g = bw and bar_grid(bw)
+  local cell = g and vim.api.nvim__inspect_cell(g, row, 0)
+  return cell and {
+    char = cell[1],
+    fg = cell[2].foreground and ("#%06x"):format(cell[2].foreground),
+    bg = cell[2].background and ("#%06x"):format(cell[2].background),
+  }
+end
+local short = dir .. "/short.lua"
+local short_lines = {}
+for i = 1, 15 do
+  short_lines[i] = "local x" .. i .. " = " .. i
+end
+vim.fn.writefile(short_lines, short)
+local sbuf = t.edit(short)
+local marks_ns = vim.api.nvim_create_namespace("look.marks")
+vim.diagnostic.set(marks_ns, sbuf, {
+  { lnum = 3, col = 0, message = "one", severity = vim.diagnostic.severity.ERROR },
+  { lnum = 10, col = 0, message = "two", severity = vim.diagnostic.severity.ERROR },
+})
+local marks = {}
+t.wait(3000, function()
+  vim.api.nvim_exec_autocmds("WinScrolled", { pattern = tostring(win), modeline = false })
+  local bw = scrollbar_float()
+  marks = {}
+  for row, text in pairs(bw and bar_rows(bw) or {}) do
+    if vim.trim(text) ~= "" then
+      table.insert(marks, { row = row, text = text })
+    end
+  end
+  table.sort(marks, function(a, b)
+    return a.row < b.row
+  end)
+  return #marks == 2
+end)
+t.check("the scrollbar marks both errors", #marks == 2, vim.inspect(marks))
+-- The line drawn on a scrollbar row.
+local function line_on(row)
+  vim.cmd.redraw()
+  local top = vim.api.nvim_win_get_position(scrollbar_float())[1]
+  for lnum = 1, #short_lines do
+    if vim.fn.screenpos(win, lnum, 1).row - 1 == top + row then
+      return lnum
+    end
+  end
+end
+local first, second = marks[1] or { row = -1 }, marks[2] or { row = -1 }
+vim.api.nvim_win_set_cursor(win, { line_on(first.row) or 1, 0 })
+local c = bar_cell(first.row)
+t.check("an error mark on the current line is on the band", c and c.bg == palette.band, vim.inspect(c))
+t.check(
+  "in its own colour and glyph",
+  c and c.fg == palette.error and c.char == first.text,
+  vim.inspect({ c, first })
+)
+c = bar_cell(second.row)
+t.check("one on another line is not", c and c.bg ~= palette.band and c.fg == palette.error, vim.inspect(c))
+vim.api.nvim_win_set_cursor(win, { line_on(second.row) or 1, 0 })
+local now, before = bar_cell(second.row), bar_cell(first.row)
+t.check(
+  "the band moves with the cursor, in the same redraw",
+  now and before and now.bg == palette.band and before.bg ~= palette.band,
+  vim.inspect({ now, before })
+)
+vim.diagnostic.reset(marks_ns, sbuf)
+vim.api.nvim_win_set_buf(win, buf)
+
 -- vim-illuminate asks the language server for the other places of the word, so a small server in
 -- this nvim answers.
 local asked = 0
