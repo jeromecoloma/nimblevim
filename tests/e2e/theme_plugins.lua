@@ -303,9 +303,11 @@ t.check(
 
 -- The top bar's tabs: current, other and unsaved told apart.
 local tabs = {}
-for _, group in ipairs({ "TabCurrent", "Tab", "ModifiedCurrent", "Modified" }) do
+local dot = hl(require("nimblevim.ui.icons").get("mark.modified").hl)
+for _, group in ipairs({ "TabCurrent", "Tab" }) do
   local r = hl("NimbleBar" .. group)
   tabs[#tabs + 1] = hex(r.fg) .. hex(r.bg)
+  tabs[#tabs + 1] = hex(dot.fg) .. hex(r.bg)
 end
 t.check("the four tab looks differ", #vim.fn.uniq(vim.fn.sort(vim.deepcopy(tabs))) == 4, vim.inspect(tabs))
 
