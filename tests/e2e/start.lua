@@ -16,6 +16,29 @@ end)
 t.check("nvim with no file starts on the start screen", vim.bo.filetype == "nimblestart", vim.bo.filetype)
 t.check("no top bar on it", vim.o.showtabline == 0, vim.o.showtabline)
 t.check("no cursor on it", vim.o.guicursor:find("NimbleStartCursor", 1, true) ~= nil, vim.o.guicursor)
+local guicursor = vim.o.guicursor
+local panel = require("nimblevim.panel")
+vim.cmd("Nimble")
+t.check(
+  "the panel over it hides the cursor by itself",
+  vim.o.guicursor == guicursor:gsub(",n%-v:block%-NimbleStartCursor$", "") .. ",n-v:block-NimblePanelCursor",
+  vim.o.guicursor
+)
+t.keys("q")
+t.check(
+  "closed, the start screen's cursor is as it was",
+  not panel.is_open() and vim.bo.filetype == "nimblestart" and vim.o.guicursor == guicursor,
+  vim.o.guicursor
+)
+vim.cmd("Nimble")
+t.keys("<C-w>p")
+t.check(
+  "and so when focus leaves the panel for it",
+  t.wait(1000, function()
+    return not panel.is_open()
+  end) and vim.bo.filetype == "nimblestart" and vim.o.guicursor == guicursor,
+  vim.o.guicursor
+)
 t.check("no line numbers or signs", not vim.wo.number and vim.wo.signcolumn == "no")
 
 local function start_bufs()
@@ -67,7 +90,7 @@ t.check(":NimbleStart on the start screen keeps it", vim.bo[buf].filetype == "ni
 vim.cmd("enew")
 t.check("leaving it wipes it", #start_bufs() == 0)
 t.check("the top bar comes back", vim.o.showtabline ~= 0, vim.o.showtabline)
-t.check("and the cursor", not vim.o.guicursor:find("NimbleStartCursor", 1, true), vim.o.guicursor)
+t.check("and the cursor", vim.o.guicursor == guicursor:gsub(",n%-v:block%-NimbleStartCursor$", ""), vim.o.guicursor)
 vim.cmd("NimbleStart")
 buf = vim.api.nvim_get_current_buf()
 t.check(":NimbleStart shows it again", vim.bo[buf].filetype == "nimblestart" and vim.o.showtabline == 0)
