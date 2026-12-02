@@ -286,6 +286,10 @@ local function mark_here(st)
       index = i
     end
   end
+  local place = st.place and st.symbols ~= nil
+  if st.symbols ~= nil then
+    st.place = nil
+  end
   if not index then
     return
   end
@@ -313,7 +317,8 @@ local function mark_here(st)
     hl_mode = "combine",
     priority = 10000,
   })
-  if valid(st.win) and not focused then
+  -- Just opened, the cursor starts on that row too, even with focus in the outline.
+  if valid(st.win) and (place or not focused) then
     vim.api.nvim_win_set_cursor(st.win, { lnum + 1, 0 })
   end
 end
@@ -365,6 +370,7 @@ local function render(st)
   vim.api.nvim_buf_set_extmark(buf, ns, 0, 0, {
     virt_text = { { vim.fn.fnamemodify(name, ":t"), "NimbleListMeta" }, { (" "):rep(PAD) } },
     virt_text_pos = "right_align",
+    hl_mode = "combine",
     virt_lines = { { { "", "NimbleList" } } },
   })
   for _, m in ipairs(marks) do
@@ -543,6 +549,7 @@ function M.open(stay)
   end
   st.buf = new_buffer()
   st.symbols = nil
+  st.place = true
   st.win = vim.api.nvim_open_win(st.buf, not stay, { split = "right", win = -1, width = M.width })
   local wo = vim.wo[st.win]
   wo.number = false

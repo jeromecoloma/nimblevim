@@ -76,6 +76,17 @@ t.check(
 local win = outline_win()
 local buf = vim.api.nvim_win_get_buf(win)
 t.check("focus moves into it", vim.api.nvim_get_current_win() == win)
+t.check(
+  "its cursor starts on the symbol under the editor's cursor, not on the title",
+  vim.api.nvim_win_get_cursor(win)[1] == row_of("From source"),
+  vim.inspect(vim.api.nvim_win_get_cursor(win))
+)
+local focused_bar = t.text_cell(win, row_of("From source"), 0)
+t.check(
+  "with the leaf bar on the selection",
+  focused_bar.char == "▎" and focused_bar.fg == p.leaf and focused_bar.bg == p.selection,
+  vim.inspect(focused_bar)
+)
 t.check("it is 40 columns wide", vim.api.nvim_win_get_width(win) == 40, vim.api.nvim_win_get_width(win))
 t.check(
   "on the right",
