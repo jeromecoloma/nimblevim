@@ -95,6 +95,15 @@ local function reset()
   end
 end
 
+-- A list's terminal cursor: hidden while it has focus (ui/sidebar.lua's entry), shown elsewhere.
+local function no_cursor()
+  return vim.endswith(vim.o.guicursor, ",n-v:block-NimbleCursorHidden")
+    and vim.api.nvim_get_hl(0, { name = "NimbleCursorHidden" }).blend == 100
+end
+local function cursor_shown()
+  return vim.o.guicursor:find("NimbleCursorHidden", 1, true) == nil
+end
+
 local repo
 local function git(...)
   local cmd = { "git", "-C", repo, "-c", "user.name=Nimble Test", "-c", "user.email=nimble@localhost" }
@@ -316,6 +325,9 @@ checks["git.fugitive"] = function(p)
     for _, want in ipairs({ "Git status", "s stage", "u unstage", "= show changes inline", "g? all keys" }) do
       t.check(p .. "the key row has " .. want, keyrow:find(want, 1, true) ~= nil, keyrow)
     end
+    t.check(p .. "no terminal cursor on the list", no_cursor(), vim.o.guicursor)
+    vim.cmd.wincmd("p")
+    t.check(p .. "the cursor shows again as focus leaves", t.wait(2000, cursor_shown), vim.o.guicursor)
   end
   reset()
   t.edit(file)
@@ -371,6 +383,10 @@ checks["git.diffview"] = function(p)
     end),
     files and text(vim.api.nvim_win_get_buf(files))
   )
+  if files then
+    vim.api.nvim_set_current_win(files)
+    t.check(p .. "no terminal cursor on the file panel", t.wait(2000, no_cursor), vim.o.guicursor)
+  end
   t.check(p .. "and shows the change side by side", side_by_side())
   local left = diff_windows()[1]
   local deleted = left and vim.api.nvim_win_call(left, function()
@@ -394,6 +410,7 @@ checks["git.diffview"] = function(p)
   vim.fn.writefile(before, file)
   vim.cmd.checktime()
   t.check(p .. ":DiffviewClose closes it", #vim.api.nvim_list_tabpages() == 1)
+  t.check(p .. "the cursor shows again", t.wait(2000, cursor_shown), vim.o.guicursor)
   t.edit(file)
   vim.cmd("DiffviewFileHistory %")
   local history
@@ -560,6 +577,10 @@ checks["tools.diagnostics-list"] = function(p)
       vim.inspect(map)
     )
   end
+  if win then
+    vim.api.nvim_set_current_win(win)
+    t.check(p .. "no terminal cursor on the list", t.wait(2000, no_cursor), vim.o.guicursor)
+  end
   vim.cmd("Trouble diagnostics close")
   t.check(
     p .. "and closes",
@@ -567,6 +588,7 @@ checks["tools.diagnostics-list"] = function(p)
       return window("trouble") == nil
     end)
   )
+  t.check(p .. "the cursor shows again", t.wait(2000, cursor_shown), vim.o.guicursor)
   -- The preview of an item the file already shows keeps the file where it is: trouble centres
   -- it (zz) in a float over the file.
   local lines_before = vim.o.lines

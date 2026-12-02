@@ -220,7 +220,10 @@ local function setup(_, opts)
     desc = "The panel look on the diagnostics list",
     callback = dress,
   })
-  require("nimblevim.ui.sidebar").watch("diagnostics", { filetype = "trouble", title = "Diagnostics", keys = KEYROW })
+  require("nimblevim.ui.sidebar").watch(
+    "diagnostics",
+    { filetype = "trouble", title = "Diagnostics", keys = KEYROW, hide_cursor = true }
+  )
 end
 
 return {

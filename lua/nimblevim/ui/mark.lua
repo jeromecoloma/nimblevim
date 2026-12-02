@@ -6,7 +6,7 @@
 -- highlights (matches, numbers) stay on top of the selection colour.
 -- In a plugin's window (lazy.nvim, Mason, a completion menu): M.window(win) follows the cursor
 -- row with 'cursorline' and draws the bar on it at every redraw, so the plugin can rewrite its
--- buffer freely.
+-- buffer freely, and hides the terminal cursor while the window has focus.
 local M = {}
 
 M.bar = "▎"
@@ -44,9 +44,39 @@ function M.clear(buf, ns)
   vim.api.nvim_buf_clear_namespace(buf, ns or M.ns, 0, -1)
 end
 
+-- No terminal cursor while a window of M.window() has focus on the buffer it was given with, but
+-- for a terminal: the band and the bar show the row. Its own entry of 'guicursor' (ui/sidebar.lua),
+-- in Normal and Visual mode only, so the command line, Insert mode and the other owners' entries
+-- keep theirs.
+local function cursor(hide)
+  require("nimblevim.ui.sidebar").cursor(hide, "NimbleMarkCursor")
+end
+
+local function focused()
+  local spec = wins[vim.api.nvim_get_current_win()]
+  cursor(spec ~= nil and spec.buf == vim.api.nvim_get_current_buf() and vim.bo.buftype ~= "terminal")
+end
+
 local function forget(win)
   wins[win] = nil
 end
+
+local group = vim.api.nvim_create_augroup("nimblevim.mark", { clear = true })
+-- Now on leaving: the start screen and a dialog opened from the window keep 'guicursor' as they
+-- find it on entering. Later on entering: a dialog closing puts back what it found first.
+vim.api.nvim_create_autocmd("WinLeave", {
+  group = group,
+  callback = function()
+    cursor(false)
+  end,
+})
+vim.api.nvim_create_autocmd({ "WinEnter", "BufEnter" }, {
+  group = group,
+  callback = function()
+    vim.schedule(focused)
+  end,
+})
+vim.api.nvim_create_autocmd("ColorScheme", { group = group, callback = focused })
 
 vim.api.nvim_set_decoration_provider(provider, {
   on_win = function(_, win, buf, top, bottom)
@@ -74,11 +104,11 @@ vim.api.nvim_set_decoration_provider(provider, {
 
 -- Gives a plugin's window the selected-row look on its cursor row: 'cursorline' on,
 -- CursorLine shown as opts.line (default NimbleSelectLine: background and bold, so the plugin's
--- own colours stay) and the bar in cell opts.col (default 0). Returns a function that takes it
--- away.
+-- own colours stay) and the bar in cell opts.col (default 0), with no terminal cursor while it
+-- has focus. Returns a function that takes it away.
 function M.window(win, opts)
   opts = opts or {}
-  wins[win] = { col = opts.col or 0 }
+  wins[win] = { col = opts.col or 0, buf = vim.api.nvim_win_get_buf(win) }
   vim.wo[win].cursorline = true
   local hl = vim.tbl_filter(function(item)
     return item ~= "" and not vim.startswith(item, "CursorLine:")
@@ -90,10 +120,13 @@ function M.window(win, opts)
     once = true,
     callback = function()
       forget(win)
+      vim.schedule(focused)
     end,
   })
+  focused()
   return function()
     forget(win)
+    focused()
   end
 end
 
