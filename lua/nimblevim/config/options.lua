@@ -177,6 +177,8 @@ function M.setup()
     vertleft = " ",
     vertright = " ",
     verthoriz = " ",
+    -- The filler of a diff hatched, as in the diff viewer.
+    diff = "╱",
   })
   opt.mouse = "a"
   opt.mousemoveevent = true

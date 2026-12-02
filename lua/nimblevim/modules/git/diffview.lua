@@ -10,18 +10,27 @@ local icons = require("nimblevim.ui.icons")
 local PANEL_WIDTH = 39
 -- Right padding inside the panel; its separator column makes the drawn 3.
 local PAD = 2
--- The 10-cell gutter of the sides: the line number, then blanks where a file shows its marks.
-local GUTTER = "%#LineNr#%6{v:virtnum==0?v:lnum:''}    "
+-- The 10-cell gutter of the sides: the line number, then blanks where a file shows its marks. On a
+-- changed line it takes the line's background, so the row is one band as drawn.
+local GUTTER = "%{%v:virtnum==0&&diff_hlID(v:lnum,1)?'%#NimbleDiffGutter#':'%#LineNr#'%}"
+  .. "%6{v:virtnum==0?v:lnum:''}    "
 
 local SECTIONS = { ["Changes"] = "Changes", ["Staged changes"] = "Staged", ["Conflicts"] = "Conflicts" }
 
 local function colours()
   vim.api.nvim_set_hl(0, "NimbleDiffRemovedText", { link = "Removed", default = true })
+  vim.api.nvim_set_hl(0, "NimbleDiffRemovedLine", { link = "DiffviewDiffAddAsDelete", default = true })
+  vim.api.nvim_set_hl(0, "NimbleDiffGutter", { link = "LineNr", default = true })
   vim.api.nvim_set_hl(0, "NimbleDiffLabel", { link = "Normal", default = true })
+  -- NimbleDiffAddedText has no default: under another scheme the right side keeps its syntax colours.
   require("nimblevim.theme").add(function(p)
     -- In place of the syntax colours and their italic or bold.
     return {
-      NimbleDiffRemovedText = { fg = p.error, bg = p.diff_delete, nocombine = true },
+      NimbleDiffRemovedText = { fg = p.git_delete, bg = p.diff_delete, nocombine = true },
+      -- diffview makes DiffviewDiffAddAsDelete a copy of DiffDelete, which is the filler here.
+      NimbleDiffRemovedLine = { bg = p.diff_delete },
+      NimbleDiffAddedText = { fg = p.git_add, bg = p.diff_add, nocombine = true },
+      NimbleDiffGutter = { fg = p.gutter, bg = p.diff_add },
       NimbleDiffLabel = { fg = p.fg },
     }
   end)
@@ -209,8 +218,8 @@ end
 local panes = {} -- diff window -> { ns, left }
 
 -- Marks in a namespace only that window draws: the blank row under the label, above the first
--- line, and on the left the changed lines in the removed colour (a diff colour alone keeps the
--- syntax colours, the drawing has none there).
+-- line, and the changed lines in the removed colour on the left, the added one on the right (a diff
+-- colour alone keeps the syntax colours, the drawing has none there).
 local function paint(win)
   local pane = panes[win]
   if not pane or not vim.api.nvim_win_is_valid(win) then
@@ -223,15 +232,13 @@ local function paint(win)
     return
   end
   vim.api.nvim_buf_set_extmark(buf, pane.ns, 0, 0, { virt_lines = { { { "" } } }, virt_lines_above = true })
-  if not pane.left then
-    return
-  end
+  local text = pane.left and "NimbleDiffRemovedText" or "NimbleDiffAddedText"
   vim.api.nvim_win_call(win, function()
     for lnum = 1, vim.api.nvim_buf_line_count(buf) do
       if vim.fn.diff_hlID(lnum, 1) ~= 0 then
         vim.api.nvim_buf_set_extmark(buf, pane.ns, lnum - 1, 0, {
           end_row = lnum,
-          hl_group = "NimbleDiffRemovedText",
+          hl_group = text,
           priority = 200,
           strict = false,
         })
@@ -245,7 +252,7 @@ local function side(_, winid, ctx)
     return
   end
   local left = ctx.symbol == "a"
-  local tint = left and "DiffviewDiffAddAsDelete" or "DiffviewDiffAdd"
+  local tint = left and "NimbleDiffRemovedLine" or "DiffviewDiffAdd"
   local function set(name, value)
     vim.api.nvim_set_option_value(name, value, { win = winid, scope = "local" })
   end
@@ -402,7 +409,8 @@ return {
         version = "*",
         main = "diffview",
         opts = {
-          -- A line deleted on the left gets DiffviewDiffAddAsDelete instead of DiffAdd.
+          -- A line deleted on the left gets DiffviewDiffAddAsDelete instead of DiffAdd (side() maps
+          -- it again, to NimbleDiffRemovedLine).
           enhanced_diff_hl = true,
           use_icons = false,
           show_help_hints = false,

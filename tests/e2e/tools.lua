@@ -384,12 +384,12 @@ checks["git.diffview"] = function(p)
   local winhl = left and vim.wo[left].winhighlight or ""
   t.check(
     p .. "the left side draws it as a deletion",
-    winhl:find("DiffAdd:DiffviewDiffAddAsDelete", 1, true) ~= nil,
+    winhl:find("DiffAdd:NimbleDiffRemovedLine", 1, true) ~= nil,
     winhl
   )
-  local bg = vim.api.nvim_get_hl(0, { name = "DiffviewDiffAddAsDelete", link = false }).bg
+  local bg = vim.api.nvim_get_hl(0, { name = "NimbleDiffRemovedLine", link = false }).bg
   local tint = require("nimblevim.theme.palette").diff_delete
-  t.check(p .. "on the delete tint", bg and ("#%06x"):format(bg) == tint:lower(), bg and ("#%06x"):format(bg))
+  t.check(p .. "on the deleted line's background", bg and ("#%06x"):format(bg) == tint:lower(), bg and ("#%06x"):format(bg))
   vim.cmd("DiffviewClose")
   vim.fn.writefile(before, file)
   vim.cmd.checktime()

@@ -134,14 +134,14 @@ t.check(
   vim.inspect(icon_cell)
 )
 t.check("then a blank row and the lines", plines[2] == "" and plines[3] == "  - four" and plines[4] == "  + FOUR")
-t.check("the removed line on the delete tint", line_hl(pwin, 2) == "NimbleHunkDelete", line_hl(pwin, 2))
-t.check("the added line on the add tint", line_hl(pwin, 3) == "NimbleHunkAdd", line_hl(pwin, 3))
+t.check("the removed line in the removed colour", line_hl(pwin, 2) == "NimbleHunkDelete", line_hl(pwin, 2))
+t.check("the added line in the added colour", line_hl(pwin, 3) == "NimbleHunkAdd", line_hl(pwin, 3))
 t.check(
-  "the tints are the drawn ones",
-  t.hex("NimbleHunkDelete", "bg") == "#3a2530"
-    and t.hex("NimbleHunkDelete") == "#ff7a85"
-    and t.hex("NimbleHunkAdd", "bg") == "#24382e"
+  "the colours are the drawn ones, text only",
+  t.hex("NimbleHunkDelete") == "#ff7a85"
     and t.hex("NimbleHunkAdd") == "#8fd694"
+    and t.hex("NimbleHunkDelete", "bg") == nil
+    and t.hex("NimbleHunkAdd", "bg") == nil
 )
 t.check(
   "a blank row, then a rule and the keys at the bottom",

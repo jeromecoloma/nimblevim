@@ -54,8 +54,6 @@ local plan = {
   bg_raised = "#212b3c",
   band = "#1f2838",
   selection = "#2a3a52",
-  add_bg = "#24382e",
-  delete_bg = "#3a2530",
   backdrop = "#0e131c",
   border = "#55627a",
   rule = "#35425a",
@@ -82,8 +80,11 @@ end
 local same = {
   cursor_line = "band",
   line = "rule",
+  add_bg = "bg_deep",
+  delete_bg = "bg_deep",
   diff_add = "add_bg",
   diff_delete = "delete_bg",
+  diff_change = "bg_deep",
   search = "selection",
   warn = "number",
   git_add = "leaf",
@@ -192,6 +193,20 @@ check(
   "the current match is dark on amber, bold",
   hex(hl("CurSearch").fg) == p.bg_deep and hex(hl("CurSearch").bg) == p.number and hl("CurSearch").bold
 )
+check(
+  "changed lines of a diff on the deep background, their text kept",
+  vim.iter({ "DiffAdd", "DiffChange" }):all(function(g)
+    return hex(hl(g).bg) == p.bg_deep and hl(g).fg == nil
+  end)
+)
+check("a diff's filler in the rule colour on the editor's", hex(hl("DiffDelete").fg) == p.rule and hex(hl("DiffDelete").bg) == p.bg)
+check(
+  "the change preview's lines are coloured text, no background",
+  hex(hl("NimbleHunkAdd").fg) == p.git_add
+    and hex(hl("NimbleHunkDelete").fg) == p.git_delete
+    and hl("NimbleHunkAdd").bg == nil
+    and hl("NimbleHunkDelete").bg == nil
+)
 check("keywords are not italic", hl("@keyword").italic == nil)
 check("titles are bold", hl("Title").bold == true)
 
@@ -220,13 +235,13 @@ at_least(3, { "gutter", "muted2", "muted3" }, { "bg", "bg_raised", "bg_deep", "b
 at_least(
   3,
   { "muted" },
-  { "selection", "reference", "rule", "add_bg", "delete_bg", "diff_change" },
+  { "selection", "reference", "rule" },
   "comments on highlights"
 )
 at_least(
   4.5,
   text,
-  { "selection", "band", "reference", "add_bg", "delete_bg", "diff_change" },
+  { "selection", "band", "reference" },
   "text on highlights"
 )
 -- The rule colour is a line, not a background; only buttons put plain text on it.
