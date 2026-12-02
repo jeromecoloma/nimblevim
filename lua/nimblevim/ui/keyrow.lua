@@ -3,7 +3,8 @@
 -- not fit are dropped, the left group from its end first, then the right group.
 --
 -- An item is { key, label } or { text = "File tree", hl = "NimbleKeyTitle" }, with optional
--- right = true (right group) and keep = true (dropped last). A key written as a mapping ("<C-v>",
+-- right = true (right group), keep = true (dropped last) and icon (a ui/icons.lua role, shown
+-- before the label). A key written as a mapping ("<C-v>",
 -- "<CR>", "<leader>rl") is shown as the panel names it ("Ctrl-v", "enter", "space rl").
 local M = {}
 
@@ -25,6 +26,10 @@ local function parts(item, opts)
   local out = { { key, item.key_hl or opts.key_hl } }
   local w = width(key)
   if label ~= "" then
+    if item.icon then
+      vim.list_extend(out, { { " ", item.label_hl or opts.label_hl }, { item.icon.glyph, item.icon.hl } })
+      w = w + 2
+    end
     out[#out + 1] = { " " .. label, item.label_hl or opts.label_hl }
     w = w + 1 + width(label)
   end

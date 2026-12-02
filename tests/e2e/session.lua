@@ -123,7 +123,8 @@ t.check("in the state folder", vim.startswith(saved, vim.fn.stdpath("state")), s
 local back = start("no file", {}, { keys = "s" })
 t.check("with no file the start screen shows", back.before.start ~= vim.NIL, vim.inspect(back))
 t.check("it offers the session", back.before.start:find("Last session", 1, true), back.before.start)
-t.check("and the file last opened here", back.before.start:find("1  a.txt", 1, true), back.before.start)
+local text_icon = require("nimblevim.ui.icons").get("file.text").glyph
+t.check("and the file last opened here", back.before.start:find("1  " .. text_icon .. " a.txt", 1, true), back.before.start)
 t.check("nothing is restored before asked", vim.tbl_isempty(back.before.bufs), vim.inspect(back.before))
 t.check("s brings both files back", back.after.bufs["a.txt"] and back.after.bufs["b.lua"], vim.inspect(back.after))
 t.check(

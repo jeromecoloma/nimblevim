@@ -1,6 +1,8 @@
 -- The start screen, Nimble Vim's own (no plugin): the leaf, the name, this folder with its git
 -- branch and changes, the files last opened here (1-5 open them), the keys, and the version with
 -- the plugin updates waiting. Centred in its window, laid out again when the window changes size.
+-- Icons come from ui/icons.lua: the actions', the file types', the git states', the heading's.
+local icons = require("nimblevim.ui.icons")
 local leaf = require("nimblevim.theme.leaf")
 
 local M = {
@@ -89,21 +91,22 @@ local function recent(cwd)
   return out
 end
 
-local function letter(xy)
+local function state(xy)
   if xy == "??" then
-    return "U"
+    return "untracked"
   elseif xy:find("R") then
-    return "R"
+    return "renamed"
   elseif xy:find("D") then
-    return "D"
+    return "deleted"
   elseif xy:find("A") then
-    return "A"
+    return "added"
   end
-  return "M"
+  return "modified"
 end
 
--- `git status --porcelain=v1 --branch` read into { branch, count, files = { [path] = letter },
--- dirs = { { path/, letter } } }; its paths are the repository root's, made whole with root.
+-- `git status --porcelain=v1 --branch` read into { branch, count, files = { [path] = state },
+-- dirs = { { path/, state } } }, a state as ui/icons.lua's git() takes it; its paths are the
+-- repository root's, made whole with root.
 function M.parse_git(out, root)
   local git = { count = 0, files = {}, dirs = {} }
   for _, line in ipairs(vim.split(out or "", "\n", { trimempty = true })) do
@@ -115,9 +118,9 @@ function M.parse_git(out, root)
       local full = root .. "/" .. path
       git.count = git.count + 1
       if vim.endswith(path, "/") then
-        git.dirs[#git.dirs + 1] = { full, letter(line:sub(1, 2)) }
+        git.dirs[#git.dirs + 1] = { full, state(line:sub(1, 2)) }
       else
-        git.files[full] = letter(line:sub(1, 2))
+        git.files[full] = state(line:sub(1, 2))
       end
     end
   end
@@ -126,7 +129,7 @@ end
 
 local NO_GIT = { none = true, count = 0, files = {}, dirs = {} }
 
-local function git_letter(git, path)
+local function git_state(git, path)
   if not git or git.none then
     return nil
   end
@@ -165,36 +168,36 @@ local function terminal()
 end
 
 -- The keys under the list, for what the other modules bring, so none points at a module that is
--- off; s only when this folder has a saved session.
+-- off; s only when this folder has a saved session. Each has its icon's role.
 local function keys()
   local list = {}
-  local function add(key, label, fn)
-    list[#list + 1] = { key = key, label = label, fn = fn }
+  local function add(key, label, icon, fn)
+    list[#list + 1] = { key = key, label = label, icon = icon, fn = fn }
   end
   if running("editor.finder") then
-    add("f", "Find file", function()
+    add("f", "Find file", "ui.search", function()
       require("nimblevim.util.finder").files()
     end)
   end
-  add("n", "New file", function()
+  add("n", "New file", "ui.new_file", function()
     vim.cmd("enew")
     vim.cmd.startinsert()
   end)
   if running("editor.terminal") then
-    add("t", "Terminal", terminal)
+    add("t", "Terminal", "ui.terminal", terminal)
   end
   if running("editor.session") then
     local session = require("nimblevim.modules").get("editor.session")
     if session and session.saved() then
-      add("s", "Last session", function()
+      add("s", "Last session", "ui.recent", function()
         vim.cmd("NimbleSession")
       end)
     end
   end
-  add("m", "Modules", function()
+  add("m", "Modules", "ui.module", function()
     vim.cmd("Nimble")
   end)
-  add("q", "Quit", function()
+  add("q", "Quit", "ui.quit", function()
     vim.cmd("qa")
   end)
   return list
@@ -235,24 +238,26 @@ local function cut(s, w, left)
 end
 
 -- A recent file's row, block cells wide: 2 cells of padding (the bar sits in the first), the
--- number, the name, the folder filling the rest, the git letter at the right.
+-- number, the file-type icon, the name, the folder filling the rest, the git state's icon at the
+-- right.
 local function recent_row(i, file, mark, block, selected)
   local inner = block - 4
-  local tail = mark and 3 or 0
-  local name = cut(file.name, inner - 5 - tail)
-  local room = inner - 5 - width(name) - tail
+  local git = mark and icons.git(mark)
+  local tail = git and 3 or 0
+  local name = cut(file.name, inner - 7 - tail)
+  local room = inner - 7 - width(name) - tail
   local folder = cut(file.folder, room, true)
   local chunks = {
     { "  " },
     { tostring(i), "NimbleKey" },
     { "  " },
+    icons.chunk(icons.file(file.name)),
     { name, selected and "NimbleStartSelectName" or "NimbleStartText" },
     { "  " },
     { folder .. (" "):rep(math.max(0, room - width(folder))), "NimbleStartMuted" },
   }
-  if mark then
-    local hl = ({ A = "Added", U = "Added", D = "Removed" })[mark] or "Changed"
-    vim.list_extend(chunks, { { "  " }, { mark, hl } })
+  if git then
+    vim.list_extend(chunks, { { "  " }, { git.glyph, git.hl } })
   end
   chunks[#chunks + 1] = { "  " }
   return chunks
@@ -265,7 +270,7 @@ local function project_line(s)
     vim.list_extend(chunks, { { "  " }, { "not a git repository", "NimbleStartMuted" } })
   elseif git then
     if git.branch then
-      vim.list_extend(chunks, { { "  " }, { git.branch, "NimbleStartMuted" } })
+      vim.list_extend(chunks, { { "  " }, icons.chunk("git.branch"), { git.branch, "NimbleStartMuted" } })
     end
     if git.count > 0 then
       local count = git.count == 1 and "1 file changed" or (git.count .. " files changed")
@@ -276,18 +281,22 @@ local function project_line(s)
 end
 
 local function footer()
-  local text = require("nimblevim").version
+  local version = require("nimblevim").version
   local n = M.updates()
-  if n and n > 0 then
-    text = text .. "  ·  " .. (n == 1 and "1 plugin update waiting" or (n .. " plugin updates waiting"))
+  if not (n and n > 0) then
+    return { { version, "NimbleStartMuted" } }
   end
-  return { { text, "NimbleStartMuted" } }
+  return {
+    { version .. "  ·  ", "NimbleStartMuted" },
+    icons.chunk("mark.update"),
+    { n == 1 and "1 plugin update waiting" or (n .. " plugin updates waiting"), "NimbleStartMuted" },
+  }
 end
 
 local function key_items(s, gap)
   local items = {}
   for _, k in ipairs(s.keys) do
-    items[#items + 1] = { " " .. k.key .. " ", k.label }
+    items[#items + 1] = { " " .. k.key .. " ", k.label, icon = k.icon and icons.get(k.icon) }
   end
   return items, { gap = gap, key_hl = "NimbleStartKeycap", label_hl = "NimbleStartText" }
 end
@@ -335,15 +344,18 @@ function M.layout(s, rows, cols)
     local list = vim.list_slice(s.recent, 1, shown)
     if #list > 0 then
       blank(tight and 1 or 2)
+      -- The heading's icon over the file icons, its text over the names.
       local hint = "press a number  "
       out[#out + 1] = line({
-        { "  Recent files", "NimbleStartMuted" },
-        { (" "):rep(math.max(1, block - 14 - #hint)) .. hint, "NimbleStartMuted" },
+        { "     " },
+        icons.chunk(icons.heading("Recent files")),
+        { "Recent files", "NimbleStartMuted" },
+        { (" "):rep(math.max(1, block - 19 - #hint)) .. hint, "NimbleStartMuted" },
       }, block_col)
       blank(1)
       for i, file in ipairs(list) do
         local selected = i == s.selected
-        out[#out + 1] = line(recent_row(i, file, git_letter(s.git, file.path), block, selected), block_col)
+        out[#out + 1] = line(recent_row(i, file, git_state(s.git, file.path), block, selected), block_col)
         out[#out].sel = selected
         rows_of[i] = #out
       end
@@ -407,8 +419,11 @@ function M.layout(s, rows, cols)
     end
   end
 
-  local top = tight and math.max(0, math.ceil((rows - 2 - #stack) / 2))
-    or math.max(1, math.ceil((rows - 7 - #stack) / 2))
+  -- With nothing opened yet the stack starts where a list of files would put it, so the leaf
+  -- stays in its place between the two.
+  local height = #stack + (#s.recent == 0 and (tight and 5 or 3) or 0)
+  local top = tight and math.max(0, math.ceil((rows - 2 - height) / 2))
+    or math.max(1, math.ceil((rows - 7 - height) / 2))
   local lines = {}
   for i, l in ipairs(stack) do
     lines[top + i] = l or nil

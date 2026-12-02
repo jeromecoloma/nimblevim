@@ -384,7 +384,7 @@ t.check(
 )
 t.check(
   "with the finder's key and the name",
-  plain.start:find(" f  Find file", 1, true) and plain.start:find("Nimble Vim", 1, true),
+  plain.start:find(" f  " .. require("nimblevim.ui.icons").get("ui.search").glyph .. " Find file", 1, true) and plain.start:find("Nimble Vim", 1, true),
   plain.start
 )
 t.check("this folder is no git repository", plain.start:find("look  not a git repository", 1, true), plain.start)
