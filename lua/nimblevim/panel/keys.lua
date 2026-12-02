@@ -322,6 +322,7 @@ M.list_width = 80
 M.list_min = 60
 M.placeholder = "type a key or what it does"
 M.more = "more"
+M.scroll = "list"
 
 M.keys = {
   ["<CR>"] = {

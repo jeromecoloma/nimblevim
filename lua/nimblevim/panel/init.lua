@@ -44,6 +44,8 @@ TABS. lua/nimblevim/panel/<id>.lua returns:
     placeholder = "type to filter",  -- optional: the filter field's text while it is empty
     more = "%d more",                -- optional: the line under a list that goes on, after its arrow
                                      -- icon; %d the items
+    scroll = "list",                 -- optional: Ctrl-d Ctrl-u move the list even when the details
+                                     -- show beside it
   }
 
 render(ctx) returns the list's lines, top to bottom. A line is a string, or a table:
@@ -89,9 +91,9 @@ A key is { desc = "toggle", fn = function(ctx, item) end, label = "space", saves
          says why, so a broken file is never overwritten
 
 A footer list may also name the frame's keys: "/" (filter), "[" ("[ ] group"), "<C-d>" ("Ctrl-d
-Ctrl-u scroll details", only beside the details) and "<CR>" ("enter open/close", only narrow). "/
-filter" is added when the list does not name it, unless the list sets filter = false. "? help" and
-"q close" sit at the right.
+Ctrl-u scroll details", only while they scroll the details) and "<CR>" ("enter open/close", only
+narrow). "/ filter" is added when the list does not name it, unless the list sets filter = false.
+"? help" and "q close" sit at the right.
 
 Rows: build item rows with ui.row(width, { lead?, name, detail, state }), or lay out a tab's rows
 together with ui.rows(width, lines) (each row given as { row = { ... } }), and headings with
@@ -102,14 +104,15 @@ on/off checkbox, ui.icon(role) any icon, each with its space cell.
 lhs is written as in vim.keymap.set: "<Space>", "<CR>", "s", "R". A tab key wins over a frame key
 with the same lhs.
 
-Frame keys: j k <Down> <Up> gg G move between items; [ ] to the previous and next group; <Tab>
-<S-Tab> and 1-5 switch tabs; "/" filters; <C-d> <C-u> scroll the details; <CR> opens and closes a
-row's details when narrow; ? shows every key of the tab; R restarts when something waits for a
-restart (footer "R restart (N pending)"; with a job still running in a terminal it opens a window
-over the panel that lists what waits and the programs a restart ends, where R restarts and esc goes
-back; started without bin/nv, the footer says "N pending: quit and start again" instead); q closes;
-<Esc> closes the help, else clears the filter, else closes; editing keys (x d i p u ...) say the
-panel cannot be edited.
+Frame keys: j k <Down> <Up> gg G move between items; <C-f> <C-b> a page down and up; [ ] to the
+previous and next group; <Tab> <S-Tab> and 1-5 switch tabs; "/" filters; <C-d> <C-u> scroll the
+details beside the list, unless the tab sets scroll = "list", else move half a page down and up;
+<CR> opens and closes a row's details when narrow; ? shows every key of the tab; R restarts when
+something waits for a restart (footer "R restart (N pending)"; with a job still running in a
+terminal it opens a window over the panel that lists what waits and the programs a restart ends,
+where R restarts and esc goes back; started without bin/nv, the footer says "N pending: quit and
+start again" instead); q closes; <Esc> closes the help, else clears the filter, else closes; editing
+keys (x d i p u ...) say the panel cannot be edited.
 
 ctx is the same table for every call while the panel is open:
   ctx.tab                 id of the tab shown
@@ -207,6 +210,12 @@ local function tab_keys(tab)
     keys = keys(ctx)
   end
   return keys or {}
+end
+
+-- Ctrl-d and Ctrl-u scroll the details pane, rather than move the list.
+local function scrolls_details()
+  local tab = tab_module(P.tab)
+  return P.l.wide and tab.details ~= nil and tab.scroll ~= "list"
 end
 
 local function tab_footer(tab)
@@ -577,7 +586,7 @@ local FRAME_HINTS = {
   ["<C-d>"] = {
     "Ctrl-d Ctrl-u",
     function()
-      return P.l.wide and "scroll details" or nil
+      return scrolls_details() and "scroll details" or nil
     end,
   },
   ["<CR>"] = {
@@ -806,11 +815,11 @@ local function help_lines()
   lines[#lines + 1] = ""
   add("j k", "move")
   add("gg G", "first, last row")
+  add("Ctrl-f Ctrl-b", "page down, up")
+  add("Ctrl-d Ctrl-u", scrolls_details() and "scroll the details" or "half a page down, up")
   add("[ ]", "previous, next group")
   add("/", "filter")
-  if P.l.wide then
-    add("Ctrl-d Ctrl-u", "scroll the details")
-  elseif tab.details or tab.inline then
+  if not P.l.wide and (tab.details or tab.inline) then
     add("enter", "open or close the details")
   end
   add("tab shift-tab", "next, previous tab")
@@ -905,6 +914,39 @@ local function move(step)
   end
   set_row(target)
   top_if_first(target, rows)
+  refresh()
+end
+
+-- Moves the cursor about rows down (up when negative) to an item, and the view by as much.
+local function page(rows)
+  local items = item_lines()
+  if #items == 0 then
+    return
+  end
+  local cur = cursor_row()
+  local target
+  if rows > 0 then
+    target = vim.iter(items):find(function(r)
+      return r >= cur + rows
+    end) or items[#items]
+  else
+    target = vim.iter(items):rev():find(function(r)
+      return r <= cur + rows
+    end) or items[1]
+  end
+  local height = vim.api.nvim_win_get_height(P.win)
+  local top = vim.api.nvim_win_call(P.win, function()
+    return vim.fn.line("w0")
+  end) + target - cur
+  top = math.max(1, target - height + 1, math.min(top, target, #P.lines - height + 1))
+  while top < target and P.lines[top].text == "" and not P.lines[top].block do
+    top = top + 1
+  end
+  set_row(target)
+  vim.api.nvim_win_call(P.win, function()
+    vim.fn.winrestview({ topline = top })
+  end)
+  top_if_first(target, items)
   refresh()
 end
 
@@ -1197,11 +1239,13 @@ local function restart()
   go()
 end
 
-local function scroll_details(key)
-  if P.l.wide then
+local function scroll_or_page(key, step)
+  if scrolls_details() then
     vim.api.nvim_win_call(P.dwin, function()
       vim.cmd("normal! " .. vim.keycode(key))
     end)
+  else
+    page(step * math.max(1, math.floor(vim.api.nvim_win_get_height(P.win) / 2)))
   end
 end
 
@@ -1250,10 +1294,16 @@ local function frame_keys()
       jump_group(-1)
     end,
     ["<C-d>"] = function()
-      scroll_details("<C-d>")
+      scroll_or_page("<C-d>", 1)
     end,
     ["<C-u>"] = function()
-      scroll_details("<C-u>")
+      scroll_or_page("<C-u>", -1)
+    end,
+    ["<C-f>"] = function()
+      page(math.max(1, vim.api.nvim_win_get_height(P.win) - 2))
+    end,
+    ["<C-b>"] = function()
+      page(-math.max(1, vim.api.nvim_win_get_height(P.win) - 2))
     end,
     ["<CR>"] = function()
       local tab = tab_module(P.tab)

@@ -1,7 +1,7 @@
 -- The panel's layout and key labels in a real session, at the sizes people use: names in full from
 -- 100 columns on, the state against the right edge, the details beside the list when there is
 -- room, Option keys named by their chord, the <C-_> twins folded into their Ctrl-/ key, and the
--- Keys tab on the active keys until "a". Then the Keys and Main drawings at 150x42.
+-- Keys tab on the active keys until "a". Then the Keys and Main drawings at 150x42, and paging there.
 local t = require("e2e.helper")
 
 t.check("lazy.nvim has nothing left to install", t.wait_lazy(300000))
@@ -215,5 +215,67 @@ local frow = box.row + 1 + ML.footer
 meets("beside the key row: the right line on its fill", { frow, right }, { frow, right - 1 }, pal.bg)
 local bottom = box.row + box.height - 1
 meets("under the key row: the bottom line on its fill", { bottom, right - 1 }, { frow, right - 1 }, pal.bg)
+
+-- Paging, typed, at 150x42: on Keys Ctrl-d Ctrl-u move the list half a page and Ctrl-f Ctrl-b a
+-- page, to a key, stopping at both ends, the first row shown never blank. Beside the Modules
+-- details Ctrl-d scrolls them and leaves the row; Ctrl-f pages the list.
+local function at()
+  return vim.fn.line(".", panel.info().win)
+end
+local function first_shown()
+  local pos = vim.api.nvim_win_get_position(lwin)
+  local cells = {}
+  for c = 0, vim.api.nvim_win_get_width(lwin) - 1 do
+    cells[#cells + 1] = t.cell(pos[1], pos[2] + c).char
+  end
+  return vim.trim(table.concat(cells))
+end
+t.keys("2")
+t.keys("gg")
+local first_key = at()
+local h = vim.api.nvim_win_get_height(lwin)
+local half = math.floor(h / 2)
+for _, step in ipairs({ { "<C-d>", half }, { "<C-f>", h - 2 }, { "<C-u>", -half }, { "<C-b>", 2 - h } }) do
+  local from = at()
+  t.keys(step[1])
+  local moved, n = at() - from, step[2]
+  t.check(
+    "Keys: " .. step[1] .. " moves the list " .. n .. " rows, to a key",
+    (n > 0 and moved >= n and moved <= n + 2 or n < 0 and (moved <= n and moved >= n - 2 or at() == first_key))
+      and vim.api.nvim_get_current_line():match("^    %S") ~= nil,
+    vim.inspect({ from, at(), vim.api.nvim_get_current_line() })
+  )
+  t.check(
+    "Keys: the first row shown after " .. step[1] .. " is not blank",
+    first_shown() ~= "",
+    vim.fn.line("w0", lwin)
+  )
+end
+t.keys("G")
+local last_key = at()
+t.keys("<C-f>")
+t.keys("<C-d>")
+t.check("Ctrl-f and Ctrl-d stop at the last key", at() == last_key, vim.inspect({ at(), last_key }))
+t.keys("gg")
+t.keys("<C-b>")
+t.keys("<C-u>")
+t.check(
+  "Ctrl-b and Ctrl-u stop at the first key, its heading shown",
+  at() == first_key and vim.fn.line("w0", lwin) == 1 and first_shown():find("CORE", 1, true),
+  first_shown()
+)
+t.keys("1")
+details_of("Syntax and text objects")
+local syn_row, dtop = at(), vim.fn.line("w0", panel.info().details)
+t.keys("<C-d>")
+t.check(
+  "beside the Modules details Ctrl-d scrolls them and leaves the row",
+  at() == syn_row and vim.fn.line("w0", panel.info().details) > dtop,
+  vim.inspect({ at(), syn_row, dtop, vim.fn.line("w0", panel.info().details) })
+)
+t.keys("gg")
+local first_mod = at()
+t.keys("<C-f>")
+t.check("Ctrl-f pages the Modules list", at() - first_mod >= h - 2, vim.inspect({ first_mod, at() }))
 t.keys("q")
 t.check("q closes", not panel.is_open())

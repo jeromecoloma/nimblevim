@@ -147,7 +147,7 @@ If you have an Intelephense licence file, the first PHP file you open after Inte
 
 `,m` (or `:Nimble`) opens the panel on Modules, `,k` on Keys, and `:Nimble <tab>` on any tab. Tab and Shift-Tab, or `1` to `5`, switch tabs. `/` filters as you type, `[` and `]` jump between groups, `?` lists every key of the tab, and `q` closes.
 
-The list is on the left and the details of the row under the cursor on the right; `Ctrl-d` and `Ctrl-u` scroll the details. In a narrow terminal the list takes the whole width and Enter opens the details under the row. The footer lists the keys of the tab, and shows the panel's messages until the next key.
+The list is on the left and the details of the row under the cursor on the right; `Ctrl-d` and `Ctrl-u` scroll the details, and `Ctrl-f` and `Ctrl-b` move the list a page. On Keys, and in a narrow terminal, `Ctrl-d` and `Ctrl-u` move the list half a page instead. In a narrow terminal the list takes the whole width and Enter opens the details under the row. The footer lists the keys of the tab, and shows the panel's messages until the next key.
 
 The same keys do the same thing on every tab. Space switches or changes the row, `d` puts it back to its default.
 

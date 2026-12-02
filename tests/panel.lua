@@ -1006,9 +1006,11 @@ vim.o.lines = 20
 vim.api.nvim_exec_autocmds("VimResized", {})
 on_row("PHP / Laravel / Blade")
 local top = vim.fn.getwininfo(info.details)[1].topline
+local php_row = vim.fn.line(".", info.win)
 panel.press("<C-d>")
 local scrolled = vim.fn.getwininfo(info.details)[1].topline
 check("Ctrl-d scrolls the details", scrolled > top, vim.inspect({ top, scrolled }))
+check("and leaves the list's row", vim.fn.line(".", info.win) == php_row)
 panel.press("<C-u>")
 check("Ctrl-u scrolls them back", vim.fn.getwininfo(info.details)[1].topline == top)
 vim.o.lines = 45
@@ -1079,6 +1081,129 @@ vim.o.columns = 160
 vim.api.nvim_exec_autocmds("VimResized", {})
 check("wide again", not panel.info().narrow and vim.api.nvim_win_get_config(info.details).hide == false)
 panel.close()
+
+-- Paging: Ctrl-f Ctrl-b a page, Ctrl-d Ctrl-u half a page where they do not scroll the details
+-- beside the list; always to an item, with the view.
+vim.cmd("winsize 160 30")
+vim.api.nvim_exec_autocmds("VimResized", {})
+local sel_ns = vim.api.nvim_create_namespace("nimblevim.panel.sel")
+local function at()
+  return vim.fn.line(".", panel.info().win)
+end
+-- scrolls: Ctrl-d Ctrl-u scroll the details here, and leave the row.
+local function paging(where, scrolls)
+  local win = panel.info().win
+  local h = vim.api.nvim_win_get_height(win)
+  local half = scrolls and 0 or math.floor(h / 2)
+  local steps = { ["<C-f>"] = h - 2, ["<C-b>"] = 2 - h, ["<C-d>"] = half, ["<C-u>"] = half == 0 and 0 or -half }
+  panel.press("G")
+  local last = at()
+  panel.press("gg")
+  local first = at()
+  for _, lhs in ipairs({ "<C-d>", "<C-f>", "<C-d>", "<C-u>", "<C-b>" }) do
+    local from = at()
+    panel.press(lhs)
+    vim.cmd("redraw")
+    local row, step = at(), steps[lhs]
+    local moved = row - from
+    local ok = moved == step
+      or (step > 0 and (moved > step and moved <= step + 2 or row == last))
+      or (step < 0 and (moved < step and moved >= step - 2 or row == first))
+    check(
+      where .. ": " .. lhs .. " moves " .. step .. " rows, to an item",
+      ok and #vim.api.nvim_buf_get_extmarks(panel.info().buf, sel_ns, { row - 1, 0 }, { row - 1, -1 }, {}) > 0,
+      vim.inspect({ from, row, step })
+    )
+    check(
+      where .. ": the first row shown after " .. lhs .. " is not blank",
+      lines()[vim.fn.line("w0", win)] ~= "",
+      vim.fn.line("w0", win)
+    )
+  end
+  for _ = 1, 30 do
+    panel.press("<C-f>")
+  end
+  check(where .. ": Ctrl-f stops at the last item", at() == last, vim.inspect({ at(), last }))
+  panel.press("<C-d>")
+  check(where .. ": and Ctrl-d", at() == last)
+  for _ = 1, 30 do
+    panel.press("<C-b>")
+  end
+  check(
+    where .. ": Ctrl-b stops at the first item, its heading shown",
+    at() == first and vim.fn.line("w0", win) == 1,
+    vim.inspect({ at(), first })
+  )
+  panel.press("<C-u>")
+  check(where .. ": and Ctrl-u", at() == first)
+end
+
+panel.open("keys")
+check("the Keys list is longer than two pages", #lines() > 2 * vim.api.nvim_win_get_height(panel.info().win), #lines())
+check("Keys shows its details beside the list here", not panel.info().narrow)
+paging("Keys")
+panel.press("<C-f>")
+local keys_row = at()
+check(
+  "the details follow the paged row",
+  vim.api.nvim_get_current_line():find(vim.trim(panel.details()[1]), 1, true) ~= nil,
+  vim.inspect({ vim.api.nvim_get_current_line(), panel.details()[1] })
+)
+panel.press("1")
+panel.press("2")
+check("the tab keeps the paged row", at() == keys_row, vim.inspect({ at(), keys_row }))
+panel.press("?")
+check("the Keys help says Ctrl-d moves the list", details():find("Ctrl%-d Ctrl%-u%s+half a page down, up"), details())
+check("and names Ctrl-f Ctrl-b", details():find("Ctrl%-f Ctrl%-b%s+page down, up"), details())
+paging("Keys with the help")
+panel.press("<Esc>")
+panel.press("a")
+paging("every key")
+panel.press("a")
+panel.filter("e")
+paging("Keys filtered")
+panel.filter("")
+panel.close()
+
+panel.open("modules")
+info = panel.info()
+paging("Modules", true)
+panel.press("?")
+check(
+  "the Modules help says Ctrl-d scrolls the details",
+  details():find("Ctrl%-d Ctrl%-u%s+scroll the details"),
+  details()
+)
+panel.press("<Esc>")
+vim.cmd("winsize 100 30")
+vim.api.nvim_exec_autocmds("VimResized", {})
+check("narrow", panel.info().narrow)
+panel.press("?")
+check(
+  "the narrow help says Ctrl-d moves the list",
+  table.concat(lines(), "\n"):find("Ctrl%-d Ctrl%-u%s+half a page down, up"),
+  table.concat(lines(), "\n")
+)
+panel.press("<Esc>")
+panel.press("gg")
+panel.press("<CR>")
+check("with a row's details open under it", #panel.details() > 0)
+paging("Modules narrow")
+panel.close()
+for _, tab in ipairs({ "settings", "presets", "health" }) do
+  panel.open(tab)
+  paging(tab .. " narrow")
+  panel.close()
+end
+vim.cmd("winsize 160 30")
+vim.api.nvim_exec_autocmds("VimResized", {})
+for _, tab in ipairs({ "settings", "presets", "health" }) do
+  panel.open(tab)
+  paging(tab, true)
+  panel.close()
+end
+vim.cmd("winsize 160 45")
+vim.api.nvim_exec_autocmds("VimResized", {})
 
 -- Tiny editor: no error, the panel fits.
 local cols, rows = vim.o.columns, vim.o.lines
