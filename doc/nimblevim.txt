@@ -135,12 +135,14 @@ Keys on every tab                                       *nimblevim-panel-keys*
 
   j  k  Down  Up    move between rows
   gg  G             first or last row
+  Ctrl-f  Ctrl-b    a page down or up
   [  ]              previous or next group
   Tab  Shift-Tab    next or previous tab
   1 .. 5            go to tab 1 to 5
   /                 filter as you type; Enter keeps the filter, Esc
                     clears it
-  Ctrl-d  Ctrl-u    scroll the details
+  Ctrl-d  Ctrl-u    scroll the details; on the Keys tab and in a narrow
+                    terminal, half a page down or up
   Enter             narrow terminal: open or close the details under the
                     row (on tabs where Enter does nothing else)
   ?                 every key of the tab, until ? or Esc
