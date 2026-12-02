@@ -8,7 +8,7 @@ It comes in two folders: this plugin (`nimblevim`) and a starter config (`nimble
 
 - Neovim 0.11.0 or newer. Nimble Vim is developed on 0.11.6.
 - macOS, or Linux with glibc 2.39 or newer: Ubuntu 24.04 or Debian 13, or later. Older releases, such as Debian 12, are not supported: the tree-sitter program that Mason installs does not run there, so no syntax parsers are built (Health shows it as "does not run"), and their PHP is too old for Pint.
-- Any terminal font. Nimble Vim uses no Nerd Font icons.
+- A [Nerd Font](https://www.nerdfonts.com) (version 3) as your terminal's font, for example JetBrainsMono Nerd Font. Nimble Vim draws its icons with it and has no text fallback: in any other font they show as boxes or question marks. Neovim cannot see which font your terminal uses, so Health only reminds you to check it.
 
 Needed by modules that are on by default:
 
@@ -61,6 +61,9 @@ macOS, with the Xcode command line tools (git, a C compiler, make; `xcode-select
 
     xcode-select --install
     brew install neovim ripgrep fd node php composer python
+    brew install --cask font-jetbrains-mono-nerd-font
+
+Then pick "JetBrainsMono Nerd Font" in your terminal's font settings.
 
 Ubuntu 24.04 or Debian 13, or later (`fd-find` installs fd as `fdfind`, which Nimble Vim finds):
 
@@ -77,6 +80,8 @@ Debian and Ubuntu ship a Neovim older than 0.11. Install the Neovim project's ow
     nvim --version
 
 The last line should print `NVIM v0.11.6`.
+
+Install a Nerd Font too. Download one from [nerdfonts.com](https://www.nerdfonts.com/font-downloads), for example JetBrainsMono, unpack it into `~/.local/share/fonts`, run `fc-cache -f`, and pick it in your terminal's font settings.
 
 ### 2. Clone both repositories side by side
 

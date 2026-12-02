@@ -47,6 +47,13 @@ The config folder is `~/.config/$NVIM_APPNAME`, so by default
 `~/.config/nimble`, with data in `~/.local/share/nimble`. It runs beside
 your normal Neovim config and does not touch it.
 
+                                                              *nimblevim-font*
+Nimble Vim draws its icons with a Nerd Font (version 3, for example
+JetBrainsMono Nerd Font), so your terminal's font must be one. There is no
+text fallback: in any other font the icons show as boxes or question marks.
+Neovim cannot see the terminal's font, so |nimblevim-health| only reminds
+you to check it.
+
                                                           *$NIMBLEVIM_DEV*
 The starter loads the plugin from the folder in `$NIMBLEVIM_DEV`. bin/nv
 sets it. If you start nvim yourself, set it to the nimblevim checkout or
@@ -510,6 +517,8 @@ Put this in lua/user/options.lua. For tokyonight, set groups from a
 `:checkhealth nimblevim` and the panel's Health tab run the same checks:
 
   - Neovim is 0.11.0 or newer.
+  - A reminder that the terminal's font must be a Nerd Font, which only
+    you can check (|nimblevim-font|).
   - nimble.json reads, and names no unknown module.
   - Every module file loads.
   - No two keys collide.

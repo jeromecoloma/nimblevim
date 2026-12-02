@@ -740,6 +740,21 @@ function M.version_check()
   }
 end
 
+-- The icons need a Nerd Font in the terminal. Neovim cannot see which font that is, so this is a
+-- note to check by eye, not a pass or a fail: the leaf in it shows as a leaf only in a Nerd Font.
+function M.font_check()
+  local leaf = require("nimblevim.ui.icons").get("ui.nimble_vim").glyph
+  return {
+    id = "nimble:font",
+    level = "info",
+    status = "check it yourself",
+    name = "Nerd Font",
+    text = "Nimble Vim draws its icons with a Nerd Font (version 3) and has no text fallback; Neovim cannot see "
+      .. "your terminal's font",
+    todo = ("if %s does not show as a leaf, set a Nerd Font as your terminal's font"):format(leaf),
+  }
+end
+
 -- nimble.json: whether it reads, and module ids in it that do not exist.
 function M.config_check()
   local path = state.path()
@@ -919,7 +934,7 @@ function M.needed_check()
 end
 
 function M.nimble()
-  local rows = { M.version_check() }
+  local rows = { M.version_check(), M.font_check() }
   for _, check in ipairs({ M.config_check, M.modules_check, M.keys_check, M.needed_check }) do
     vim.list_extend(rows, check())
   end

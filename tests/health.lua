@@ -137,6 +137,12 @@ health.min_nvim = "99.0.0"
 nvim = health.version_check()
 check("an old Neovim is an error", nvim.level == "error" and nvim.todo:find("99.0.0", 1, true), vim.inspect(nvim))
 health.min_nvim = "0.11.0"
+local font = find(rows, "nimble:font")
+check(
+  "the Nerd Font: a note to check, not a pass or a fail",
+  font and font.level == "info" and font.name == "Nerd Font" and font.todo:find("leaf", 1, true),
+  vim.inspect(font)
+)
 check("nimble.json reads", find(rows, "nimble:json").level == "ok")
 local skipped = find(rows, "nimble:skipped:fixture.broken")
 check("a module file that errors is listed", skipped and skipped.level == "error", vim.inspect(rows))
