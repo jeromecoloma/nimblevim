@@ -41,18 +41,18 @@ local function laid(shape, preview)
   return { frame = { layout = l }, shape = shape, want_preview = preview }, l
 end
 
--- FinderPadded: frame cols 14-135, rows 5-36; list pane 52 wide inside, the divider at col 67,
+-- IconFinder: frame cols 12-137, rows 6-35; list pane 54 wide inside, the divider at col 67,
 -- preview from col 68.
 local side, l = laid("side", true)
-check("Find files: the frame as drawn", same(l.outer, rect(5, 14, 122, 32)))
+check("Find files: the frame as drawn", same(l.outer, rect(6, 12, 126, 30)))
 local p = picker.places(side)
-check("the field: from col 17 to 64", same(p.prompt, rect(8, 17, 48, 1)))
-check("the list: under the field, as wide as the pane", same(p.results, rect(10, 15, 52, 24)))
+check("the field: from col 15 to 64", same(p.prompt, rect(9, 15, 50, 1)))
+check("the list: under the field, as wide as the pane", same(p.results, rect(11, 13, 54, 22)))
 check("the divider after it", l.divider == 67)
-check("the preview area: right of the list, whole height", same(p.block, rect(6, 68, 67, 30)))
-check("the code: 4 cells in, from the third row", same(p.preview, rect(8, 72, 59, 28)))
-check("the path row: first row, 4 cells in", same(p.path, { line = 0, pad = 4 }))
-check("the rule ends at the pane's last cell", p.rule == nil and l.rule.width == 52, p.rule)
+check("the preview area: right of the list, whole height", same(p.block, rect(7, 68, 69, 28)))
+check("the code: 2 cells in, from the third row", same(p.preview, rect(9, 70, 65, 26)))
+check("the path row: first row, 2 cells in", same(p.path, { line = 0, pad = 2 }))
+check("the rule ends at the pane's last cell", p.rule == nil and l.rule.width == 54, p.rule)
 check("the count ends 3 cells before the preview", l.header.col + l.header.width - l.pad - 1 == 64)
 
 -- Grep: frame rows 4-37; six result rows, a blank, the preview block to the rule.
@@ -67,6 +67,19 @@ check("the preview block: under the rule, down to the key row's rule", same(p.bl
 check("the code: 15 rows, after the path row and a blank row", same(p.preview, rect(19, 15, 120, 15)))
 check("the path row: first row, under the padding", same(p.path, { line = 0, pad = 2 }))
 check("the rule under the block", l.rule.row == 35 and l.keys.row == 36)
+
+-- No matches: the none icon, the words, and the hint under the words.
+local icons = require("nimblevim.ui.icons")
+local rbuf = vim.api.nvim_create_buf(false, true)
+picker.empty({ picker = { results_bufnr = rbuf }, hint = { "<C-k>", "quotes the text" } }, true)
+local em = vim.api.nvim_buf_get_extmarks(rbuf, picker.ns, 0, -1, { details = true })[1][4]
+local none = icons.get("mark.none")
+check(
+  "No matches after the muted none icon",
+  vim.deep_equal(em.virt_text, { { "  " }, { none.glyph .. " ", none.hl }, { "No matches", "NimbleKeyLabel" } }),
+  vim.inspect(em.virt_text)
+)
+check("the hint lines up with the words", em.virt_lines[1][1][1] == "    ", vim.inspect(em.virt_lines))
 
 -- No previewer (buffers): the list alone in a narrower frame.
 local plain

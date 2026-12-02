@@ -32,6 +32,7 @@ return {
   },
   plugins = function()
     local search = require("nimblevim.ui.icons").get("ui.search")
+    local status = require("nimblevim.ui.icons").diagnostic
     return {
       now_if_live({
         "folke/noice.nvim",
@@ -87,11 +88,11 @@ return {
               timeout = 3000,
               reverse = false,
               focusable = false,
-              -- The text's place: the border then sits under the top bar, the path row and its
-              -- empty row, three cells from the right edge.
-              position = { row = 4, col = -6 },
-              size = { width = "auto", height = "auto", min_width = 28, max_height = 12 },
-              border = { style = require("nimblevim.ui.frame").border, padding = { 0, 2 } },
+              -- The text's place: the border then sits under the top bar and the path row, two
+              -- cells from the right edge, 36 cells wide at least.
+              position = { row = 3, col = -4 },
+              size = { width = "auto", height = "auto", min_width = 32, max_height = 12 },
+              border = { style = require("nimblevim.ui.frame").border, padding = { 0, 1 } },
               zindex = 60,
               format = { "{nimble_message}" },
               win_options = {
@@ -139,6 +140,12 @@ return {
             { filter = { event = "notify", find = "No information available" } },
           },
           presets = { bottom_search = true, command_palette = false },
+          -- The level in the last message and the history: the kit's status icons.
+          format = {
+            level = {
+              icons = { error = status("error").glyph, warn = status("warn").glyph, info = status("info").glyph },
+            },
+          },
         },
         config = function(_, opts)
           require("noice").setup(opts)

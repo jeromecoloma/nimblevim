@@ -9,6 +9,7 @@
 local M = {}
 
 local frame = require("nimblevim.ui.frame")
+local icons = require("nimblevim.ui.icons")
 
 local ns = vim.api.nvim_create_namespace("nimblevim.picker")
 local sel_ns = vim.api.nvim_create_namespace("nimblevim.picker.selection")
@@ -17,7 +18,7 @@ M.ns, M.sel_ns = ns, sel_ns
 -- The drawn sizes on a 150x42 screen, scaled to the screen they open on.
 M.screen = { columns = 150, lines = 42 }
 M.sizes = {
-  side = { width = 122, height = 32, list = 53 },
+  side = { width = 126, height = 30, list = 55 },
   stacked = { width = 122, height = 34, results = 6 },
   plain = { width = 82, height = 32 },
 }
@@ -102,8 +103,8 @@ function M.places(state)
     -- The list ends at the frame's divider; the preview's block starts after it.
     out.results = rect(l.body.row, inner.col, l.divider - inner.col, l.body.height)
     out.block = rect(inner.row, l.side.col, l.side.width, inner.height)
-    out.preview = rect(inner.row + 2, out.block.col + 4, out.block.width - 8, inner.height - 2)
-    out.path = { line = 0, pad = 4 }
+    out.preview = rect(inner.row + 2, out.block.col + l.pad, out.block.width - 2 * l.pad, inner.height - 2)
+    out.path = { line = 0, pad = l.pad }
   else
     out.results = rect(l.body.row, inner.col, inner.width, l.body.height)
   end
@@ -209,7 +210,8 @@ local function place(state)
   M.show_path(state)
 end
 
--- "app › Services › CartService.php" on the preview's top row; nothing without a selection.
+-- "<folder> app › Services › <icon> CartService.php" on the preview's top row, dimmed but for the
+-- name; nothing without a selection.
 function M.show_path(state)
   local buf = state.block_buf
   local p = state.places and state.places.path
@@ -227,11 +229,19 @@ function M.show_path(state)
     path = vim.fn.fnamemodify(path, ":~:.")
     local parts = vim.split(path, "/", { plain = true, trimempty = true })
     local text = string.rep(" ", p.pad)
+    local function icon(role)
+      hls[#hls + 1] = { #text, #text + #role.glyph, role.hl }
+      text = text .. role.glyph .. " "
+    end
     for i, part in ipairs(parts) do
+      if i == 1 and #parts > 1 then
+        icon(icons.folder())
+      end
       if i < #parts then
         hls[#hls + 1] = { #text, #text + #part + #" › " }
         text = text .. part .. " › "
       else
+        icon(icons.file(part))
         text = text .. part
       end
     end
@@ -242,7 +252,7 @@ function M.show_path(state)
   vim.bo[buf].modifiable = false
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   for _, h in ipairs(hls) do
-    vim.api.nvim_buf_set_extmark(buf, ns, p.line, h[1], { end_col = h[2], hl_group = "NimbleListMeta" })
+    vim.api.nvim_buf_set_extmark(buf, ns, p.line, h[1], { end_col = h[2], hl_group = h[3] or "NimbleListMeta" })
   end
   if valid_win(state.preview) then
     local hide = path == nil or path == ""
@@ -289,17 +299,24 @@ function M.paint(state)
   end
   local caret = picker.selection_caret or ""
   local first = vim.startswith(line, caret) and #caret or 0
+  local spaces = vim.api.nvim_get_namespaces()
+  local function marks(name)
+    local id = spaces[name]
+    return id and vim.api.nvim_buf_get_extmarks(buf, id, { row, 0 }, { row, -1 }, { details = true }) or {}
+  end
+  -- The file-type icon keeps its colour and weight: the selection starts after it.
+  for _, m in ipairs(marks("telescope_entry")) do
+    local d = m[4]
+    if m[3] == first and d.hl_group and vim.startswith(d.hl_group, "NimbleIcon") and d.end_row == row then
+      first = d.end_col
+    end
+  end
   vim.api.nvim_buf_set_extmark(buf, sel_ns, row, first, {
     end_col = #line,
     hl_group = "NimbleSelect",
     priority = 150,
   })
-  local spaces = vim.api.nvim_get_namespaces()
   local map = SELECTED[state.shape] or {}
-  local function marks(name)
-    local id = spaces[name]
-    return id and vim.api.nvim_buf_get_extmarks(buf, id, { row, 0 }, { row, -1 }, { details = true }) or {}
-  end
   for _, m in ipairs(marks("telescope_entry")) do
     local d, to = m[4], nil
     to = d.hl_group and map[d.hl_group]
@@ -319,8 +336,8 @@ function M.paint(state)
   end
 end
 
--- "No matches" and a hint in the list, while a finished search with text in the field found
--- nothing.
+-- "<none> No matches" and a hint under the words, while a finished search with text in the field
+-- found nothing.
 function M.empty(state, on)
   local buf = state.picker.results_bufnr
   if not valid_buf(buf) then
@@ -331,11 +348,13 @@ function M.empty(state, on)
     return
   end
   local pad = string.rep(" ", frame.pad)
-  local mark = { virt_text = { { pad .. "No matches", "NimbleKeyLabel" } }, virt_text_pos = "overlay" }
+  local none = icons.chunk("mark.none")
+  local mark = { virt_text = { { pad }, none, { "No matches", "NimbleKeyLabel" } }, virt_text_pos = "overlay" }
   if state.hint then
-    -- Telescope may have cut the list to one empty line: the hint goes under it.
+    -- Telescope may have cut the list to one empty line: the hint goes under it, under the words.
     local key = require("nimblevim.panel.ui").label(state.hint[1])
-    mark.virt_lines = { { { pad }, { key, "NimbleKey" }, { " " .. state.hint[2], "NimbleKeyLabel" } } }
+    local indent = pad .. string.rep(" ", vim.api.nvim_strwidth(none[1]))
+    mark.virt_lines = { { { indent }, { key, "NimbleKey" }, { " " .. state.hint[2], "NimbleKeyLabel" } } }
   end
   vim.api.nvim_buf_set_extmark(buf, ns, 0, 0, mark)
 end
@@ -471,7 +490,11 @@ function M.create(opts)
 
         local prompt_buf = vim.api.nvim_create_buf(false, true)
         local qwin = vim.api.nvim_open_win(prompt_buf, true, vim.tbl_extend("force", config(p.prompt, z + 2), { style = "minimal" }))
-        vim.wo[qwin].winhighlight = "Normal:TelescopePromptNormal,NormalFloat:TelescopePromptNormal"
+        vim.wo[qwin].winhighlight = table.concat({
+          "Normal:TelescopePromptNormal",
+          "NormalFloat:TelescopePromptNormal",
+          "TelescopePromptPrefix:" .. icons.get("ui.search").hl,
+        }, ",")
         state.prompt = qwin
         f:attach(qwin)
         self.prompt = Layout.Window({ bufnr = prompt_buf, winid = qwin })

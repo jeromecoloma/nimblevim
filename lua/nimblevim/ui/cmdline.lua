@@ -2,11 +2,13 @@
 --   - the ":", "/" or "?" on the bottom row in the key colour, the text after it plain (noice puts
 --     a space after an icon, so the character itself is coloured, not given as an icon)
 --   - the completion list above the command line: a frame with the items lined up with the word
---     being completed, the selected row marked, and "tab next   enter run" under a rule
---   - the message box at the top right: a bold title row ("Nimble Vim", a notification's title,
---     Error, Warning) over the message
+--     being completed, the selected row marked, a blank row, and "tab next    enter run" under a
+--     rule joined to the border
+--   - the message box at the top right: a bold title row ("Nimble Vim" with its leaf, a
+--     notification's title, Error, Warning) over the message, which starts with its kind's icon
 local M = {}
 
+local icons = require("nimblevim.ui.icons")
 local keyrow = require("nimblevim.ui.keyrow")
 local mark = require("nimblevim.ui.mark")
 
@@ -50,12 +52,12 @@ end
 -- (Vim's own completion, when nvim-cmp does not have it) stays with noice's nui backend.
 local MAX = 10
 local KEYS = { { "<Tab>", "next" }, { "<CR>", "run" } }
-local GAP = 3
+local GAP = 4
 local PAD = 2
 -- Cells right of the longest item, so the frame is as wide as drawn.
 local SLACK = 4
 
-local pum = { win = nil, buf = nil, top = 0 }
+local pum = { win = nil, buf = nil, top = 0, joins = nil }
 local pum_ns = vim.api.nvim_create_namespace("nimblevim.cmdline.pum")
 
 local function nui()
@@ -67,6 +69,7 @@ local function close()
     pcall(vim.api.nvim_win_close, pum.win, true)
   end
   pum.win = nil
+  pum.joins = require("nimblevim.ui.frame").place_joins(pum.joins, {})
 end
 
 local function label(item)
@@ -85,14 +88,14 @@ local function geometry(state, inner_w, rows)
   end
   local typed = vim.fn.getcmdline():sub(1, state.col)
   local word = col + vim.api.nvim_strwidth(typed)
-  local outer_h = rows + 4
+  local outer_h = rows + 5
   local top
   if row >= vim.o.lines - 1 or row - outer_h >= 0 then
     top = math.max(0, row - outer_h)
-    rows = math.min(rows, row - 4)
+    rows = math.min(rows, row - 5)
   else
     top = row + 1
-    rows = math.min(rows, vim.o.lines - top - 4)
+    rows = math.min(rows, vim.o.lines - top - 5)
   end
   local left = math.max(0, math.min(word - PAD - 1, vim.o.columns - inner_w - 2))
   return top, left, rows
@@ -134,13 +137,14 @@ local function render(state)
     lines[i] = string.rep(" ", PAD) .. label(items[pum.top + i])
   end
   local keys, hls = keyrow.line(KEYS, inner_w, { pad = PAD, gap = GAP })
+  lines[#lines + 1] = ""
   lines[#lines + 1] = string.rep("─", inner_w)
   lines[#lines + 1] = keys
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.api.nvim_buf_clear_namespace(buf, pum_ns, 0, -1)
-  vim.api.nvim_buf_set_extmark(buf, pum_ns, rows, 0, { end_row = rows + 1, hl_group = "NimbleRule" })
+  vim.api.nvim_buf_set_extmark(buf, pum_ns, rows + 1, 0, { end_row = rows + 2, hl_group = "NimbleRule" })
   for _, h in ipairs(hls) do
-    vim.api.nvim_buf_set_extmark(buf, pum_ns, rows + 1, h[1], { end_col = h[2], hl_group = h[3] })
+    vim.api.nvim_buf_set_extmark(buf, pum_ns, rows + 2, h[1], { end_col = h[2], hl_group = h[3] })
   end
   if sel >= 0 then
     mark.set(buf, sel - pum.top)
@@ -153,7 +157,7 @@ local function render(state)
     row = top,
     col = left,
     width = inner_w,
-    height = rows + 2,
+    height = rows + 3,
   }
   if pum.win and vim.api.nvim_win_is_valid(pum.win) then
     vim.api.nvim_win_set_config(pum.win, config)
@@ -167,6 +171,12 @@ local function render(state)
     vim.wo[pum.win].winhighlight = "Normal:NimbleFrame,NormalFloat:NimbleFrame,FloatBorder:NimbleFrameBorder"
     vim.wo[pum.win].wrap = false
   end
+  local rule = top + 1 + rows + 1
+  pum.joins = require("nimblevim.ui.frame").place_joins(
+    pum.joins,
+    { { rule, left, "├" }, { rule, left + inner_w + 1, "┤" } },
+    251
+  )
   local util = require("noice.util")
   if util.is_blocking() then
     util.redraw()
@@ -201,12 +211,12 @@ function M.popupmenu_win()
   return pum.win and vim.api.nvim_win_is_valid(pum.win) and pum.win or nil, pum.buf
 end
 
--- The message box's title: "Nimble Vim" for our own messages (taken off the text), a
--- notification's title, or Error and Warning.
+-- The message box's title: "Nimble Vim" for our own messages (taken off the text, with the leaf
+-- as its icon), a notification's title, or Error and Warning. Returns title, hl, rest, icon.
 function M.title(message)
   local text = message:content()
   if vim.startswith(text, "Nimble Vim: ") then
-    return "Nimble Vim", "NimbleFrameTitle", text:sub(#"Nimble Vim: " + 1)
+    return "Nimble Vim", "NimbleFrameTitle", text:sub(#"Nimble Vim: " + 1), icons.get("ui.nimble_vim")
   end
   local title = message.opts and message.opts.title
   if type(title) == "string" and title ~= "" then
@@ -219,12 +229,21 @@ function M.title(message)
   end
 end
 
+-- The icon a message starts with: its kind's status icon, info for any other message.
+function M.kind_icon(message)
+  return icons.diagnostic(message.level == "error" and "error" or message.level == "warn" and "warn" or "info")
+end
+
 local function format_message(message, _, input)
-  local title, hl, rest = M.title(input)
+  local title, hl, rest, icon = M.title(input)
   if title then
+    if icon then
+      message:append(unpack(icons.chunk(icon)))
+    end
     message:append(title, hl)
     message:newline()
   end
+  message:append(unpack(icons.chunk(M.kind_icon(input))))
   if rest then
     message:append(rest)
   else

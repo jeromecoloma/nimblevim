@@ -59,9 +59,17 @@ local box = t.outer(fr)
 -- The rule over the key row joins the border, two rows above the bottom edge.
 local ok_border, bad_border = t.border(box, p.border, p.bg, { box.row + box.height - 3 })
 t.check("a square border on the dialog's fill", ok_border, bad_border)
-c = t.cell(top + 1, left + 3)
+local icons = require("nimblevim.ui.icons")
+-- A title's icon: the role's glyph in its group, not bold, on the dialog's fill.
+local function icon_cell(row, col, name)
+  local role = icons.get(name)
+  local ic = t.cell(row, col)
+  return ic.char == role.glyph and ic.fg == t.hex(role.hl) and not ic.bold and ic.bg == p.bg, vim.inspect(ic)
+end
+t.check("the muted rename icon 3 cells in", icon_cell(top + 1, left + 3, "ui.rename"))
+c = t.cell(top + 1, left + 5)
 t.check(
-  "Rename bold and bright",
+  "Rename bold and bright after it",
   c.char == "R" and c.fg == p.fg_bright and c.bold and c.bg == p.bg,
   vim.inspect(c)
 )
@@ -101,8 +109,9 @@ fr = frame_of("nimblepick")
 cfg = vim.api.nvim_win_get_config(fr)
 top, left = cfg.row, cfg.col
 t.check("52 wide, 11 high", cfg.width == 50 and cfg.height == 9)
-c = t.cell(top + 1, left + 3)
-t.check("Code actions bold and bright", c.char == "C" and c.fg == p.fg_bright and c.bold, vim.inspect(c))
+t.check("the muted code action icon 3 cells in", icon_cell(top + 1, left + 3, "ui.code_action"))
+c = t.cell(top + 1, left + 5)
+t.check("Code actions bold and bright after it", c.char == "C" and c.fg == p.fg_bright and c.bold, vim.inspect(c))
 c = t.cell(top + 1, left + 48)
 t.check("4 of 4 ends 3 cells from the edge, muted", c.char == "4" and c.fg == p.muted, vim.inspect(c))
 c = t.cell(top + 3, left + 1)
@@ -170,8 +179,9 @@ vim.cmd.redraw()
 c = t.cell(5, 14)
 t.check("the frame's corner", c.char == "┌" and c.fg == p.border, vim.inspect(c))
 t.check("its border on its fill", t.border({ row = 5, col = 14, width = 122, height = 32 }, p.border, p.bg, { 34 }))
-c = t.cell(6, 17)
-t.check("Terminal bold and bright", c.char == "T" and c.fg == p.fg_bright and c.bold, vim.inspect(c))
+t.check("the muted terminal icon 3 cells in", icon_cell(6, 17, "ui.terminal"))
+c = t.cell(6, 19)
+t.check("Terminal bold and bright after it", c.char == "T" and c.fg == p.fg_bright and c.bold, vim.inspect(c))
 c = t.cell(6, 132)
 t.check("1 of 1 muted, 3 cells from the edge", c.char == "1" and c.fg == p.muted, vim.inspect(c))
 t.check("the box's top row is deep", t.cell(8, 17).bg == p.bg_deep and t.cell(8, 132).bg == p.bg_deep)
