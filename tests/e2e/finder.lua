@@ -292,7 +292,11 @@ t.wait(3000, function()
   return vim.api.nvim_win_get_cursor(grep.preview)[1] == 3
 end)
 local gutter = t.gutter(3, grep.preview)
-t.check("the preview: line numbers in 4 cells, 3 blank", gutter.text == "   3   ", gutter.text)
+t.check(
+  "the preview: the frame's 2 cells of padding, line numbers in 4 cells, 3 blank",
+  gutter.text == "     3   ",
+  gutter.text
+)
 t.check("the frame's keys", frame_line(32):find("Ctrl%-q to the quickfix list    Ctrl%-k quote, to add search flags") ~= nil, frame_line(32))
 
 picker():set_prompt("no_such_text_9071")
