@@ -284,21 +284,26 @@ t.check(
     return scrollbar_float()
   end)
 )
--- As drawn: a deep track, the thumb on the selection colour, a search match in the number colour,
--- and diagnostics in their own colours, not the faded tint of their text.
+-- As drawn: no track, so the column keeps the background of the window under it (no strip of the
+-- bar colour beside the code), the thumb on the selection colour, a search match in the number
+-- colour, and diagnostics in their own colours, not the faded tint of their text.
 local function bar_hl(name, key)
   local value = vim.api.nvim_get_hl(0, { name = name, link = false })[key]
   return value and ("#%06x"):format(value)
 end
+local bar_win = scrollbar_float()
 t.check(
-  "the track is the deep background",
-  bar_hl("ScrollbarTrack", "bg") == palette.bg_deep,
-  bar_hl("ScrollbarTrack", "bg")
+  "no track: the cells without a thumb or a mark show the window below",
+  vim.wo[bar_win].winblend > 0
+    and vim.api.nvim_get_hl(0, { name = "ScrollbarBase", link = false }).blend == 100
+    and vim.api.nvim_get_hl(0, { name = "ScrollbarBase", link = false }).bg == nil,
+  vim.inspect(vim.api.nvim_get_hl(0, { name = "ScrollbarBase", link = false }))
 )
 t.check(
-  "the thumb is the selection colour",
-  bar_hl("ScrollbarThumb", "bg") == palette.selection,
-  bar_hl("ScrollbarThumb", "bg")
+  "the thumb is the selection colour, not mixed with the window below",
+  bar_hl("ScrollbarThumb", "bg") == palette.selection
+    and (vim.api.nvim_get_hl(0, { name = "ScrollbarThumb", link = false }).blend or 0) == 0,
+  vim.inspect(vim.api.nvim_get_hl(0, { name = "ScrollbarThumb", link = false }))
 )
 t.check(
   "a match is in the number colour",

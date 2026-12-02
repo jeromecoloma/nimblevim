@@ -219,6 +219,7 @@ t.check(
 )
 t.check("the key row's rule joins the border", vim.deep_equal(c.rule, { "├", "┤" }), vim.inspect(c.rule))
 local format = cmp().get_config().formatting.format
+t.check("no ~ after a snippet's name", cmp().get_config().formatting.expandable_indicator == false)
 local property = format({ completion_item = {} }, { abbr = "price", kind = "Property" })
 t.check(
   "a property: its icon in the member colour, the label in the text colour, the kind muted",

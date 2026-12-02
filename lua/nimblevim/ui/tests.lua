@@ -10,7 +10,8 @@
 --   tests.toggle()
 local M = {}
 
-M.width = 54
+-- Drawn 55 wide, the separator left of it in the editor colour (ui/separator.lua), as the outline.
+M.width = 55
 M.filetype = "nimbletests"
 -- The output frame as drawn at 150 x 42: 84 x 16, 10 cells from the left, its last row 2 rows
 -- above the screen's last.
@@ -978,7 +979,11 @@ local function setup()
       vim.api.nvim_win_close(st.win, true)
     end,
   })
-  require("nimblevim.ui.sidebar").watch("tests", { filetype = M.filetype, title = "Tests", keys = KEYROW })
+  -- The key row stays while the output has focus too (o on a row whose output shows), as drawn.
+  require("nimblevim.ui.sidebar").watch(
+    "tests",
+    { filetype = { M.filetype, "neotest-output" }, title = "Tests", keys = KEYROW }
+  )
 end
 
 setup()

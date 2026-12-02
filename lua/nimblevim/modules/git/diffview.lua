@@ -252,6 +252,9 @@ local function side(_, winid, ctx)
   set("number", true)
   set("relativenumber", false)
   set("cursorline", false)
+  -- When the band comes back with focus (ui/band.lua), it marks the number only: over a changed
+  -- line Neovim draws a band with no foreground as an underline across the pane.
+  set("cursorlineopt", "number")
   set("signcolumn", "no")
   set("foldcolumn", "0")
   set("statuscolumn", GUTTER)

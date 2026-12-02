@@ -152,7 +152,9 @@ local function preview_options(win, shape)
     vim.wo[win].number = true
     vim.wo[win].numberwidth = 1
     vim.wo[win].cursorline = true
-    vim.wo[win].statuscolumn = "%4{v:virtnum == 0 ? v:lnum : ''}   "
+    -- The frame's padding, then the number in 4 cells and 3 blank: the code starts as drawn,
+    -- and the current line's band still runs from the border.
+    vim.wo[win].statuscolumn = "  %4{v:virtnum == 0 ? v:lnum : ''}   "
     vim.w[win].nimble_match_third = true
   end
   vim.wo[win].winhighlight = "Normal:TelescopePreviewNormal"

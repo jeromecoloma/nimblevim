@@ -245,31 +245,35 @@ t.check(
   vim.inspect(symbols)
 )
 
--- Split: the current window's last crumb bright and bold, the other window the path only, muted,
--- with its own empty row and no guide.
+-- Split: the last crumb in the text colour in both windows, nothing bold; the other window the
+-- path only, with its own empty row and no guide.
 vim.api.nvim_win_set_cursor(win, { 8, 2 })
 vim.cmd("vsplit tests/Unit/cart_spec.lua")
 local other = vim.api.nvim_get_current_win()
 vim.cmd.wincmd("p")
 settle()
 t.check(
-  "the current window of a split has its last crumb bright",
+  "the current window of a split has its last crumb in the text colour",
   t.wait(3000, function()
     settle()
     local b = t.winbar(win)
     local w = vim.api.nvim_strwidth(vim.trim(b.text))
-    return b.at(10 + w - 1) == "NimbleCrumbActive"
+    return b.at(10 + w - 1) == "NimbleCrumbLast"
   end),
   t.winbar(win).text
 )
-t.check("bright and bold", t.hex("NimbleCrumbActive") == p.fg_bright and vim.api.nvim_get_hl(0, { name = "NimbleCrumbActive" }).bold)
+t.check("not bold", not vim.api.nvim_get_hl(0, { name = "NimbleCrumbLast" }).bold)
 local ob = t.winbar(other)
 t.check(
   "the other window shows the path only, with its icons",
   vim.trim(ob.text) == icon(FOLDER) .. "tests › Unit › " .. icon(LUA) .. "cart_spec.lua",
   ob.text
 )
-t.check("all muted", ob.at(10 + vim.api.nvim_strwidth(vim.trim(ob.text)) - 1) == "NimbleCrumb")
+t.check(
+  "its file name in the text colour too",
+  ob.at(10 + vim.api.nvim_strwidth(vim.trim(ob.text)) - 1) == "NimbleCrumbLast",
+  ob.text
+)
 t.check("the other window has its own empty row", topfill(other) == 1)
 local scoped = vim.api.nvim__ns_get(ns).wins or {}
 t.check("the guide shows in the current window only", #scoped == 1 and scoped[1] == win, vim.inspect(scoped))

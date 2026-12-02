@@ -117,7 +117,7 @@ local function open(bufnr)
   local side = require("nimblevim.ui.termside")
   local ft = vim.bo.filetype
   local win = vim.api.nvim_open_win(bufnr, false, { split = "right", win = -1, width = side.width(PANEL) })
-  vim.api.nvim_set_option_value("cursorline", false, { win = win, scope = "local" })
+  vim.api.nvim_set_option_value("cursorline", false, { win = win })
   side.dress(win, {
     title = ft == "python" and "Python REPL" or "REPL",
     icon = "ui.repl",
@@ -188,8 +188,9 @@ return {
               },
               repl_open_cmd = open,
               ignore_blank_lines = true,
+              -- The lines sent keep their look: no mark on them, as drawn.
+              highlight_last = false,
             },
-            highlight = { italic = true },
           })
           require("nimblevim.ui.sidebar").watch("repl", {
             filetype = "iron",

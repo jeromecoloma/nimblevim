@@ -7,23 +7,6 @@ local function now_if_live(spec)
   return spec
 end
 
--- The window shows a path row (lists and sidebars have window bars of their own, a sidebar's blank
--- top row among them).
-local function has_row(win)
-  return vim.api.nvim_win_get_config(win).relative == "" and vim.wo[win].winbar:find("dropbar", 1, true) ~= nil
-end
-
--- More than one window in the tab page has a path row.
-local function split(win)
-  local count = 0
-  for _, w in ipairs(vim.api.nvim_tabpage_list_wins(vim.api.nvim_win_get_tabpage(win))) do
-    if has_row(w) then
-      count = count + 1
-    end
-  end
-  return count > 1
-end
-
 -- The icon of a crumb (ui/icons.lua): the first folder's, the file's type, a symbol's kind or a
 -- markdown heading's level. Other folders, and symbols of kinds the icon map has no icon for, have
 -- none.
@@ -46,8 +29,8 @@ end
 
 -- The path row: folders, file, then the symbols around the cursor, all muted but the last, each
 -- with its icon. A window that is not current shows the path only; the file's window beside a
--- sidebar, a list or a float that has focus counts as current. The last crumb is plain text in a
--- window on its own, bright and bold in the current window of a split.
+-- sidebar, a list or a float that has focus counts as current. The last crumb is plain text in
+-- every window, as drawn in Split.
 local function crumbs(sources)
   local path = require("dropbar.sources").path
   return {
@@ -64,9 +47,8 @@ local function crumbs(sources)
           end
         end
       end
-      local last = not current and "NimbleCrumb" or split(win) and "NimbleCrumbActive" or "NimbleCrumbLast"
       for i, symbol in ipairs(symbols) do
-        symbol.name_hl = i == #symbols and last or "NimbleCrumb"
+        symbol.name_hl = i == #symbols and "NimbleCrumbLast" or "NimbleCrumb"
       end
       return symbols
     end,
@@ -120,7 +102,7 @@ return {
         end,
         config = function(_, opts)
           require("dropbar").setup(opts)
-          -- Another window became current, or a split came or went: the rows change look.
+          -- Another window became current, or a split came or went: the rows change.
           vim.api.nvim_create_autocmd({ "WinEnter", "WinNew", "WinClosed" }, {
             group = vim.api.nvim_create_augroup("nimblevim.breadcrumbs", { clear = true }),
             callback = function()

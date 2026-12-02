@@ -257,7 +257,6 @@ local drawn = {
   "NimbleStartKeycap",
   "NimbleStartSelect",
   "NimbleWindowPick",
-  "IronLastSent",
   "CopilotSuggestion",
   "LeapLabel",
   "MultiCursor",

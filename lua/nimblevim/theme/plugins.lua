@@ -216,16 +216,15 @@ function M.by_plugin(p)
   }
 
   -- Markdown rendering: each heading's icon and text in its level's colour (the board kit's for
-  -- levels 1 to 3), code on the deep background, the table's head in the function colour and its
-  -- body muted.
+  -- levels 1 to 3), code on the deep background, the table's lines in the frame line colour.
   local md = {
     RenderMarkdownCode = { bg = p.bg_deep },
     RenderMarkdownCodeInfo = { fg = p.muted },
     RenderMarkdownCodeInline = { fg = p.fg, bg = p.bg_deep },
     RenderMarkdownBullet = { fg = p.keyword },
     RenderMarkdownDash = { fg = p.line },
-    RenderMarkdownTableHead = { fg = p.func },
-    RenderMarkdownTableRow = { fg = p.muted },
+    RenderMarkdownTableHead = { fg = p.border },
+    RenderMarkdownTableRow = { fg = p.border },
   }
   local levels = { p.func, p.type, p.property, p.leaf, p.number, p.constant }
   for i = 1, 6 do
@@ -329,19 +328,17 @@ function M.by_plugin(p)
     LeapMatch = { fg = p.fg_bright, bold = true, nocombine = true },
   }
 
-  -- The REPL's last sent lines (tools.repl asks italic).
-  g["iron.nvim"] = { IronLastSent = { italic = true } }
-
   -- AI: Copilot's suggestion text, in the comment colour and italic.
   g["copilot.vim"] = {
     CopilotSuggestion = { fg = p.muted, italic = true },
     CopilotAnnotation = { fg = p.muted3 },
   }
 
-  -- The scrollbar: a deep track, the thumb on the selection colour.
+  -- The scrollbar: the thumb on the selection colour. Its public group is set too, with no
+  -- blend, so the 1% of the window below that show_through mixes into it does not shift the colour.
   g["nvim-scrollbar"] = {
-    NimbleScrollTrack = { bg = p.bg_deep },
     NimbleScrollThumb = { bg = p.selection },
+    ScrollbarThumb = { bg = p.selection, blend = 0 },
   }
 
   -- Multi-cursor: every selection on the selection colour, its last character a cursor cell
@@ -407,26 +404,6 @@ local place = require("nimblevim.theme").add(function(p)
   return out
 end)
 
--- iron sets plain colours once, at load, so a switch to another scheme clears them
--- for good. Under any scheme but Nimble, a cleared one gets back what the plugin itself would set.
-local function refill()
-  local function empty(name)
-    return vim.tbl_isempty(vim.api.nvim_get_hl(0, { name = name }))
-  end
-  local fill = {
-    ["iron.nvim"] = { IronLastSent = { italic = true } },
-  }
-  for plugin, groups in pairs(fill) do
-    if loaded(plugin) then
-      for name, spec in pairs(groups) do
-        if empty(name) then
-          vim.api.nvim_set_hl(0, name, spec)
-        end
-      end
-    end
-  end
-end
-
 -- A plugin that copies our groups into its own does so at setup and on
 -- ColorScheme: run its ColorScheme handlers once more after its groups are set.
 local function rerun_handlers(name)
@@ -459,14 +436,6 @@ vim.api.nvim_create_autocmd("User", {
       -- Additions made after this file's (the start screen's, lua/user's) still win.
       require("nimblevim.theme").apply_extras(set, p, place + 1)
       rerun_handlers(ev.data)
-    end
-  end,
-})
-vim.api.nvim_create_autocmd("ColorScheme", {
-  group = group,
-  callback = function()
-    if vim.g.colors_name ~= "nimble" then
-      refill()
     end
   end,
 })

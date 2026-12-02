@@ -255,6 +255,8 @@ local function opts()
     formatting = {
       fields = { "kind", "abbr", "menu" },
       format = format,
+      -- No "~" after a name that expands to a snippet: not drawn.
+      expandable_indicator = false,
     },
     mapping = {
       ["<Tab>"] = cmp.mapping(function(fallback)
