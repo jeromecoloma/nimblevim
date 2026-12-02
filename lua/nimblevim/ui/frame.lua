@@ -1,4 +1,4 @@
--- A framed window over the editor, in the padded style: a dim backdrop, a square border, a header
+-- A framed window over the editor, in the padded style: a fading backdrop, a square border, a header
 -- row (title left, count right), an optional field, a body, and a rule with a key row at the
 -- bottom. Text is inset `pad` cells from the border.
 --
@@ -6,27 +6,30 @@
 --   │  Find files           5 of 20│   header (then a blank row)
 --   │  ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  │   field (then a blank row)
 --   │  body                        │
---   │──────────────────────────────│   rule
+--   ├──────────────────────────────┤   rule, joined to the border
 --   │  enter open         esc close│   keys
 --   └──────────────────────────────┘
 --
+-- A frame with a side area (a preview) can have a divider: a rule down the inner height, joined to
+-- the top and bottom edges and to the key row's rule. Joins sit on the border, which Neovim draws
+-- with one character per edge, so each is a one-cell window over it.
 -- M.layout() only computes, so plugins that make their own windows (Telescope create_layout,
 -- lazy.nvim, Mason, neotest) can use the same sizes and places. M.open() makes the windows.
 local M = {}
 
 local keyrow = require("nimblevim.ui.keyrow")
 
--- The backdrop's winblend: 40 shows the editor at 0.4 under #0e131c, the drawn 0.6 opacity. The
--- same strength for every window over the editor; lazy.nvim and Mason take it as `backdrop`.
-M.blend = 40
--- Dialogs (Rename, Code actions) are drawn on a deeper backdrop: 0.88.
-M.dialog_blend = 12
+-- The backdrop's winblend: the editor behind a window shows at 0.2 over the editor colour, so its
+-- text #d6deeb lands on #3e4654, the nearest blend to the drawn fade (#3a465a), and the bars behind
+-- fade to the editor colour. The same for every window over the editor that takes focus; lazy.nvim
+-- and Mason take it as `backdrop`.
+M.blend = 20
 -- Blank cells between the border and the text, each side.
 M.pad = 2
 
 -- The border of every window over the editor: square, thin lines. Its cells take the window's
--- fill (NimbleFrameBorder), so the fill reaches the line. In nvim_open_win() order: top left, top,
--- top right, right, bottom right, bottom, bottom left, left.
+-- background, the editor colour (NimbleFrameBorder), so nothing shows either side of the line. In
+-- nvim_open_win() order: top left, top, top right, right, bottom right, bottom, bottom left, left.
 M.border = { "┌", "─", "┐", "│", "┘", "─", "└", "│" }
 
 local EDGES = { top = { 1, 2, 3 }, right = { 3, 4, 5 }, bottom = { 5, 6, 7 }, left = { 7, 8, 1 } }
@@ -133,14 +136,17 @@ end
 --   keys            key row items (see ui/keyrow.lua); makes the rule and key row
 --   side            cells (or a fraction of the inner width) kept at the right for the whole inner
 --                   height, e.g. a preview; header, field, body, rule and keys take the rest
+--   divider         true: the side's first column is a rule between the two (layout.divider), and
+--                   the side starts after it
 --   border          as nvim_open_win takes it (default M.border)
 --   at              see place() above
 --   margin          cells kept free around a centred frame (default 1)
 -- screen: { columns, lines, cursor = { row, col } } (default: the editor and its cursor)
 --
--- Returns { outer, inner, header?, field?, body, rule?, keys?, side?, pad, border, config }:
--- every section a { row, col, width, height } in editor cells; a section's line in the frame's
--- buffer is section.row - inner.row. config is ready for nvim_open_win().
+-- Returns { outer, inner, header?, field?, body, rule?, keys?, side?, divider?, pad, border, config }:
+-- every section a { row, col, width, height } in editor cells, divider the column of the rule; a
+-- section's line in the frame's buffer is section.row - inner.row. config is ready for
+-- nvim_open_win().
 function M.layout(opts, screen)
   opts = opts or {}
   screen = screen or M.screen()
@@ -204,6 +210,10 @@ function M.layout(opts, screen)
   }
   if side_w > 0 then
     out.side = rect(inner.row, inner.col + mw, side_w, ih)
+    if opts.divider and side_w > 1 then
+      out.divider = inner.col + mw
+      out.side = rect(inner.row, inner.col + mw + 1, side_w - 1, ih)
+    end
   end
   local top, bottom = inner.row, inner.row + ih
   if header then
@@ -306,6 +316,9 @@ function Frame:render()
   if l.keys then
     put(l.keys.row, keyrow.chunks(self.opts.keys, l.keys.width, { pad = l.pad }))
   end
+  for _, r in ipairs(self.rules or {}) do
+    put(r, { { string.rep("─", l.inner.width), "NimbleRule" } })
+  end
   local buf = self.buf
   vim.bo[buf].modifiable = true
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
@@ -316,6 +329,83 @@ function Frame:render()
       vim.api.nvim_buf_set_extmark(buf, ns, line - 1, h[1], { end_col = h[2], hl_group = h[3] })
     end
   end
+  if l.divider then
+    local rule = l.rule and l.rule.row - top
+    for line = 0, #lines - 1 do
+      vim.api.nvim_buf_set_extmark(buf, ns, line, 0, {
+        virt_text = { { line == rule and "┤" or "│", "NimbleRule" } },
+        virt_text_pos = "overlay",
+        virt_text_win_col = l.divider - l.inner.col,
+      })
+    end
+  end
+  self:join()
+end
+
+-- Where the rules and the divider meet the border: { row, col, char } in editor cells.
+local function joins(l, rules)
+  local out = {}
+  local o, b = l.outer, l.border
+  local left, right = o.col, o.col + o.width - 1
+  local function across(row, to_right)
+    if b.left > 0 then
+      out[#out + 1] = { row, left, "├" }
+    end
+    if to_right and b.right > 0 then
+      out[#out + 1] = { row, right, "┤" }
+    end
+  end
+  if l.rule then
+    across(l.rule.row, not l.side)
+  end
+  for _, r in ipairs(rules or {}) do
+    across(r, true)
+  end
+  if l.divider then
+    if b.top > 0 then
+      out[#out + 1] = { o.row, l.divider, "┬" }
+    end
+    if b.bottom > 0 then
+      out[#out + 1] = { o.row + o.height - 1, l.divider, "┴" }
+    end
+  end
+  return out
+end
+
+-- One-cell windows over a border, for joins: want is a list of { row, col, char } in editor cells,
+-- wins the windows a call before returned (reused, moved, closed when no longer wanted). Returns
+-- the windows. Frames use it, and so can a window with a border of its own (completion).
+function M.place_joins(wins, want, zindex)
+  wins = wins or {}
+  for i, j in ipairs(want) do
+    local config = { relative = "editor", row = j[1], col = j[2], width = 1, height = 1, zindex = zindex }
+    local win = wins[i]
+    if win and vim.api.nvim_win_is_valid(win) then
+      vim.api.nvim_win_set_config(win, config)
+    else
+      local buf = vim.api.nvim_create_buf(false, true)
+      vim.bo[buf].bufhidden = "wipe"
+      config = vim.tbl_extend(
+        "force",
+        config,
+        { style = "minimal", border = "none", focusable = false, noautocmd = true }
+      )
+      win = vim.api.nvim_open_win(buf, false, config)
+      vim.wo[win].winhighlight = "Normal:NimbleFrameBorder,NormalFloat:NimbleFrameBorder"
+      wins[i] = win
+    end
+    vim.api.nvim_buf_set_lines(vim.api.nvim_win_get_buf(win), 0, -1, false, { j[3] })
+  end
+  for i = #wins, #want + 1, -1 do
+    pcall(vim.api.nvim_win_close, wins[i], true)
+    wins[i] = nil
+  end
+  return wins
+end
+
+-- Kept apart from self.wins: moving a join must not close the frame.
+function Frame:join()
+  self.joins = M.place_joins(self.joins, joins(self.layout, self.rules), self.zindex + 1)
 end
 
 function Frame:set_title(title)
@@ -337,6 +427,12 @@ end
 -- is added here, so a selected row's bar (ui/mark.lua) lands in the first cell.
 function Frame:set_body(lines)
   self.body = lines
+  self:render()
+end
+
+-- More rules across the whole inner width, joined to the border, at these editor rows.
+function Frame:set_rules(rows)
+  self.rules = rows
   self:render()
 end
 
@@ -375,7 +471,7 @@ function Frame:close()
   end
   self.closed = true
   pcall(vim.api.nvim_del_augroup_by_id, self.group)
-  for _, win in ipairs(self.wins) do
+  for _, win in ipairs(vim.list_extend(vim.list_extend({}, self.wins), self.joins or {})) do
     if vim.api.nvim_win_is_valid(win) then
       pcall(vim.api.nvim_win_close, win, true)
     end
@@ -403,7 +499,7 @@ function M.cover(zindex)
   return c
 end
 
--- A dim layer over the whole screen at zindex, below a window at zindex + 1, at winblend blend
+-- A fading layer over the whole screen at zindex, below a window at zindex + 1, at winblend blend
 -- (default M.blend). Returns its window.
 function M.backdrop(zindex, blend)
   local buf = vim.api.nvim_create_buf(false, true)
@@ -417,8 +513,7 @@ end
 -- Opens a frame. opts: everything M.layout() takes, and
 --   title_hl        group of the title (default NimbleFrameTitle)
 --   body            body lines (see Frame:set_body)
---   backdrop        false: no dim layer (default true)
---   dialog          true: the deeper backdrop of dialogs (M.dialog_blend)
+--   backdrop        false: no fading layer, for a window that does not take focus (default true)
 --   enter           true: focus the frame (default false)
 --   focusable       default: enter
 --   zindex          the frame's (default 50); the backdrop sits one below
@@ -431,11 +526,14 @@ function M.open(opts)
   opts = vim.deepcopy(opts or {})
   local zindex = opts.zindex or 50
   local screen = M.screen()
-  local self = setmetatable({ opts = opts, body = opts.body, wins = {}, anchor = screen.cursor }, Frame)
+  local self = setmetatable(
+    { opts = opts, body = opts.body, wins = {}, anchor = screen.cursor, zindex = zindex },
+    Frame
+  )
   self.layout = M.layout(opts, screen)
 
   if opts.backdrop ~= false then
-    self.backdrop = M.backdrop(zindex - 1, opts.dialog and M.dialog_blend or nil)
+    self.backdrop = M.backdrop(zindex - 1)
   end
   local buf = vim.api.nvim_create_buf(false, true)
   vim.bo[buf].bufhidden = "wipe"

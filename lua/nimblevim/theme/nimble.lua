@@ -8,10 +8,11 @@ function M.groups(p)
     -- Editor
     Normal = { fg = p.fg, bg = p.bg },
     NormalNC = "Normal",
-    NormalFloat = { fg = p.fg, bg = p.bg_raised },
-    FloatBorder = { fg = p.border, bg = p.bg_raised },
-    FloatTitle = { fg = p.fg_bright, bg = p.bg_raised, bold = true },
-    FloatFooter = { fg = p.muted, bg = p.bg_raised },
+    -- A window over the editor is on the editor colour, its border too (the window edge as drawn).
+    NormalFloat = { fg = p.fg, bg = p.bg },
+    FloatBorder = { fg = p.border, bg = p.bg },
+    FloatTitle = { fg = p.fg_bright, bg = p.bg, bold = true },
+    FloatFooter = { fg = p.muted, bg = p.bg },
     FloatShadow = { bg = p.backdrop, blend = 80 },
     FloatShadowThrough = { bg = p.backdrop, blend = 100 },
     ColorColumn = { bg = p.bg_deep },
@@ -207,12 +208,13 @@ function M.groups(p)
     RedrawDebugRecompose = { bg = p.diff_delete },
 
     -- Nimble Vim's own, shared by its windows; M.links gives each one under another scheme.
-    NimbleBackdrop = { bg = p.backdrop },
-    NimbleFrame = { fg = p.fg, bg = p.bg_raised },
-    NimbleFrameBorder = { fg = p.border, bg = p.bg_raised },
-    NimbleFrameTitle = { fg = p.fg_bright, bg = p.bg_raised, bold = true },
-    NimbleFrameCount = { fg = p.muted, bg = p.bg_raised },
-    NimbleFrameText = { fg = p.fg_bright, bg = p.bg_raised },
+    -- The backdrop fades what is behind a window toward the editor colour (ui/frame.lua).
+    NimbleBackdrop = { bg = p.bg },
+    NimbleFrame = { fg = p.fg, bg = p.bg },
+    NimbleFrameBorder = { fg = p.border, bg = p.bg },
+    NimbleFrameTitle = { fg = p.fg_bright, bg = p.bg, bold = true },
+    NimbleFrameCount = { fg = p.muted, bg = p.bg },
+    NimbleFrameText = { fg = p.fg_bright, bg = p.bg },
     NimbleRule = { fg = p.rule },
     NimbleKey = { fg = p.type, bold = true },
     NimbleKeyLabel = { fg = p.muted },
@@ -237,8 +239,8 @@ function M.groups(p)
     NimbleOutlineConstant = { fg = p.constant },
 
     -- The Nimble panel; panel/ui.lua links each one under another scheme.
-    NimblePanelNormal = { fg = p.fg, bg = p.bg_raised },
-    NimblePanelBorder = { fg = p.border, bg = p.bg_raised },
+    NimblePanelNormal = { fg = p.fg, bg = p.bg },
+    NimblePanelBorder = { fg = p.border, bg = p.bg },
     NimblePanelRule = { fg = p.rule },
     NimblePanelBackdrop = { bg = p.bg },
     NimblePanelTitle = { fg = p.fg_bright, bold = true },
@@ -249,7 +251,7 @@ function M.groups(p)
     NimblePanelSelPlain = { fg = p.fg_bright },
     NimblePanelSelKey = { fg = p.key_bright, bold = true },
     NimblePanelHeading = { fg = p.fg_bright, bold = true },
-    NimblePanelField = { fg = p.fg, bg = p.bg },
+    NimblePanelField = { fg = p.fg, bg = p.bg_deep },
     NimblePanelKey = { fg = p.type },
     NimblePanelDim = { fg = p.muted },
     NimblePanelOff = { fg = p.muted },
@@ -445,7 +447,7 @@ function M.groups(p)
     g["DiagnosticUnderline" .. kind] = { undercurl = true, sp = c }
     g["DiagnosticFloating" .. kind] = "Diagnostic" .. kind
     g["DiagnosticSign" .. kind] = "Diagnostic" .. kind
-    g["NimbleFrame" .. kind] = { fg = c, bg = p.bg_raised, bold = true }
+    g["NimbleFrame" .. kind] = { fg = c, bg = p.bg, bold = true }
   end
   return g
 end

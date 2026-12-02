@@ -71,11 +71,24 @@ check("46 wide, under the cursor's line", fc.width == 44 and fc.row == 8, vim.in
 local wc = vim.api.nvim_win_get_config(field)
 check("the field text sits 2 cells into the field", wc.row == fc.row + 3 and wc.col == fc.col + 5, vim.inspect(wc))
 check("the field is on the deep background", vim.wo[field].winhighlight:find("Normal:NimbleField", 1, true) ~= nil)
-check("a backdrop dims the editor", #floats() == 3)
+check("a backdrop fades the editor, the rule joins the border", #floats() == 5)
+local joined = {}
+for _, w in ipairs(floats()) do
+  local c = vim.api.nvim_win_get_config(w)
+  if c.width == 1 and c.height == 1 then
+    joined[#joined + 1] = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(w), 0, -1, false)[1]
+  end
+end
+table.sort(joined)
+check("├ and ┤ over the border at the rule", vim.deep_equal(joined, { "├", "┤" }), vim.inspect(joined))
 local blends = vim.tbl_map(function(w)
   return vim.wo[w].winblend
 end, floats())
-check("the dialog's deeper backdrop, as drawn", vim.list_contains(blends, require("nimblevim.ui.frame").dialog_blend), vim.inspect(blends))
+check(
+  "the same fade as every window",
+  vim.list_contains(blends, require("nimblevim.ui.frame").blend),
+  vim.inspect(blends)
+)
 check("the border on its fill", vim.wo[fr].winhighlight:find("FloatBorder:NimbleFrameBorder,", 1, true) ~= nil, vim.wo[fr].winhighlight)
 -- Typed keys run before the pending startinsert in a script: A stands in for it.
 keys("A_total<CR>")

@@ -145,10 +145,36 @@ local marks = vim.api.nvim_buf_get_extmarks(f.buf, -1, { 5, 0 }, { 5, -1 }, { de
 check("chunk highlights land on the text", #marks == 1 and marks[1][3] == 2 and marks[1][4].hl_group == "NimbleMatch")
 check("a backdrop under it", f.backdrop and vim.api.nvim_win_get_config(f.backdrop).zindex == 49)
 check("the backdrop blends", vim.wo[f.backdrop].winblend == frame.blend)
+vim.cmd.colorscheme("nimble")
+local function bg(name)
+  return ("#%06x"):format(vim.api.nvim_get_hl(0, { name = name, link = false }).bg or 0)
+end
+check(
+  "the window, its border and the backdrop on the editor colour",
+  bg("NimbleFrame") == bg("Normal") and bg("NimbleFrameBorder") == bg("Normal") and bg("NimbleBackdrop") == bg("Normal")
+)
 check("the border sits on the fill", vim.wo[f.win].winhighlight:find("FloatBorder:NimbleFrameBorder,", 1, true))
 check("opened without focus, it takes none", vim.api.nvim_win_get_config(f.win).focusable == false)
 f:set_count("2 of 20")
 check("set_count redraws", vim.api.nvim_buf_get_lines(f.buf, 0, 1, false)[1]:sub(-7) == "2 of 20")
+local function joins(fr)
+  return vim.tbl_map(function(w)
+    local c = vim.api.nvim_win_get_config(w)
+    return { c.row, c.col, vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(w), 0, 1, false)[1] }
+  end, fr.joins)
+end
+local o = f.layout.outer
+local rule_row = f.layout.rule.row
+check(
+  "the rule joins the border on both sides",
+  same(joins(f), { { rule_row, o.col, "├" }, { rule_row, o.col + o.width - 1, "┤" } })
+)
+check("over the border", vim.api.nvim_win_get_config(f.joins[1]).zindex == 51)
+f:set_rules({ 12 })
+local own = vim.api.nvim_buf_get_lines(f.buf, 0, -1, false)[12 - f.layout.inner.row + 1]
+check("a rule of its own, joined", own == string.rep("─", 120) and #f.joins == 4)
+f:set_rules({})
+check("and gone again", #f.joins == 2)
 
 vim.o.columns = 100
 vim.api.nvim_exec_autocmds("VimResized", {})
@@ -172,6 +198,39 @@ vim.wait(100, function()
 end)
 check("closing one window closes them all", not vim.api.nvim_win_is_valid(f.win) and not vim.api.nvim_win_is_valid(f.backdrop))
 check("on_close runs once", closed == 1)
+
+-- A side area with a divider: the rule down the inner height, joined to both edges and the key rule.
+local d = frame.open({
+  width = 60,
+  height = 12,
+  side = 20,
+  divider = true,
+  title = "T",
+  keys = items,
+  at = { top = 2, left = 4 },
+})
+check("the divider before the side", d.layout.divider == 43 and d.layout.side.col == 44 and d.layout.side.width == 19)
+local drawn = vim.api.nvim_buf_get_extmarks(d.buf, -1, 0, -1, { details = true })
+local cells = {}
+for _, m in ipairs(drawn) do
+  if m[4].virt_text_win_col == 38 then
+    cells[m[2] + 1] = m[4].virt_text[1][1]
+  end
+end
+check(
+  "down every inner row, ┤ at the key rule",
+  #cells == 10 and cells[9] == "┤" and cells[1] == "│",
+  vim.inspect(cells)
+)
+check(
+  "┬ and ┴ on the edges, ├ at the key rule",
+  same(joins(d), { { d.layout.rule.row, 4, "├" }, { 2, 43, "┬" }, { 13, 43, "┴" } })
+)
+d:close()
+local left = vim.tbl_filter(function(w)
+  return vim.api.nvim_win_get_config(w).relative ~= ""
+end, vim.api.nvim_list_wins())
+check("the joins close with the frame", #left == 0, vim.inspect(left))
 
 local g = frame.open({ width = 40, title = "Pick", body_height = 2, enter = true, backdrop = false })
 check("enter focuses the frame", vim.api.nvim_get_current_win() == g.win)

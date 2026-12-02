@@ -1,5 +1,5 @@
 -- The plugin manager (lazy.nvim) and tool installer (Mason) windows in the frame's look: the frame's
--- border on the window's fill, the dim backdrop, the drawn sizes, words instead of icons, and the
+-- border on the window's fill, the fading backdrop, the drawn sizes, words instead of icons, and the
 -- selected row with its bar (ui/mark.lua).
 local M = {}
 

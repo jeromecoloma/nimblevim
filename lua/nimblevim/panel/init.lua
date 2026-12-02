@@ -17,7 +17,7 @@ The Nimble panel: a framed window that shows one tab at a time.
   │   space toggle   s settings   / filter            ? help   q close   │  footer
   └──────────────────────────────────────────────────────────────────────┘
 
-Three windows over a plain backdrop: the frame (border, header, rules, filter field, "N more" line
+Three windows over a fading backdrop: the frame (border, header, rules, filter field, "N more" line
 and footer, drawn as text), the list (the only one that takes the cursor) and the details. When
 the panel is narrower than the list and M.details_min cells of details, the list takes the whole
 width and Enter opens the details of a row inline, under it.
@@ -1362,6 +1362,7 @@ function M.open(tab, arg)
   local bbuf, fbuf, dbuf = scratch("nimblepanelframe"), scratch("nimblepanelframe"), scratch("nimblepaneldetails")
   local ok, err = pcall(function()
     local bwin = window(bbuf, false, require("nimblevim.ui.frame").cover(48), "NimblePanelBackdrop")
+    vim.wo[bwin].winblend = require("nimblevim.ui.frame").blend
     local fwin = window(fbuf, false, { zindex = 50 }, "NimblePanelNormal")
     local dwin = window(dbuf, false, { zindex = 51 }, "NimblePanelNormal")
     local win = window(buf, true, { zindex = 51 }, "NimblePanelNormal")

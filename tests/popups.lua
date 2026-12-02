@@ -115,9 +115,11 @@ vim.diagnostic.set(dns, file, {
 })
 vim.api.nvim_win_set_cursor(0, { 2, 0 })
 
+-- The popup, not the one-cell joins on its border.
 local function popup()
   for _, win in ipairs(vim.api.nvim_list_wins()) do
-    if vim.api.nvim_win_get_config(win).relative ~= "" then
+    local c = vim.api.nvim_win_get_config(win)
+    if c.relative ~= "" and c.width > 1 then
       return win, vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false)
     end
   end

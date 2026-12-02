@@ -19,13 +19,13 @@ local p = {
   -- Backgrounds
   bg = "#19212f", -- editor, window bar, the current tab
   bg_deep = "#141b27", -- top bar, split bands, command line, side bars, input fields
-  bg_raised = "#212b3c", -- windows over the editor, popup menu, inline code
+  bg_raised = "#212b3c", -- the popup menu, inline code, folded lines
   band = "#1f2838", -- the current line, gutter included
   selection = "#2a3a52", -- Visual, the selected row of any list
   search = "#4a4630", -- search matches (the text keeps its colour)
   add_bg = "#24382e", -- an added line
   delete_bg = "#3a2530", -- a deleted line
-  backdrop = "#0e131c", -- behind a window over the editor
+  backdrop = "#0e131c", -- float shadows
 
   -- Lines
   border = "#55627a", -- border of windows over the editor and the panel
@@ -85,8 +85,8 @@ p.diff_text = mix(p.git_change, p.bg, 0.15)
 
 -- More backgrounds that are not drawn.
 p.reference = mix(p.selection, p.bg, 0.6) -- other uses of the word under the cursor
-p.backdrop_dim = mix(p.backdrop, p.bg, 0.6) -- the editor seen through the backdrop
-p.backdrop_deep = mix(p.backdrop, p.bg, 0.88) -- the same through a dialog's deeper backdrop
+p.backdrop_dim = mix(p.backdrop, p.bg, 0.6) -- the editor seen through backdrop at 0.6
+p.backdrop_deep = mix(p.backdrop, p.bg, 0.88) -- the same at 0.88
 
 -- p.mix(a, b, amount) for a shade of your own; kept out of pairs(p), which holds only colours.
 return setmetatable(p, { __index = { mix = mix } })

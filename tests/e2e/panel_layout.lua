@@ -174,30 +174,30 @@ t.check(
 local pal = require("nimblevim.theme.palette")
 local box, ML = t.outer(panel.info().frame), panel.info().layout
 local joins = { box.row + 1 + ML.top_rule, box.row + 1 + ML.bottom_rule }
-local ok, bad = t.border(box, pal.border, pal.bg_raised, joins)
+local ok, bad = t.border(box, pal.border, pal.bg, joins)
 t.check("the square border, every cell on the panel's fill", ok, bad)
 local function meets(name, edge, inner, fill)
   local e, i = t.cell(edge[1], edge[2]), t.cell(inner[1], inner[2])
   t.check(name, e.bg == fill and i.bg == fill, vim.inspect({ edge = e, inner = i }))
 end
 local hrow = box.row + 1 + ML.header
-meets("over the header: the top line on its fill", { box.row, box.col + 75 }, { hrow, box.col + 75 }, pal.bg_raised)
+meets("over the header: the top line on its fill", { box.row, box.col + 75 }, { hrow, box.col + 75 }, pal.bg)
 t.check("the top line is a thin line", t.cell(box.row, box.col + 75).char == "─")
 local lrow = box.row + 1 + ML.list + 8
-meets("beside the list: the left line on the list's fill", { lrow, box.col }, { lrow, box.col + 1 }, pal.bg_raised)
+meets("beside the list: the left line on the list's fill", { lrow, box.col }, { lrow, box.col + 1 }, pal.bg)
 local right = box.col + box.width - 1
-meets("beside the details: the right line on their fill", { lrow, right }, { lrow, right - 1 }, pal.bg_raised)
+meets("beside the details: the right line on their fill", { lrow, right }, { lrow, right - 1 }, pal.bg)
 local lwin = panel.info().win
 local srow = vim.api.nvim_win_get_position(lwin)[1] + vim.fn.line(".", lwin) - vim.fn.line("w0", lwin)
 local sel, sedge = t.cell(srow, box.col + 1), t.cell(srow, box.col)
 t.check(
   "beside the selected row: the left line on the panel's fill, then the row",
-  sedge.bg == pal.bg_raised and sel.bg == pal.selection,
+  sedge.bg == pal.bg and sel.bg == pal.selection,
   vim.inspect({ edge = sedge, inner = sel })
 )
 local frow = box.row + 1 + ML.footer
-meets("beside the key row: the right line on its fill", { frow, right }, { frow, right - 1 }, pal.bg_raised)
+meets("beside the key row: the right line on its fill", { frow, right }, { frow, right - 1 }, pal.bg)
 local bottom = box.row + box.height - 1
-meets("under the key row: the bottom line on its fill", { bottom, right - 1 }, { frow, right - 1 }, pal.bg_raised)
+meets("under the key row: the bottom line on its fill", { bottom, right - 1 }, { frow, right - 1 }, pal.bg)
 t.keys("q")
 t.check("q closes", not panel.is_open())

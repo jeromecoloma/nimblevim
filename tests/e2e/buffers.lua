@@ -94,7 +94,7 @@ t.check(
 local outer = vim.api.nvim_win_get_width(sw.win) + 2
 t.check("36 cells wide with its border", outer == 36, outer)
 local corner = t.cell(top, left)
-t.check("a square border on its fill", t.border(t.outer(sw.win), p.border, p.bg_raised), vim.inspect(corner))
+t.check("a square border on its fill", t.border(t.outer(sw.win), p.border, p.bg), vim.inspect(corner))
 local bar = t.cell(top + 2, left + 1)
 t.check(
   "the current file has the leaf bar",
@@ -119,7 +119,7 @@ t.check(
   vim.inspect(name_cur)
 )
 local dir_other, name_other = t.cell(top + 1, left + 3), t.cell(top + 1, left + 11)
-t.check("other folders muted", dir_other.fg == p.muted and dir_other.bg == p.bg_raised, vim.inspect(dir_other))
+t.check("other folders muted", dir_other.fg == p.muted and dir_other.bg == p.bg, vim.inspect(dir_other))
 t.check(
   "other names in text colour",
   name_other.char == "o" and name_other.fg == p.fg and not name_other.bold,

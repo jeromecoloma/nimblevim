@@ -1,5 +1,5 @@
 -- The plugin manager (:Lazy) and tool installer (:Mason) windows as drawn (Lazy, Mason): the size
--- and place at 150x42, the frame's square border on the window's fill, the dim backdrop, words
+-- and place at 150x42, the frame's square border on the window's fill, the fading backdrop, words
 -- instead of icons, and the selected row with its bar.
 local t = require("e2e.helper")
 
@@ -50,10 +50,10 @@ local function look(ft, open, size, line)
   )
   local shared = require("nimblevim.ui.frame").border
   t.check(ft .. ": the frame's border", vim.deep_equal(cfg.border, shared), vim.inspect(cfg.border))
-  local ok, bad = t.border(t.outer(win), pal.border, pal.bg_raised)
+  local ok, bad = t.border(t.outer(win), pal.border, pal.bg)
   t.check(ft .. ": the border on the window's fill", ok, bad)
   local dim = window(ft .. "_backdrop")
-  t.check(ft .. ": the backdrop at the frames' strength", dim and vim.wo[dim].winblend == 40)
+  t.check(ft .. ": the backdrop at the frames' strength", dim and vim.wo[dim].winblend == require("nimblevim.ui.frame").blend)
   t.check(ft .. ": the selected row look", vim.wo[win].cursorline and vim.wo[win].winhighlight:find("CursorLine:" .. line .. ",", 1, true) or vim.endswith(vim.wo[win].winhighlight, "CursorLine:" .. line), vim.wo[win].winhighlight)
   local buf = vim.api.nvim_win_get_buf(win)
   t.wait(5000, function()

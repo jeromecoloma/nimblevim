@@ -145,7 +145,15 @@ end)
 t.check("Find files opens in the frame", framed() ~= nil and framed().frame:valid())
 local c = t.cell(5, 14)
 t.check("the frame's corner is drawn at col 14, row 5", c.char == "┌" and c.fg == pal.border, vim.inspect(c))
-t.check("its border on its fill", t.border(t.outer(framed().frame.win), pal.border, pal.bg_raised))
+local fl = framed().frame.layout
+t.check(
+  "its border on its fill, joined to the divider and the key row's rule",
+  t.border(t.outer(framed().frame.win), pal.border, pal.bg, { { row = fl.rule.row } }, { fl.divider })
+)
+c = t.cell(fl.rule.row, fl.divider)
+t.check("the divider at col 67, ┤ at the rule", fl.divider == 67 and c.char == "┤" and c.fg == pal.rule, vim.inspect(c))
+c = t.cell(12, 67)
+t.check("a rule colour line down the frame", c.char == "│" and c.fg == pal.rule and c.bg == pal.bg, vim.inspect(c))
 c = t.cell(6, 17)
 t.check("the title on the header", c.char == "F" and c.fg == pal.fg_bright and c.bold, vim.inspect(c))
 t.check(
@@ -155,7 +163,7 @@ t.check(
 )
 c = t.cell(8, 19)
 t.check("the field: a leaf prompt on the deep background", c.char == ">" and c.fg == pal.leaf and c.bg == pal.bg_deep, vim.inspect(c))
-t.check("the typed text from col 22", t.cell(8, 22).char == "a" and t.cell(8, 64).bg == pal.bg_deep and t.cell(8, 65).bg == pal.bg_raised)
+t.check("the typed text from col 22", t.cell(8, 22).char == "a" and t.cell(8, 64).bg == pal.bg_deep and t.cell(8, 65).bg == pal.bg)
 c = t.cell(10, 15)
 t.check("the selected row: a leaf bar", c.char == "▎" and c.fg == pal.leaf and c.bg == pal.selection, vim.inspect(c))
 c = t.cell(10, 17)
@@ -166,8 +174,10 @@ c = t.cell(10, 26)
 t.check("the folder after two spaces, bright on the selection", c.char == "s" and c.fg == pal.fg_bright and c.bg == pal.selection, vim.inspect(c))
 local list = framed().results
 t.check(
-  "the list (and its selected row) runs to the pane's edge",
-  vim.api.nvim_win_get_position(list)[2] == 15 and vim.api.nvim_win_get_width(list) == 53 and t.cell(10, 68).bg == pal.bg
+  "the list (and its selected row) runs to the divider",
+  vim.api.nvim_win_get_position(list)[2] == 15
+    and vim.api.nvim_win_get_width(list) == 52
+    and t.cell(10, 68).bg == pal.bg
 )
 t.check("the path over the preview, 4 cells in", block_line(1) == "    src › alpha.c", block_line(1))
 c = t.cell(6, 72)
@@ -181,7 +191,7 @@ t.check(
   vim.wo[framed().preview].winhighlight:find("Normal:TelescopePreviewNormal", 1, true)
     and t.hex("TelescopePreviewNormal", "bg") == pal.bg
 )
-c = t.cell(34, 67)
+c = t.cell(34, 66)
 t.check("the rule spans the list pane", c.char == "─" and c.fg == pal.rule and t.cell(34, 15).char == "─", vim.inspect(c))
 t.check("the key row", frame_line(30):find("^  enter open    Ctrl%-v split%s+esc close  $") ~= nil, frame_line(30))
 
@@ -232,7 +242,13 @@ c = t.cell(9, 40)
 t.check("the line number, bright on the selected row", c.char == "3" and c.fg == pal.fg_bright and c.bold, vim.inspect(c))
 c = t.cell(9, 60)
 t.check("the line's text bright on the selected row", c.char == "l" and c.fg == pal.fg_bright, vim.inspect(c))
-t.check("the path row over the preview", block_line(2) == "  README.md", block_line(2))
+c = t.cell(grep.places.rule, 14)
+t.check(
+  "a rule between the list and the preview, joined to the border",
+  c.char == "├" and t.cell(grep.places.rule, 15).char == "─" and t.cell(grep.places.rule, 135).char == "┤",
+  vim.inspect(c)
+)
+t.check("the path row over the preview", block_line(1) == "  README.md", block_line(1))
 t.wait(3000, function()
   return vim.api.nvim_win_get_cursor(grep.preview)[1] == 3
 end)
@@ -253,7 +269,7 @@ t.check(
   said and said.virt_lines and said.virt_lines[1][2][1] == "Ctrl-k" and said.virt_lines[1][3][1]:find("--no-ignore", 1, true),
   vim.inspect(said and said.virt_lines)
 )
-t.check("and an empty preview", vim.api.nvim_win_get_config(grep.preview).hide and block_line(2) == "")
+t.check("and an empty preview", vim.api.nvim_win_get_config(grep.preview).hide and block_line(1) == "")
 
 open("<leader>b", "Open buffers")
 t.check(

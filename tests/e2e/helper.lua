@@ -389,21 +389,29 @@ function M.cell(row, col)
 end
 
 -- The border on the outer cells of rect { row, col, width, height } (0-based screen cells) as
--- ui/frame.lua draws it: the square glyphs (rows in joins end a rule: ├ and ┤), the line in fg and
--- every cell's background the window's fill, so nothing of another colour shows between the line
--- and the fill. Returns ok and, when not, the first cell that differs.
-function M.border(rect, fg, fill, joins)
+-- ui/frame.lua draws it: the square glyphs (rows in joins end a rule: ├ and ┤, or ├ alone for an
+-- entry { row = r }; columns in tees take a divider: ┬ and ┴), the line in fg and every cell's
+-- background the window's fill, so nothing of another colour shows between the line and the fill.
+-- Returns ok and, when not, the first cell that differs.
+function M.border(rect, fg, fill, joins, tees)
   local b = require("nimblevim.ui.frame").border
   local r0, c0 = rect.row, rect.col
   local r1, c1 = r0 + rect.height - 1, c0 + rect.width - 1
   local want = {}
   for col = c0, c1 do
-    want[#want + 1] = { r0, col, col == c0 and b[1] or col == c1 and b[3] or b[2] }
-    want[#want + 1] = { r1, col, col == c0 and b[7] or col == c1 and b[5] or b[6] }
+    local tee = tees and vim.list_contains(tees, col)
+    want[#want + 1] = { r0, col, col == c0 and b[1] or col == c1 and b[3] or tee and "┬" or b[2] }
+    want[#want + 1] = { r1, col, col == c0 and b[7] or col == c1 and b[5] or tee and "┴" or b[6] }
+  end
+  local left = {}
+  for _, j in ipairs(joins or {}) do
+    if type(j) == "table" then
+      left[j.row] = true
+    end
   end
   for row = r0 + 1, r1 - 1 do
     local join = joins and vim.list_contains(joins, row)
-    want[#want + 1] = { row, c0, join and "├" or b[8] }
+    want[#want + 1] = { row, c0, (join or left[row]) and "├" or b[8] }
     want[#want + 1] = { row, c1, join and "┤" or b[4] }
   end
   for _, w in ipairs(want) do

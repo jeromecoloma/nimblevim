@@ -99,7 +99,6 @@ function M.open(items, opts, on_choice)
     keys = keys,
     at = opts.at or "cursor",
     backdrop = backdrop,
-    dialog = true,
     zindex = zindex,
     enter = true,
     filetype = "nimblepick",

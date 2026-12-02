@@ -26,22 +26,33 @@ end
 local function laid(shape, preview)
   local width, height, side = picker.frame_size(shape, preview, screen)
   local l = frame.layout(
-    { width = width, height = height, side = side, title = "T", count = "", field = true, keys = picker.keys },
+    {
+      width = width,
+      height = height,
+      side = side,
+      divider = true,
+      title = "T",
+      count = "",
+      field = true,
+      keys = picker.keys,
+    },
     screen
   )
   return { frame = { layout = l }, shape = shape, want_preview = preview }, l
 end
 
--- FinderPadded: frame cols 14-135, rows 5-36; list pane 53 wide inside, preview from col 68.
+-- FinderPadded: frame cols 14-135, rows 5-36; list pane 52 wide inside, the divider at col 67,
+-- preview from col 68.
 local side, l = laid("side", true)
 check("Find files: the frame as drawn", same(l.outer, rect(5, 14, 122, 32)))
 local p = picker.places(side)
 check("the field: from col 17 to 64", same(p.prompt, rect(8, 17, 48, 1)))
-check("the list: under the field, as wide as the pane", same(p.results, rect(10, 15, 53, 24)))
+check("the list: under the field, as wide as the pane", same(p.results, rect(10, 15, 52, 24)))
+check("the divider after it", l.divider == 67)
 check("the preview area: right of the list, whole height", same(p.block, rect(6, 68, 67, 30)))
 check("the code: 4 cells in, from the third row", same(p.preview, rect(8, 72, 59, 28)))
 check("the path row: first row, 4 cells in", same(p.path, { line = 0, pad = 4 }))
-check("the rule ends at the pane's last cell", p.rule == 52 and l.rule.width == 52, p.rule)
+check("the rule ends at the pane's last cell", p.rule == nil and l.rule.width == 52, p.rule)
 check("the count ends 3 cells before the preview", l.header.col + l.header.width - l.pad - 1 == 64)
 
 -- Grep: frame rows 4-37; six result rows, a blank, the preview block to the rule.
@@ -51,9 +62,10 @@ check("Search text: the frame as drawn", same(l.outer, rect(4, 14, 122, 34)))
 p = picker.places(stacked)
 check("the field spans the frame", same(p.prompt, rect(7, 17, 116, 1)))
 check("six result rows", same(p.results, rect(9, 15, 120, 6)))
-check("the preview block: a blank row under the list, down to the rule", same(p.block, rect(16, 15, 120, 19)))
-check("the code: 15 rows, after the path row", same(p.preview, rect(19, 15, 120, 15)))
-check("the path row: second row, under the padding", same(p.path, { line = 1, pad = 2 }))
+check("a blank row under the list, then a rule", p.rule == 16)
+check("the preview block: under the rule, down to the key row's rule", same(p.block, rect(17, 15, 120, 18)))
+check("the code: 15 rows, after the path row and a blank row", same(p.preview, rect(19, 15, 120, 15)))
+check("the path row: first row, under the padding", same(p.path, { line = 0, pad = 2 }))
 check("the rule under the block", l.rule.row == 35 and l.keys.row == 36)
 
 -- No previewer (buffers): the list alone in a narrower frame.

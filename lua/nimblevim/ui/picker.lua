@@ -90,19 +90,20 @@ function M.places(state)
     out.results = rect(l.body.row, inner.col, inner.width, rows)
     local block = l.body.height - rows - 1
     if state.want_preview and block >= 6 then
-      out.block = rect(l.body.row + rows + 1, inner.col, inner.width, block)
-      out.preview = rect(out.block.row + 3, inner.col, inner.width, block - 4)
-      out.path = { line = 1, pad = l.pad }
+      -- A blank row, then a rule (the frame's), then the path, a blank row and the preview.
+      out.rule = l.body.row + rows + 1
+      out.block = rect(out.rule + 1, inner.col, inner.width, block - 1)
+      out.preview = rect(out.block.row + 2, inner.col, inner.width, block - 4)
+      out.path = { line = 0, pad = l.pad }
     else
       out.results.height = l.body.height
     end
   elseif l.side then
-    local list = inner.width - l.side.width + 1
-    out.results = rect(l.body.row, inner.col, list, l.body.height)
-    out.block = rect(inner.row, inner.col + list, inner.width - list, inner.height)
+    -- The list ends at the frame's divider; the preview's block starts after it.
+    out.results = rect(l.body.row, inner.col, l.divider - inner.col, l.body.height)
+    out.block = rect(inner.row, l.side.col, l.side.width, inner.height)
     out.preview = rect(inner.row + 2, out.block.col + 4, out.block.width - 8, inner.height - 2)
     out.path = { line = 0, pad = 4 }
-    out.rule = list - 1
   else
     out.results = rect(l.body.row, inner.col, inner.width, l.body.height)
   end
@@ -181,20 +182,12 @@ function M.previewer_maker(path, bufnr, opts)
   require("telescope.previewers").buffer_previewer_maker(path, bufnr, opts)
 end
 
--- The last cell of the rule under the list pane: the frame draws its rule as wide as its text.
+-- The stacked shape's rule between the list and the preview, joined to the border.
 local function patch_rule(state)
   local f = state.frame
-  if not valid_buf(f.buf) then
-    return
-  end
-  vim.api.nvim_buf_clear_namespace(f.buf, ns, 0, -1)
-  local at = state.places and state.places.rule
-  if at and f.layout.rule then
-    vim.api.nvim_buf_set_extmark(f.buf, ns, f.layout.rule.row - f.layout.inner.row, 0, {
-      virt_text = { { "─", "NimbleRule" } },
-      virt_text_pos = "overlay",
-      virt_text_win_col = at,
-    })
+  local rule = state.places and state.places.rule
+  if f:valid() and not vim.deep_equal(f.rules or {}, { rule }) then
+    f:set_rules({ rule })
   end
 end
 
@@ -425,6 +418,7 @@ function M.create(opts)
           width = width,
           height = height,
           side = side,
+          divider = true,
           title = picker.prompt_title,
           count = "",
           field = true,

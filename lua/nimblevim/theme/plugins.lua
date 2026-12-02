@@ -46,17 +46,17 @@ function M.by_plugin(p)
   local t = M.tones(p)
   local g = {}
 
-  -- Finder, in the shared frame (ui/picker.lua): the field on the deep background, the list on the
-  -- frame, the preview on the editor's background. Borders and titles are not drawn.
+  -- Finder, in the shared frame (ui/picker.lua): the field on the deep background, the list and the
+  -- preview on the editor's. Borders and titles are not drawn.
   g["telescope.nvim"] = {
-    TelescopeNormal = { fg = p.fg, bg = p.bg_raised },
-    TelescopeBorder = { fg = p.bg_raised, bg = p.bg_raised },
-    TelescopeTitle = { fg = p.bg_raised, bg = p.bg_raised },
+    TelescopeNormal = { fg = p.fg, bg = p.bg },
+    TelescopeBorder = { fg = p.bg, bg = p.bg },
+    TelescopeTitle = { fg = p.bg, bg = p.bg },
     TelescopeResultsTitle = "TelescopeTitle",
     TelescopePreviewTitle = "TelescopeTitle",
     TelescopePromptNormal = { fg = p.fg, bg = p.bg_deep },
     TelescopePromptBorder = { fg = p.bg_deep, bg = p.bg_deep },
-    TelescopePromptTitle = { fg = p.fg_bright, bg = p.bg_raised, bold = true },
+    TelescopePromptTitle = { fg = p.fg_bright, bg = p.bg, bold = true },
     TelescopePromptPrefix = { fg = p.leaf, bg = p.bg_deep, bold = true },
     TelescopePromptCounter = { fg = p.muted, bg = p.bg_deep },
     TelescopePreviewNormal = { fg = p.fg, bg = p.bg },
@@ -286,8 +286,8 @@ function M.by_plugin(p)
 
   -- Plugin manager and tool installer windows
   g["lazy.nvim"] = {
-    LazyNormal = { fg = p.fg, bg = p.bg_raised },
-    LazyBackdrop = { bg = p.backdrop },
+    LazyNormal = { fg = p.fg, bg = p.bg },
+    LazyBackdrop = { bg = p.bg },
     LazyH1 = { fg = p.bg_deep, bg = p.leaf, bold = true },
     LazyH2 = { fg = p.fg_bright, bold = true },
     LazyButton = { fg = p.fg, bg = p.bg_deep },
@@ -304,8 +304,8 @@ function M.by_plugin(p)
     LazyProgressTodo = { fg = p.line },
   }
   g["mason.nvim"] = {
-    MasonNormal = { fg = p.fg, bg = p.bg_raised },
-    MasonBackdrop = { bg = p.backdrop },
+    MasonNormal = { fg = p.fg, bg = p.bg },
+    MasonBackdrop = { bg = p.bg },
     MasonHeader = { fg = p.fg_bright, bg = p.selection, bold = true },
     MasonHeaderSecondary = { fg = p.fg_bright, bg = p.selection, bold = true },
     MasonHeading = { fg = p.fg_bright, bold = true },
