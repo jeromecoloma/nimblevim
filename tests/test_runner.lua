@@ -344,6 +344,13 @@ end
 check("the gutter's first cell shows pass", gutter(5) == PASS .. "    6    ", gutter(5))
 check("and fail, the number after it", gutter(13) == FAIL .. "   14    ", gutter(13))
 check("a line without a test keeps the plain number", gutter(4) == "     5    ", gutter(4))
+local problems = vim.api.nvim_create_namespace("nimblevim.tests.problems")
+local editor_buf = vim.api.nvim_win_get_buf(editor)
+local severity = vim.diagnostic.severity.ERROR
+vim.diagnostic.set(problems, editor_buf, { { lnum = 13, col = 0, message = "e", severity = severity } })
+local error_glyph = require("nimblevim.ui.icons").diagnostic(severity).glyph
+check("a problem on the line shows before the test's mark", gutter(13) == error_glyph .. "   14    ", gutter(13))
+vim.diagnostic.reset(problems, editor_buf)
 
 local sidebar = require("nimblevim.ui.sidebar")
 vim.wait(100, function()
