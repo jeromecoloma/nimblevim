@@ -116,9 +116,6 @@ end)
 open("Mason", function()
   vim.cmd("Mason")
 end)
-open("leap", function()
-  require("leap.highlight"):init()
-end)
 open("diagnostics list", function()
   vim.cmd("Trouble diagnostics open")
   vim.wait(500)
@@ -194,9 +191,8 @@ for _, c in pairs(plugins.tones(p)) do
   allow(c)
 end
 
--- Colours that are data, not theme: file-type icons, colour swatches and hints, blame age, and
--- leap's dimmed label (it mixes one from LeapLabel itself).
-local DATA = { "DevIcon", "^Tw_", "^colorizer", "^LspDocumentColor", "^GitSignsColorTemp", "^LeapLabelDimmed$" }
+-- Colours that are data, not theme: file-type icons, colour swatches and hints, blame age.
+local DATA = { "DevIcon", "^Tw_", "^colorizer", "^LspDocumentColor", "^GitSignsColorTemp" }
 -- nvim-scrollbar's black that never shows: the special colour that keeps its blend-only groups
 -- alive, and the marks of signify (not brought), whose empty source groups give black.
 local ANCHOR = { ["^Scrollbar"] = "sp", ["^Scrollbar.*Signify"] = "fg" }
@@ -258,7 +254,9 @@ local drawn = {
   "NimbleStartSelect",
   "NimbleWindowPick",
   "CopilotSuggestion",
-  "LeapLabel",
+  "FlashLabel",
+  "FlashBackdrop",
+  "FlashMatch",
   "MultiCursor",
   "MultiCursorMain",
   "HydraRed",
@@ -371,6 +369,15 @@ t.check(
   "under tokyonight the NORMAL block takes tokyonight's colours",
   ft.bg ~= nil and hex(ft.bg) == hex(hl("Search").bg) and hex(ft.bg) ~= p.leaf,
   vim.inspect(ft) .. " " .. str
+)
+local flash_label, flash_match = hl("FlashLabel"), hl("FlashMatch")
+t.check(
+  "under tokyonight flash keeps tokyonight's own colours",
+  flash_label.bg ~= nil
+    and hex(flash_label.bg) ~= p.param
+    and hex(hl("FlashBackdrop").fg) ~= p.muted
+    and hex(flash_match.bg) == hex(hl("Search").bg),
+  vim.inspect({ flash_label, flash_match })
 )
 -- A group Nimble set comes back after the switch as the plugin's own default, not blank: nothing is
 -- empty that a start under tokyonight (nimble.json now says tokyonight) fills.

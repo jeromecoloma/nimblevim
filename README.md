@@ -207,8 +207,23 @@ The `Option` keys are for a US Mac keyboard and are set on macOS only (see [Trou
 | `Shift-Option-2` | normal | Functions in this file | `keys.mac-option` |
 | `space e` or `,e` | normal | File tree | `editor.tree` |
 | `space o` | normal | Outline sidebar | `editor.outline` |
-| `s` | normal | Jump anywhere on screen, forward | `editor.jump` |
-| `S` | normal | Jump anywhere on screen, back | `editor.jump` |
+
+### Jump
+
+`s` jumps anywhere on screen, up or down, in any window: type some of the text there, as much as you like, and each match gets a label (a letter on a peach block after it). Type the label to go there, `enter` for the next match, `Esc` to stay. While it asks, the rest of the window is dimmed and the bottom row says what you typed, how many matches there are and the labels of the nearest. After an operator `s` is a motion: `gUs` and a label uppercases up to the match. `d`, `c` and `y` followed by `s` are surround's `ds`, `cs` and `ys`; with those, `r` acts on text elsewhere. During a `/` search, `Ctrl-s` puts labels on the matches. `f`, `F`, `t` and `T` work across lines and mark each place they would stop in the label colours; `f` again goes on to the next one, `F` back. `,` is left to Nimble Vim's own keys (`,m`, `,k` and the rest), so it does not repeat them backwards: use `F`. flash.nvim does all of this; its own keys are marked "flash's own" in the Keys tab.
+
+| Key | Mode | What it does | Module |
+| --- | --- | --- | --- |
+| `s` | normal, visual, operator | Jump anywhere on screen: type some of the text there, then its label | `editor.jump` |
+| `S` | normal, operator | Select a syntax node around the cursor by its label | `editor.jump` |
+| `r` | operator | After an operator: act on text anywhere on screen, then come back (yr, then a motion) | `editor.jump` |
+| `R` | operator, visual | Search on screen, then select a syntax node around a match by its label | `editor.jump` |
+| `Ctrl-s` | command | Labels on the matches of a / search, on or off | `editor.jump` |
+| `f` | normal, visual, operator | To the next character you type, across lines; f again goes on | `editor.jump` |
+| `F` | normal, visual, operator | Back to the character you type, across lines; F again goes on | `editor.jump` |
+| `t` | normal, visual, operator | Till the next character you type, across lines | `editor.jump` |
+| `T` | normal, visual, operator | Back till the character you type, across lines | `editor.jump` |
+| `;` | normal, visual, operator | Repeat the last f, F, t or T | `editor.jump` |
 
 ### Buffers
 
@@ -442,7 +457,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `editor.format` | on | Format on `space f`, and on save when that setting is on (off by default) | conform.nvim |
 | `editor.completion` | on | Completion menu and snippets | nvim-cmp, LuaSnip |
 | `editor.editing` | on | Comment, surround, pairs, split and join | ts-comments, nvim-surround, nvim-autopairs, treesj |
-| `editor.jump` | on | Jump anywhere on screen (`s`, `S`): two characters, then the label of the match | leap.nvim |
+| `editor.jump` | on | Jump anywhere on screen (`s`): some characters, then the label of the match; select syntax nodes (`S`), act elsewhere after an operator (`r`), labels on `f` and `t` | flash.nvim |
 | `editor.multicursor` | on | Multi-cursor on the word, the selection or a pattern, with a panel of its keys | multicursors.nvim (Nimble Vim's fork), hydra.nvim |
 | `editor.buffers` | on | Numbered files in the top bar, go to buffer N, next and previous with a short list of the open files, close buffers | mini.bufremove |
 | `editor.session` | on | Saves the open files of a folder when you quit; the start screen or `:NimbleSession` brings them back | Neovim's own `:mksession` |

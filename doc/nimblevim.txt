@@ -270,6 +270,26 @@ bracket adds a space inside the pair, a closing one does not.
   Ctrl-g s   insert: add a pair around the cursor
   Ctrl-g S   insert: the same, on new lines
 
+                                                            *nimblevim-jump*
+editor.jump: flash.nvim. `s` jumps anywhere on screen, up or down: type
+some of the text there, as much as you like, then the label on the match
+you want (enter: the next match, Esc: stay). While it asks, the window is
+dimmed and the bottom row says what you typed, how many matches there are
+and the labels of the nearest. f, F, t, T and ; are flash's own, "flash's
+own" in the Keys tab. `,` is left to Nimble Vim's keys and does not repeat
+f or t backwards: use F.
+
+  s          normal, visual, operator: jump to a match by its label
+  S          normal, operator: select a syntax node around the cursor
+  r          operator: act on text elsewhere, then come back (yr, a motion)
+  R          operator, visual: search, then select a node around a match
+  Ctrl-s     command: labels on the matches of a / search, on or off
+  f  F       to a character, across lines; again goes on, the other back
+  t  T       till a character, across lines
+  ;          repeat the last f, F, t or T
+
+Visual S and `ds`, `cs`, `ys` stay surround's.
+
                                                    *nimblevim-multicursor*
 editor.multicursor: `Ctrl-n` (normal, visual) starts multi-cursor on the
 word or selection, `space M` on every match of a pattern you type. While it
