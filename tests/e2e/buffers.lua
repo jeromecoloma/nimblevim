@@ -58,26 +58,44 @@ t.keys("[b")
 t.check("[b wraps to the last buffer", current() == "three", current())
 
 -- The switcher: after ]b or [b a small window at the bottom left of the editor window names the open
--- files in the top bar's order, the current one selected, folders muted and names in text colour.
+-- files in the top bar's order, the current one selected: each file's type icon, its name in text
+-- colour, its folder muted, and the dot of a file not saved. Its title and count are in the top edge.
 local p = require("nimblevim.theme.palette")
+local icons = require("nimblevim.ui.icons")
 local switcher = require("nimblevim.util.buffers")
 vim.cmd.cd(vim.fn.fnameescape(vim.fs.dirname(dir)))
 t.keys("<leader>1")
+local first_buf = vim.api.nvim_get_current_buf()
+vim.bo[first_buf].modified = true
 t.keys("]b")
 local sw = switcher.switcher_frame()
 t.check("]b shows the switcher", sw ~= nil)
 local rows = vim.api.nvim_buf_get_lines(sw.buf, 0, -1, false)
+local txt, dot = icons.file("one.txt").glyph, icons.get("mark.modified").glyph
 t.check(
-  "it names the files, folder first",
-  vim.deep_equal(rows, { "  buffers/one.txt", "  buffers/two.txt", "  buffers/three.txt" }),
+  "it names the files after their icon, the folder after the name",
+  vim.deep_equal(rows, {
+    "  " .. txt .. " one.txt  buffers" .. (" "):rep(11) .. dot,
+    "  " .. txt .. " two.txt  buffers",
+    "  " .. txt .. " three.txt  buffers",
+  }),
   vim.inspect(rows)
 )
-local icons = vim.iter(rows):any(function(line)
-  return vim.iter(vim.fn.str2list(line)):any(function(c)
-    return c >= 0xE000 and c <= 0xF8FF or c >= 0xF0000
-  end)
-end)
-t.check("with no icons", not icons)
+local title = vim.api.nvim_win_get_config(sw.win).title or {}
+local edge = table.concat(vim.tbl_map(function(c)
+  return c[1]
+end, title))
+t.check(
+  "the title and the count in the top edge",
+  edge == "─ " .. icons.get("ui.buffers").glyph .. " Buffers " .. ("─"):rep(13) .. " 2 of 3 ─"
+    and vim.api.nvim_strwidth(edge) == vim.api.nvim_win_get_width(sw.win),
+  vim.inspect(title)
+)
+t.check(
+  "the title icon muted, the title bright, the count muted",
+  title[2][2] == "NimbleIconMuted" and title[3][2] == "NimbleFrameTitle" and title[#title - 1][2] == "NimbleFrameCount",
+  vim.inspect(title)
+)
 t.check(
   "not focusable, and the file keeps the cursor",
   not vim.api.nvim_win_get_config(sw.win).focusable and vim.api.nvim_get_current_win() ~= sw.win
@@ -101,7 +119,13 @@ t.check(
   bar.char == "▎" and bar.fg == p.leaf and bar.bg == p.selection,
   vim.inspect(bar)
 )
-local dir_cur, name_cur = t.cell(top + 2, left + 3), t.cell(top + 2, left + 11)
+local icon_cur = t.cell(top + 2, left + 3)
+t.check(
+  "its type icon in the type colour",
+  icon_cur.char == txt and icon_cur.fg == t.hex(icons.file("two.txt").hl) and icon_cur.bg == p.selection,
+  vim.inspect(icon_cur)
+)
+local dir_cur, name_cur = t.cell(top + 2, left + 14), t.cell(top + 2, left + 5)
 t.check(
   "its folder bright, not bold, on the selection",
   dir_cur.char == "b"
@@ -118,13 +142,16 @@ t.check(
   name_cur.char == "t" and name_cur.fg == p.fg_bright and name_cur.bold,
   vim.inspect(name_cur)
 )
-local dir_other, name_other = t.cell(top + 1, left + 3), t.cell(top + 1, left + 11)
+local dir_other, name_other = t.cell(top + 1, left + 14), t.cell(top + 1, left + 5)
 t.check("other folders muted", dir_other.fg == p.muted and dir_other.bg == p.bg, vim.inspect(dir_other))
 t.check(
   "other names in text colour",
   name_other.char == "o" and name_other.fg == p.fg and not name_other.bold,
   vim.inspect(name_other)
 )
+local mark = t.cell(top + 1, left + 32)
+t.check("a file not saved has the modified dot", mark.char == dot and mark.fg == p.number, vim.inspect(mark))
+vim.bo[first_buf].modified = false
 t.keys("]b")
 t.check("]b again moves the selection", t.cell(top + 3, left + 1).char == "▎" and current() == "three", current())
 local count = #vim.tbl_filter(function(w)

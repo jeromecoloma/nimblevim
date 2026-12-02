@@ -292,10 +292,13 @@ function Frame:render()
     local inner = l.header.width - 2 * l.pad
     local cnt = trunc(self.opts.count or "", inner)
     local cw = vim.api.nvim_strwidth(cnt)
+    local icon = self.opts.icon and require("nimblevim.ui.icons").chunk(self.opts.icon) or { "" }
+    inner = inner - vim.api.nvim_strwidth(icon[1])
     local title = trunc(self.opts.title or "", math.max(0, inner - cw - (cw > 0 and 1 or 0)))
     local gap = inner - vim.api.nvim_strwidth(title) - cw
     put(l.header.row, {
       { pad },
+      icon,
       { title, self.opts.title_hl or "NimbleFrameTitle" },
       { string.rep(" ", gap) },
       { cnt, "NimbleFrameCount" },
@@ -512,6 +515,7 @@ end
 
 -- Opens a frame. opts: everything M.layout() takes, and
 --   title_hl        group of the title (default NimbleFrameTitle)
+--   icon            a role (ui/icons.lua) before the title, as a heading has
 --   body            body lines (see Frame:set_body)
 --   backdrop        false: no fading layer, for a window that does not take focus (default true)
 --   enter           true: focus the frame (default false)

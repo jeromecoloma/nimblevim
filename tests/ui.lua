@@ -157,6 +157,15 @@ check("the border sits on the fill", vim.wo[f.win].winhighlight:find("FloatBorde
 check("opened without focus, it takes none", vim.api.nvim_win_get_config(f.win).focusable == false)
 f:set_count("2 of 20")
 check("set_count redraws", vim.api.nvim_buf_get_lines(f.buf, 0, 1, false)[1]:sub(-7) == "2 of 20")
+
+-- A title icon, as a heading has: the icon and its space before the title, in the icon's group.
+local add = require("nimblevim.ui.icons").get("ui.new_file")
+local titled_frame = frame.open({ width = 56, title = "Add file", icon = "ui.new_file", backdrop = false })
+local head = vim.api.nvim_buf_get_lines(titled_frame.buf, 0, 1, false)[1]
+check("the title icon before the title", head == "  " .. add.glyph .. " Add file" .. (" "):rep(40), ("%q"):format(head))
+local icon_marks = vim.api.nvim_buf_get_extmarks(titled_frame.buf, -1, { 0, 2 }, { 0, 2 }, { details = true })
+check("in the icon's group", #icon_marks == 1 and icon_marks[1][4].hl_group == add.hl, vim.inspect(icon_marks))
+titled_frame:close()
 local function joins(fr)
   return vim.tbl_map(function(w)
     local c = vim.api.nvim_win_get_config(w)

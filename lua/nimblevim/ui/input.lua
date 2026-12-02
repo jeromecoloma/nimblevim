@@ -41,6 +41,7 @@ end
 
 -- Opens the input. opts:
 --   title       header text
+--   icon        a role (ui/icons.lua) before the title
 --   default     the text the field starts with; the cursor goes after it, in Insert mode
 --   hint        a muted line under the field ("End with / to add a folder")
 --   at          "cursor" (default): under the cursor's line; { row = r, col = c }: under screen row
@@ -89,6 +90,7 @@ function M.open(opts, on_confirm)
   local f = frame.open({
     width = opts.width or M.width,
     title = opts.title or "",
+    icon = opts.icon,
     field = true,
     -- The hint has a blank row under it, as drawn.
     body = opts.hint and { { { opts.hint, "NimbleKeyLabel" } }, "" } or nil,

@@ -22,19 +22,21 @@ function M.last()
 end
 
 -- The switcher: a small window at the bottom left of the editor window naming the open files
--- around the one just switched to, for a moment after [b or ]b.
+-- around the one just switched to, for a moment after [b or ]b. Its title and count sit in the top
+-- edge; each row has the file's type icon, its name, its folder and a dot when it is not saved.
 --
---   ┌──────────────────────────────────┐
---   │▎ app/Services/CartService.php    │   the current file, selected
---   │  routes/web.php                  │
---   │  app/Models/Product.php          │
---   └──────────────────────────────────┘
+--   ┌─ ▣ Buffers ───────────────── 1 of 3 ─┐
+--   │▎ ▣ CartService.php  app/Services   ● │   the current file, selected
+--   │  ▣ web.php  routes                   │
+--   │  ▣ Product.php  app/Models           │
+--   └──────────────────────────────────────┘
 M.switcher = {
   rows = 3, -- files shown at once
   width = 36, -- outer width, at least
   time = 750, -- ms it stays after the last switch
 }
 
+local icons = require("nimblevim.ui.icons")
 local shown -- the frame
 local timer
 local registered = false
@@ -56,7 +58,7 @@ local function colours()
   end)
 end
 
--- A buffer's folder (relative to the working folder, with its "/") and name.
+-- A buffer's folder (relative to the working folder) and name.
 local function label(buf)
   local name = vim.api.nvim_buf_get_name(buf)
   if name == "" then
@@ -64,7 +66,20 @@ local function label(buf)
   end
   local path = vim.fn.fnamemodify(name, ":~:.")
   local folder = vim.fs.dirname(path)
-  return (folder == "." or folder == "") and "" or folder .. "/", vim.fs.basename(path)
+  return (folder == "." or folder == "") and "" or folder, vim.fs.basename(path)
+end
+
+-- The top edge: "─ <icon> Buffers ───── 1 of 3 ─", as a border title over the whole edge.
+local function top_edge(width, count)
+  local icon = icons.chunk("ui.buffers")
+  local left = { { "─ ", "NimbleFrameBorder" }, icon, { "Buffers", "NimbleFrameTitle" }, { " " } }
+  local right = { { " " }, { count, "NimbleFrameCount" }, { " ─", "NimbleFrameBorder" } }
+  local used = 0
+  for _, c in ipairs(vim.list_extend(vim.list_extend({}, left), right)) do
+    used = used + vim.api.nvim_strwidth(c[1])
+  end
+  local edge = vim.list_extend(left, { { ("─"):rep(math.max(0, width - 2 - used)), "NimbleFrameBorder" } })
+  return vim.list_extend(edge, right)
 end
 
 function M.hide()
@@ -100,28 +115,47 @@ function M.show(win)
   local first = math.floor((index - 1) / s.rows) * s.rows + 1
   first = math.max(1, math.min(first, #bufs - count + 1))
 
-  -- Up to half the window wide; a folder too long for that loses its start.
+  -- Up to half the window wide; a folder too long for that loses its start. Each row keeps room
+  -- for its icon and, at the right, the dot of a file not saved.
   local most = math.min(math.max(s.width, math.floor(vim.api.nvim_win_get_width(win) / 2)), vim.o.columns)
   local room = most - 2 - 2 * frame.pad
-  local body, selected, need = {}, 1, 0
+  local dot = icons.chunk("mark.modified")
+  local rows, need = {}, 0
   for i = first, first + count - 1 do
     local folder, name = label(bufs[i])
-    local fits = math.max(0, room - vim.api.nvim_strwidth(name))
+    local fits = math.max(0, room - 2 - vim.api.nvim_strwidth(name) - 2 - 3)
     if vim.api.nvim_strwidth(folder) > fits then
       folder = fits > 1 and "…" .. vim.fn.strcharpart(folder, vim.fn.strchars(folder) - fits + 1) or ""
     end
-    need = math.max(need, vim.api.nvim_strwidth(folder .. name))
-    body[#body + 1] = { { folder, i == index and "NimbleSwitcherDirCurrent" or "NimbleSwitcherDir" }, { name } }
-    if i == index then
-      selected = #body
+    local row = {
+      icons.chunk(icons.file(name)),
+      { name },
+      { folder ~= "" and "  " or "" },
+      { folder, i == index and "NimbleSwitcherDirCurrent" or "NimbleSwitcherDir" },
+    }
+    local width = 0
+    for _, c in ipairs(row) do
+      width = width + vim.api.nvim_strwidth(c[1])
     end
+    rows[#rows + 1] = { row = row, width = width, modified = vim.bo[bufs[i]].modified }
+    need = math.max(need, width + 3)
   end
+  local width = math.max(s.width, math.min(need + 2 + 2 * frame.pad, most))
+  local inner = width - 2 - 2 * frame.pad
+  local body = {}
+  for _, r in ipairs(rows) do
+    if r.modified then
+      vim.list_extend(r.row, { { (" "):rep(math.max(1, inner - r.width - 1)) }, { dot[1]:sub(1, -2), dot[2] } })
+    end
+    body[#body + 1] = r.row
+  end
+  local selected = index - first + 1
 
   -- The window's last row stays free under the frame.
   local info = vim.fn.getwininfo(win)[1]
   local last = info.winrow - 1 + info.winbar + info.height - 1
   shown = frame.open({
-    width = math.max(s.width, math.min(need + 2 + 2 * frame.pad, most)),
+    width = width,
     body = body,
     body_height = count,
     at = { top = math.max(0, last - count - 2), left = info.wincol - 1 },
@@ -129,6 +163,10 @@ function M.show(win)
     backdrop = false,
     focusable = false,
     filetype = "nimbleswitcher",
+  })
+  vim.api.nvim_win_set_config(shown.win, {
+    title = top_edge(width, ("%d of %d"):format(index, #bufs)),
+    title_pos = "left",
   })
   require("nimblevim.ui.mark").set(shown.buf, shown.layout.body.row - shown.layout.inner.row + selected - 1)
 

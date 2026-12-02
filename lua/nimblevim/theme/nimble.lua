@@ -231,12 +231,9 @@ function M.groups(p)
     NimbleListMeta = { fg = p.muted },
     NimbleHere = { fg = p.leaf },
     NimbleHereName = { fg = p.fg_bright, bold = true },
-    NimbleHereLine = { bg = p.band },
+    NimbleHereLine = { bg = p.selection },
     NimbleOutlineName = { fg = p.fg },
     NimbleOutlineType = { fg = p.type },
-    NimbleOutlineFunction = { fg = p.func },
-    NimbleOutlineProperty = { fg = p.property },
-    NimbleOutlineConstant = { fg = p.constant },
 
     -- The Nimble panel; panel/ui.lua links each one under another scheme.
     NimblePanelNormal = { fg = p.fg, bg = p.bg },
@@ -527,9 +524,6 @@ M.links = {
   NimbleHereLine = "CursorLine",
   NimbleOutlineName = "Normal",
   NimbleOutlineType = "Type",
-  NimbleOutlineFunction = "Function",
-  NimbleOutlineProperty = "Identifier",
-  NimbleOutlineConstant = "Constant",
   NimbleTerm = "NormalFloat",
   NimbleIconMuted = "Comment",
   NimbleIconBright = "Title",
