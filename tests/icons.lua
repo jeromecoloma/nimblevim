@@ -307,3 +307,13 @@ check(
   chunk[1] == icons.get("git.branch").glyph .. " " and chunk[2] == "NimbleIconMuted"
 )
 check("from a role too", icons.chunk(icons.file("a.lua"))[2] == "NimbleIconBlue")
+check(
+  "a filetype or a code block's language gives its file type",
+  name(icons.filetype("sh")) == "file.shell"
+    and name(icons.filetype("css")) == "file.css"
+    and name(icons.filetype("python")) == "file.python"
+    and name(icons.filetype("javascript")) == "file.js"
+    and name(icons.filetype("PHP")) == "file.php"
+    and name(icons.filetype("cobol")) == "file.text"
+    and name(icons.filetype(nil)) == "file.text"
+)

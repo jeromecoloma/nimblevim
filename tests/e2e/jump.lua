@@ -46,23 +46,32 @@ vim.api.nvim_create_autocmd("User", {
         lit[#lit + 1] = { m[2] + 1, m[3] }
       end
     end
-    seen[#seen + 1] = { bar = sidebar.text(), owner = sidebar.current(), dim = dim, lit = lit }
+    local icon = t.cell(vim.o.lines - 1, 2)
+    seen[#seen + 1] = { bar = sidebar.text(), owner = sidebar.current(), dim = dim, lit = lit, icon = icon }
   end,
 })
 
 vim.api.nvim_win_set_cursor(0, { 7, 32 })
 t.keys("Sin<Esc>")
 t.check("S asks with the bottom row", #seen > 0 and seen[1].owner == "jump", vim.inspect(seen[1]))
+local jump_icon = require("nimblevim.ui.icons").get("ui.jump")
+local J = jump_icon.glyph
 t.check(
-  "first saying where it goes",
-  seen[1].bar:match("^  Jump back +esc stay here  $") ~= nil and #seen[1].bar == vim.o.columns,
+  "first saying where it goes, after the jump icon",
+  seen[1].bar:match("^  " .. J .. " Jump back +esc stay here  $") ~= nil
+    and vim.api.nvim_strwidth(seen[1].bar) == vim.o.columns,
   seen[1].bar
+)
+t.check(
+  "the icon muted, in the third cell",
+  seen[1].icon and seen[1].icon.char == J and seen[1].icon.fg == t.hex("NimbleIconMuted"),
+  vim.inspect(seen[1].icon)
 )
 t.check("the window is dimmed from the start", seen[1].dim > 0, seen[1].dim)
 local last = seen[#seen]
 t.check(
   "then the pair, the matches and the labels of the nearest",
-  last.bar:match("^  Jump back  in +6 more matches    s f n jump there    esc stay here  $") ~= nil,
+  last.bar:match("^  " .. J .. " Jump back  in +6 more matches    s f n jump there    esc stay here  $") ~= nil,
   last.bar
 )
 table.sort(last.lit, function(a, b)
@@ -91,7 +100,7 @@ seen = {}
 t.keys("sfo<Esc>")
 t.check(
   "s says Jump, and one match",
-  seen[#seen].bar:match("^  Jump  fo +1 more match    s jump there    esc stay here  $") ~= nil,
+  seen[#seen].bar:match("^  " .. J .. " Jump  fo +1 more match    s jump there    esc stay here  $") ~= nil,
   seen[#seen].bar
 )
 t.keys("sfos")

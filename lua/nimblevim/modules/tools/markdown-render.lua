@@ -38,6 +38,122 @@ local function table_numbers(ctx)
   return marks
 end
 
+-- A code block's language after its file-type icon, the icon in the type's colour and the name
+-- muted, on the block's background: render-markdown gives both one colour, so this draws over its
+-- fence row.
+local function code_languages(ctx)
+  local icons = require("nimblevim.ui.icons")
+  local marks = {}
+  local query = vim.treesitter.query.parse(
+    "markdown",
+    "(fenced_code_block (fenced_code_block_delimiter) @delim . (info_string (language) @lang))"
+  )
+  local col
+  for id, node in query:iter_captures(ctx.root, ctx.buf) do
+    if query.captures[id] == "delim" then
+      col = select(2, node:start())
+    elseif col then
+      local row = node:start()
+      local lang = vim.treesitter.get_node_text(node, ctx.buf)
+      local icon = icons.filetype(lang)
+      marks[#marks + 1] = {
+        conceal = true,
+        start_row = row,
+        start_col = col,
+        opts = {
+          virt_text = {
+            { icon.glyph .. " ", { icon.hl, "RenderMarkdownCode" } },
+            { lang, { "RenderMarkdownCodeInfo", "RenderMarkdownCode" } },
+          },
+          virt_text_pos = "overlay",
+          priority = 5000,
+        },
+      }
+    end
+  end
+  return marks
+end
+
+-- Every link gets the one link icon, whatever its address: render-markdown's own address patterns
+-- each keep their pattern and take it.
+local function link_icons(icon)
+  local ok, settings = pcall(require, "render-markdown.settings")
+  local custom = {}
+  for name, item in pairs(ok and settings.link and settings.link.default.custom or {}) do
+    custom[name] = vim.tbl_extend("force", item, { icon = icon })
+  end
+  return custom
+end
+
+local function opts()
+  local icons = require("nimblevim.ui.icons")
+  local function icon(name)
+    return icons.get(name).glyph
+  end
+  local link = icon("markdown.link") .. " "
+  return {
+    -- The fence rows keep the block's background, the opening one with the language's icon and
+    -- name (code_languages).
+    code = {
+      sign = false,
+      width = "block",
+      right_pad = 1,
+      border = "thick",
+      language_icon = false,
+      highlight_language = "RenderMarkdownCodeInfo",
+    },
+    -- The marker becomes its level's icon in the level's colour, the text after it in that colour
+    -- too, with no background. Levels 4 to 6 have no icon and keep their marker.
+    heading = {
+      sign = false,
+      position = "inline",
+      icons = {
+        icon("markdown.heading_1") .. " ",
+        icon("markdown.heading_2") .. " ",
+        icon("markdown.heading_3") .. " ",
+        "#### ",
+        "##### ",
+        "###### ",
+      },
+      foregrounds = {
+        icons.get("markdown.heading_1").hl,
+        icons.get("markdown.heading_2").hl,
+        icons.get("markdown.heading_3").hl,
+        "RenderMarkdownH4",
+        "RenderMarkdownH5",
+        "RenderMarkdownH6",
+      },
+      backgrounds = {},
+    },
+    bullet = {
+      icons = { icon("markdown.bullet"), icon("markdown.bullet_2") },
+      highlight = icons.get("markdown.bullet").hl,
+    },
+    -- A task is a checkbox in place of its bullet: done in leaf green, open muted.
+    checkbox = {
+      right_pad = 0,
+      unchecked = { icon = icon("mark.off") .. " ", highlight = icons.get("mark.off").hl },
+      checked = { icon = icon("mark.on") .. " ", highlight = icons.get("mark.on").hl },
+    },
+    quote = { icon = icon("markdown.quote"), highlight = icons.get("markdown.quote").hl },
+    link = {
+      hyperlink = link,
+      highlight = icons.get("markdown.link").hl,
+      custom = link_icons(link),
+    },
+    -- The table's top and bottom lines go between the rows, not over the blank lines.
+    pipe_table = { border_virtual = true },
+    custom_handlers = {
+      markdown = {
+        extends = true,
+        parse = function(ctx)
+          return vim.list_extend(table_numbers(ctx), code_languages(ctx))
+        end,
+      },
+    },
+  }
+end
+
 return {
   id = "tools.markdown-render",
   name = "Markdown rendering",
@@ -51,27 +167,7 @@ return {
         "MeanderingProgrammer/render-markdown.nvim",
         ft = "markdown",
         cmd = "RenderMarkdown",
-        opts = {
-          -- The fence rows keep the block's background, the opening one with the language's name.
-          code = {
-            sign = false,
-            width = "block",
-            right_pad = 1,
-            border = "thick",
-            language_icon = false,
-            highlight_language = "RenderMarkdownCodeInfo",
-          },
-          -- The marker stays, in its level's colour (RenderMarkdownH1..6), with no background.
-          heading = {
-            sign = false,
-            icons = { "# ", "## ", "### ", "#### ", "##### ", "###### " },
-            backgrounds = {},
-          },
-          -- The table's top and bottom lines go between the rows, not over the blank lines.
-          pipe_table = { border_virtual = true },
-          checkbox = { enabled = false },
-          custom_handlers = { markdown = { extends = true, parse = table_numbers } },
-        },
+        opts = opts,
         config = function(_, opts)
           require("render-markdown").setup(opts)
           attach_open()

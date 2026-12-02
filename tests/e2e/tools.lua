@@ -579,6 +579,14 @@ checks["tools.markdown-render"] = function(p)
     "| Tea    | Price |",
     "| ------ | ----- |",
     "| Sencha | £4.50 |",
+    "",
+    "- [ ] tea",
+    "- [x] cake",
+    "- scone",
+    "",
+    "> quoted",
+    "",
+    "See [docs](https://example.com).",
   }))
   local ns = vim.api.nvim_create_namespace("render-markdown.nvim")
   t.check(
@@ -600,9 +608,10 @@ checks["tools.markdown-render"] = function(p)
       return #vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}) > 0
     end)
   )
-  -- As drawn: the heading marker kept in its level's colour with no background, the code block's
-  -- language name muted on the fence row, the table's lines between its rows and its numbers in
-  -- the number colour.
+  -- As drawn: the heading marker as its level's icon in the level's colour with no background, the
+  -- code block's language after its file-type icon on the fence row, the table's lines between its
+  -- rows and its numbers in the number colour, checkboxes, bullets, the quote mark and the link
+  -- icon from ui/icons.lua.
   vim.api.nvim_win_set_cursor(0, { 3, 0 })
   -- CursorMoved does not come by itself in a headless test.
   vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
@@ -627,11 +636,19 @@ checks["tools.markdown-render"] = function(p)
       return c[1]
     end, chunks or {}))
   end
+  local icons = require("nimblevim.ui.icons")
+  local function icon_at(row, name)
+    local role = icons.get(name)
+    return find(function(r, _, d)
+      return r == row
+        and d.virt_text
+        and vim.startswith(text(d.virt_text), role.glyph)
+        and has(d.virt_text[1], role.hl)
+    end)
+  end
   t.check(
-    p .. "the heading keeps its marker in its colour",
-    find(function(row, _, d)
-      return row == 0 and text(d.virt_text) == "# " and has(d.virt_text[1], "RenderMarkdownH1")
-    end),
+    p .. "the heading's marker is its level's icon in its colour",
+    icon_at(0, "markdown.heading_1"),
     vim.inspect(marks)
   )
   t.check(
@@ -641,11 +658,20 @@ checks["tools.markdown-render"] = function(p)
     end)
   )
   t.check(
-    p .. "the code block names its language, muted",
+    p .. "the code block names its language, muted, after its file-type icon",
     find(function(row, _, d)
-      return row == 4 and text(d.virt_text):find("^lua") and has(d.virt_text[1], "RenderMarkdownCodeInfo")
+      local chunks = d.virt_text or {}
+      return row == 4
+        and text(chunks) == icons.filetype("lua").glyph .. " lua"
+        and has(chunks[1], icons.filetype("lua").hl)
+        and has(chunks[2], "RenderMarkdownCodeInfo")
     end)
   )
+  t.check(p .. "an open task is the open checkbox", icon_at(12, "mark.off"))
+  t.check(p .. "a done task is the done checkbox", icon_at(13, "mark.on"))
+  t.check(p .. "a list item has the bullet", icon_at(14, "markdown.bullet"))
+  t.check(p .. "a quote has the quote mark", icon_at(16, "markdown.quote"))
+  t.check(p .. "a link has the link icon", icon_at(18, "markdown.link"))
   t.check(
     p .. "the table's top line is a row of its own",
     find(function(row, _, d)

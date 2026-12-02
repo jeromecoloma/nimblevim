@@ -11,13 +11,16 @@ local function dismiss()
   return "<C-]>"
 end
 
--- The key row on the last screen line while a suggestion shows (ui/sidebar.lua). copilot.vim has no
--- event for it, so each redraw looks for its suggestion's extmark (id 1 in its namespace) in the
--- current buffer; copilot.vim takes it away on leaving insert mode.
+-- The key row on the last screen line while a suggestion shows (ui/sidebar.lua), its title after
+-- the Copilot icon. copilot.vim has no event for it, so each redraw looks for its suggestion's
+-- extmark (id 1 in its namespace) in the current buffer; copilot.vim takes it away on leaving
+-- insert mode.
 local ROW = {
   title = "Copilot suggestion",
   title_hl = "NimbleKeyLabel",
+  icon = "ui.copilot",
   hl = "Normal",
+  pad = 2,
   keys = {
     { "<C-e>", "accept" },
     { "<C-]>", "dismiss" },

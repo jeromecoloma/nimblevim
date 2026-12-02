@@ -118,6 +118,22 @@ check("nothing fits: blank", keyrow.line(items, 3) == "   ")
 local chunks = keyrow.chunks(items, 40, { fill = "NimbleKeyRow" })
 check("chunks give spaces the fill group", chunks[2][2] == "NimbleKeyLabel" and chunks[3][2] == "NimbleKeyRow")
 check("a narrower gap", keyrow.width(items, { gap = 2 }) == keyrow.width(items) - 4)
+local icons = require("nimblevim.ui.icons")
+local jump = icons.get("ui.jump")
+local iconed = { { "Jump back", " in", icon = "ui.jump", key_hl = "NimbleKeyLabel" }, { "esc", "stay", right = true } }
+check("an icon and its space count two cells", keyrow.width(iconed) == 2 + #"Jump back  in" + 4 + #"esc stay")
+local iline, ihls = keyrow.line(iconed, 40, { pad = 2 })
+check(
+  "the icon comes first, after the padding",
+  iline:find("  " .. jump.glyph .. " Jump back  in", 1, true) == 1,
+  iline
+)
+check(
+  "in its own colour",
+  ihls[1][3] == jump.hl and iline:sub(ihls[1][1] + 1, ihls[1][2]) == jump.glyph .. " ",
+  vim.inspect(ihls)
+)
+check("a text item takes one too", keyrow.line({ { text = "T", icon = jump } }) == jump.glyph .. " T")
 
 -- A frame on screen.
 vim.o.columns, vim.o.lines = 150, 42
@@ -144,6 +160,21 @@ check("the key row", lines[30]:find("^  enter open") ~= nil and vim.api.nvim_str
 local marks = vim.api.nvim_buf_get_extmarks(f.buf, -1, { 5, 0 }, { 5, -1 }, { details = true })
 check("chunk highlights land on the text", #marks == 1 and marks[1][3] == 2 and marks[1][4].hl_group == "NimbleMatch")
 check("a backdrop under it", f.backdrop and vim.api.nvim_win_get_config(f.backdrop).zindex == 49)
+f.opts.icon = "git.diff"
+f:render()
+local diff = icons.get("git.diff")
+local head = vim.api.nvim_buf_get_lines(f.buf, 0, 1, false)[1]
+check("an icon before the title", vim.startswith(head, "  " .. diff.glyph .. " Find files"), head)
+check("the count stays right-aligned", vim.api.nvim_strwidth(head) == 118 and head:sub(-7) == "5 of 20", head)
+local imarks = vim.api.nvim_buf_get_extmarks(f.buf, -1, { 0, 2 }, { 0, 2 }, { details = true })
+check("the icon in its colour", #imarks == 1 and imarks[1][4].hl_group == diff.hl, vim.inspect(imarks))
+check(
+  "a fitted frame makes room for it",
+  frame.layout({ title = "Change 1 of 2", icon = "git.diff" }, screen).outer.width
+    == frame.layout({ title = "Change 1 of 2" }, screen).outer.width + 2
+)
+f.opts.icon = nil
+f:render()
 check("the backdrop blends", vim.wo[f.backdrop].winblend == frame.blend)
 vim.cmd.colorscheme("nimble")
 local function bg(name)
@@ -275,6 +306,13 @@ check("a one-row float on the last row", scfg and scfg.row == 41 and scfg.height
 check("not focusable", scfg and scfg.focusable == false)
 check("title, keys and the right group", sidebar.text():find("^   File tree    enter open") ~= nil, sidebar.text())
 check("as wide as the screen", vim.api.nvim_strwidth(sidebar.text()) == 100)
+sidebar.show("copilot", { title = "Copilot suggestion", icon = "ui.copilot", keys = {}, pad = 2 })
+check(
+  "a title with its icon",
+  vim.startswith(sidebar.text(), "  " .. icons.get("ui.copilot").glyph .. " Copilot suggestion"),
+  sidebar.text()
+)
+sidebar.hide("copilot")
 check("the row's own group", vim.wo[sw].winhighlight:find("Normal:NimbleKeyRow", 1, true))
 local before = vim.api.nvim_win_get_height(0)
 sidebar.show("multi", { title = "Multi-cursor", keys = {} })

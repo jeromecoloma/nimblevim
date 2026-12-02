@@ -132,6 +132,7 @@ end
 --   body_width      content width of the body when width is left out (without padding)
 --   body_height     body rows when height is left out (default 0)
 --   title, count    strings; either makes the header row
+--   icon            a role or role name (ui/icons.lua) shown before the title, with one space
 --   field           true: a one-row field under the header, inset pad cells each side
 --   keys            key row items (see ui/keyrow.lua); makes the rule and key row
 --   side            cells (or a fraction of the inner width) kept at the right for the whole inner
@@ -154,6 +155,7 @@ function M.layout(opts, screen)
   local bw, bh = border.left + border.right, border.top + border.bottom
   local margin = opts.margin or 1
   local header = opts.title ~= nil or opts.count ~= nil
+  local icon = opts.icon and 2 or 0
   local footer = opts.keys ~= nil
 
   local max_w = math.max(1, screen.columns - 2 * margin)
@@ -161,7 +163,8 @@ function M.layout(opts, screen)
   if not w then
     local need = opts.body_width or 0
     if header then
-      need = math.max(need, vim.api.nvim_strwidth(opts.title or "") + vim.api.nvim_strwidth(opts.count or "") + 3)
+      local title = icon + vim.api.nvim_strwidth(opts.title or "")
+      need = math.max(need, title + vim.api.nvim_strwidth(opts.count or "") + 3)
     end
     if footer then
       need = math.max(need, keyrow.width(opts.keys))
@@ -292,10 +295,13 @@ function Frame:render()
     local inner = l.header.width - 2 * l.pad
     local cnt = trunc(self.opts.count or "", inner)
     local cw = vim.api.nvim_strwidth(cnt)
-    local title = trunc(self.opts.title or "", math.max(0, inner - cw - (cw > 0 and 1 or 0)))
-    local gap = inner - vim.api.nvim_strwidth(title) - cw
+    local icon = self.opts.icon and require("nimblevim.ui.icons").chunk(self.opts.icon) or { "" }
+    local iw = vim.api.nvim_strwidth(icon[1])
+    local title = trunc(self.opts.title or "", math.max(0, inner - iw - cw - (cw > 0 and 1 or 0)))
+    local gap = inner - iw - vim.api.nvim_strwidth(title) - cw
     put(l.header.row, {
       { pad },
+      icon,
       { title, self.opts.title_hl or "NimbleFrameTitle" },
       { string.rep(" ", gap) },
       { cnt, "NimbleFrameCount" },

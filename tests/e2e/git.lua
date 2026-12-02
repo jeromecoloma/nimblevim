@@ -120,7 +120,19 @@ t.check(
   float_text()
 )
 local pwin, plines = preview()
-t.check("the preview's header", plines[1]:match("^  Change 1 of 1%s+line 4$") ~= nil, plines[1])
+local diff_icon = require("nimblevim.ui.icons").get("git.diff")
+t.check(
+  "the preview's header: the diff icon, the change and its lines",
+  vim.startswith(plines[1], "  " .. diff_icon.glyph .. " Change 1 of 1")
+    and plines[1]:match("Change 1 of 1%s+line 4$") ~= nil,
+  plines[1]
+)
+local icon_cell = t.cell(vim.api.nvim_win_get_position(pwin)[1] + 1, vim.api.nvim_win_get_position(pwin)[2] + 3)
+t.check(
+  "the icon in the muted colour",
+  icon_cell.char == diff_icon.glyph and icon_cell.fg == t.hex("NimbleIconMuted"),
+  vim.inspect(icon_cell)
+)
 t.check("then a blank row and the lines", plines[2] == "" and plines[3] == "  - four" and plines[4] == "  + FOUR")
 t.check("the removed line on the delete tint", line_hl(pwin, 2) == "NimbleHunkDelete", line_hl(pwin, 2))
 t.check("the added line on the add tint", line_hl(pwin, 3) == "NimbleHunkAdd", line_hl(pwin, 3))
@@ -132,9 +144,11 @@ t.check(
     and t.hex("NimbleHunkAdd") == "#8fd694"
 )
 t.check(
-  "a rule and the keys at the bottom",
-  plines[5]:gsub("─", "") == "" and plines[6]:match("^  %]h next change    %[h previous%s+gb blame this line  $"),
-  plines[6]
+  "a blank row, then a rule and the keys at the bottom",
+  plines[5] == ""
+    and plines[6]:gsub("─", "") == ""
+    and plines[7]:match("^  %]h next change    %[h previous%s+gb blame this line  $"),
+  plines[7]
 )
 local pcfg = vim.api.nvim_win_get_config(pwin)
 local crow = vim.fn.screenpos(main, 4, 1)
@@ -208,12 +222,15 @@ t.check(
 vim.api.nvim_buf_set_lines(buf, 5, 6, false, { "six" })
 close_floats()
 
--- Who changed the cursor's line, after it, in muted italics, while the change preview is open.
+-- Who changed the cursor's line, after it behind the commit icon, in muted italics, while the
+-- change preview is open.
 local function blame()
   for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })) do
     local vt = m[4].virt_text
     if vt and m[4].virt_text_pos == "eol" and vt[1][2] == "GitSignsCurrentLineBlame" then
-      return m[2] + 1, vt[1][1]
+      return m[2] + 1, table.concat(vim.tbl_map(function(c)
+        return c[1]
+      end, vt)), vt
     end
   end
 end
@@ -231,9 +248,18 @@ t.check(
   "with the preview open, an uncommitted line says so",
   t.wait(5000, function()
     local row, text = blame()
-    return preview() ~= nil and row == 4 and text == "    you, not committed yet"
+    return preview() ~= nil
+      and row == 4
+      and text == "    " .. require("nimblevim.ui.icons").get("git.commit").glyph .. " you, not committed yet"
   end),
   vim.inspect({ blame() })
+)
+local _, _, chunks = blame()
+t.check(
+  "the commit icon muted, upright, the text in the blame colour",
+  chunks and chunks[2][2] == "NimbleIconMuted" and chunks[3][2] == "GitSignsCurrentLineBlame"
+    and not vim.api.nvim_get_hl(0, { name = "NimbleIconMuted", link = false }).italic,
+  vim.inspect(chunks)
 )
 t.check(
   "in muted italics",

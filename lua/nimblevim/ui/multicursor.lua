@@ -9,9 +9,9 @@ local M = {}
 
 local frame = require("nimblevim.ui.frame")
 
-M.width = 38
+M.width = 39
 -- Distance from the screen's right edge; the panel is centred top to bottom.
-M.right = 4
+M.right = 3
 M.key_width = 6
 
 local function rows(...)
@@ -110,8 +110,10 @@ M.modes = {
   },
 }
 
--- The panel's body lines for a mode.
+-- The panel's body lines for a mode: each section's heading after its icon (KIT.md "Heading
+-- icons"; a heading with none keeps the place), and its rows under the heading's text.
 function M.body(mode)
+  local icons = require("nimblevim.ui.icons")
   local spec = M.modes[mode]
   local width = M.key_width
   for _, section in ipairs(spec.sections) do
@@ -124,10 +126,11 @@ function M.body(mode)
     if i > 1 then
       lines[#lines + 1] = ""
     end
-    lines[#lines + 1] = { { section[1], "NimbleFrameText" } }
+    local icon = icons.heading(section[1])
+    lines[#lines + 1] = { icon and icons.chunk(icon) or { "  " }, { section[1], "NimbleFrameTitle" } }
     for _, row in ipairs(section[2]) do
       local pad = string.rep(" ", width - vim.api.nvim_strwidth(row[1]) + 2)
-      lines[#lines + 1] = { { row[1], "NimbleKey" }, { pad }, { row[2], "NimbleKeyLabel" } }
+      lines[#lines + 1] = { { "  " }, { row[1], "NimbleKey" }, { pad }, { row[2], "NimbleKeyLabel" } }
     end
   end
   return lines
@@ -208,9 +211,19 @@ end
 local function open(mode, n)
   close()
   local body = M.body(mode)
+  -- Wider than M.width when a row needs it.
+  local widest = 0
+  for _, line in ipairs(body) do
+    local w = 0
+    for _, chunk in ipairs(type(line) == "table" and line or {}) do
+      w = w + vim.api.nvim_strwidth(chunk[1])
+    end
+    widest = math.max(widest, w)
+  end
   panel = frame.open({
-    width = M.width,
+    width = math.max(M.width, widest + 2 * frame.pad + 2),
     body_height = #body,
+    icon = "ui.multi_cursor",
     title = M.modes[mode].title,
     count = M.count_text(mode, n),
     body = body,

@@ -6,8 +6,9 @@ local function gitsigns(fn, ...)
 end
 
 -- The change preview: the change under the cursor in a window under its line, "Change 1 of 2"
--- and its lines at the top, the removed and added lines without the indent they share, and the
--- keys under a rule. ]h and [h move it along while it is open; gp again goes into it.
+-- with its icon and its lines at the top, the removed and added lines without the indent they
+-- share, a blank row, and the keys under a rule. ]h and [h move it along while it is open; gp
+-- again goes into it.
 local SLACK = 2
 local KEYS = { { "]h", "next change" }, { "[h", "previous" }, { "gb", "blame this line", right = true } }
 local ns = vim.api.nvim_create_namespace("nimblevim.git.preview")
@@ -72,9 +73,10 @@ local nav
 
 local blame_ns = vim.api.nvim_create_namespace("nimblevim.git.blame")
 
--- While the preview f is open, who last changed the cursor's line, after it. gitsigns works that
--- out once the cursor rests and draws nothing itself: b:gitsigns_blame_line_dict is set for the
--- cursor's line and cleared when the cursor moves, b:gitsigns_blame_line is the text.
+-- While the preview f is open, who last changed the cursor's line, after it behind the commit
+-- icon. gitsigns works that out once the cursor rests and draws nothing itself:
+-- b:gitsigns_blame_line_dict is set for the cursor's line and cleared when the cursor moves,
+-- b:gitsigns_blame_line is the text.
 local function show_blame(buf, win, f)
   local row = vim.api.nvim_win_get_cursor(win)[1] - 1
   local tries = 0
@@ -89,8 +91,13 @@ local function show_blame(buf, win, f)
       end
       return
     end
+    local lead, text = vim.b[buf].gitsigns_blame_line:match("^(%s*)(.*)$")
     vim.api.nvim_buf_set_extmark(buf, blame_ns, row, 0, {
-      virt_text = { { vim.b[buf].gitsigns_blame_line, "GitSignsCurrentLineBlame" } },
+      virt_text = {
+        { lead, "GitSignsCurrentLineBlame" },
+        require("nimblevim.ui.icons").chunk("git.commit"),
+        { text, "GitSignsCurrentLineBlame" },
+      },
       virt_text_pos = "eol",
       hl_mode = "combine",
     })
@@ -142,12 +149,14 @@ local function preview()
       })
     end
   end
+  local title = ("Change %d of %d"):format(index, #hunks)
   f = lsp.open_popup("git", col, {
-    title = ("Change %d of %d"):format(index, #hunks),
+    icon = require("nimblevim.ui.icons").heading(title),
+    title = title,
     count = range(h),
     body = lines,
     body_width = width + SLACK,
-    body_height = #lines,
+    body_height = #lines + 1,
     keys = KEYS,
     on_resize = paint,
   })

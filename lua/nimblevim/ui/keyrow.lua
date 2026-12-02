@@ -3,7 +3,8 @@
 -- not fit are dropped, the left group from its end first, then the right group.
 --
 -- An item is { key, label } or { text = "File tree", hl = "NimbleKeyTitle" }, with optional
--- right = true (right group) and keep = true (dropped last). A key written as a mapping ("<C-v>",
+-- right = true (right group), keep = true (dropped last) and icon (a role or role name of
+-- ui/icons.lua, shown before it). A key written as a mapping ("<C-v>",
 -- "<CR>", "<leader>rl") is shown as the panel names it ("Ctrl-v", "enter", "space rl").
 local M = {}
 
@@ -15,15 +16,21 @@ end
 
 -- The item as chunks and their width.
 local function parts(item, opts)
+  local out, w = {}, 0
+  if item.icon then
+    out[1] = require("nimblevim.ui.icons").chunk(item.icon)
+    w = width(out[1][1])
+  end
   if item.text then
-    return { { item.text, item.hl or opts.label_hl } }, width(item.text)
+    out[#out + 1] = { item.text, item.hl or opts.label_hl }
+    return out, w + width(item.text)
   end
   local key, label = item[1] or "", item[2] or ""
   if key:find("<", 1, true) then
     key = require("nimblevim.panel.ui").label(key)
   end
-  local out = { { key, item.key_hl or opts.key_hl } }
-  local w = width(key)
+  out[#out + 1] = { key, item.key_hl or opts.key_hl }
+  w = w + width(key)
   if label ~= "" then
     out[#out + 1] = { " " .. label, item.label_hl or opts.label_hl }
     w = w + 1 + width(label)
