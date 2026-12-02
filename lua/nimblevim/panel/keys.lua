@@ -1,6 +1,7 @@
 -- The Keys tab: every active key in the key registry, under its owner; "a" shows the inactive ones
 -- too, marked.
 local keys = require("nimblevim.keys")
+local icons = require("nimblevim.ui.icons")
 local modules = require("nimblevim.modules")
 local ui = require("nimblevim.panel.ui")
 
@@ -193,7 +194,7 @@ local STATUS_HL = {
   ["on after restart"] = "NimblePanelPending",
 }
 
-local LABEL_W = 13
+local LABEL_W = 12
 
 -- The tag at the right of a row: its modes unless only normal, and its status.
 local function tag(r)
@@ -235,10 +236,12 @@ function M.render(ctx)
       if owner == "core" then
         summary = summary .. ", always on"
       end
-      ui.section(lines, owner_name(owner), s ~= "on" and s or summary, ctx.width)
+      local mod = modules.get(owner)
+      ui.section(lines, owner_name(owner), s ~= "on" and s or summary, ctx.width, mod and icons.heading(mod.group))
     end
     local dim = not r.active
     lines[#lines + 1] = {
+      { ui.INDENT },
       { label_cell(r.label), dim and "NimblePanelOff" or "NimblePanelKey" },
       { r.desc, dim and "NimblePanelOff" or nil },
       right = { { tag(r), STATUS_HL[r.status] or "NimblePanelDim", r.status == "" and "NimblePanelSelPlain" or nil } },
@@ -263,7 +266,7 @@ local WORKS = {
   ["on after restart"] = "after a restart",
 }
 
-local DETAIL_W = 10
+local DETAIL_W = 14
 
 -- The details of a key: what it does, its modes, where it comes from, whether it works.
 function M.details(_, item)
@@ -287,8 +290,7 @@ function M.details(_, item)
   local from = { { owner_name(r.owner) } }
   if r.owner ~= "core" and r.owner ~= "user" then
     local on = vim.startswith(s, "on")
-    local hl = on and "NimblePanelOn" or "NimblePanelDim"
-    vim.list_extend(from, { { "  " .. (on and ui.ON or ui.OFF) .. " ", hl }, { s, hl } })
+    vim.list_extend(from, { { "  " }, ui.check(on), { s, on and "NimblePanelOn" or "NimblePanelDim" } })
   end
   lines[#lines + 1] = ui.field("From", DETAIL_W, from)
   local works = WORKS[r.status]
@@ -306,7 +308,7 @@ function M.details(_, item)
     lines[#lines + 1] = ""
     lines[#lines + 1] = ui.title("More from " .. owner_name(r.owner), #others)
     for _, o in ipairs(others) do
-      lines[#lines + 1] = { { ui.pad(o.label, DETAIL_W), "NimblePanelKey" }, { o.desc } }
+      lines[#lines + 1] = { { ui.INDENT }, { ui.pad(o.label, DETAIL_W), "NimblePanelKey" }, { o.desc } }
     end
   end
   return lines
@@ -319,7 +321,7 @@ end
 M.list_width = 80
 M.list_min = 60
 M.placeholder = "type a key or what it does"
-M.more = "↓ more"
+M.more = "more"
 
 M.keys = {
   ["<CR>"] = {

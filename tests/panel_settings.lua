@@ -51,6 +51,10 @@ local restart = require("nimblevim.panel.restart")
 local settings = require("nimblevim.panel.settings")
 local modules = require("nimblevim.modules")
 local options = require("nimblevim.config.options")
+local icons = require("nimblevim.ui.icons")
+local ICON = "[\192-\255][\128-\191]*"
+local CHOSEN, NOT_CHOSEN = icons.get("mark.chosen").glyph, icons.get("mark.not_chosen").glyph
+local OPEN = icons.get("chevron.open").glyph
 
 local function lines()
   return panel.lines()
@@ -65,9 +69,17 @@ local function find(text)
     end
   end
 end
+-- A group heading: its muted icon, then the title.
+local function heading(title)
+  for i, line in ipairs(lines()) do
+    if line:match("^  " .. ICON .. " " .. vim.pesc(title)) then
+      return i, line
+    end
+  end
+end
 local function row(label)
   for i, line in ipairs(lines()) do
-    if line:match("^   " .. vim.pesc(label) .. "  ") then
+    if line:match("^    " .. vim.pesc(label) .. "  ") then
       return i, line
     end
   end
@@ -81,7 +93,8 @@ end
 -- The value at the right of a row, and the details of a row.
 local function value(label)
   local _, line = row(label)
-  return line and line:match("^   " .. vim.pesc(label) .. "%s+(.-)$")
+  local v = line and line:match("^    " .. vim.pesc(label) .. "%s+(.-)$")
+  return v and (v:gsub("^" .. ICON .. " ", ""))
 end
 local function details(label)
   on_row(label)
@@ -110,11 +123,11 @@ end
 
 panel.open("settings")
 check("open('settings') shows Settings", panel.info().tab == "settings")
-check("Core options come first", lines()[1] == "   CORE OPTIONS", lines()[1])
+check("Core options come first", lines()[1]:match("^  " .. ICON .. " CORE OPTIONS$") ~= nil, lines()[1])
 local _, indent = row("Indent width")
 check(
   "a row has the label, and the value at the right",
-  indent and indent:match("^   Indent width%s+2$") ~= nil,
+  indent and indent:match("^    Indent width%s+2$") ~= nil,
   indent
 )
 check(
@@ -128,28 +141,38 @@ check(
   d:find("^Indent width\n" .. vim.pesc(options.settings.indent_width.desc)),
   d
 )
-check("the choices, the one in use marked", d:find("● 2%s+in use · the default") and d:find("○ 4"), d)
 check(
-  "a choice's note starts a cell after its 14-cell name",
-  d:find("● 2" .. string.rep(" ", 14) .. "in use", 1, true),
+  "the choices, the one in use marked",
+  d:find(vim.pesc(CHOSEN) .. " 2%s+in use · the default") and d:find(NOT_CHOSEN .. " 4", 1, true),
+  d
+)
+check(
+  "a choice's note starts after its 14-cell name",
+  d:find(CHOSEN .. " 2" .. string.rep(" ", 13) .. "in use", 1, true),
   d
 )
 check("when a change takes effect", effect("Indent width") == "at once", d)
 check("where it is saved", d:find("Saved in      nimble.json, under settings.core.indent_width", 1, true), d)
 check("one line per setting", lines()[4] == "", lines()[4])
 local order = vim.tbl_map(function(name)
-  return (find("   " .. name:upper()))
+  return (heading(name:upper()))
 end, { "Core options", "Formatting", "PHP / Laravel / Blade", "Kinds fixture", "Off by default" })
 check("groups in the Modules tab's order", vim.iter(order):all(function(i)
   return i ~= nil
 end) and vim.deep_equal(order, vim.fn.sort(vim.deepcopy(order), "n")), vim.inspect(order))
-check("modules without settings are left out", find("   FINDER") == nil)
+check("modules without settings are left out", heading("FINDER") == nil)
 check("PHP version row", value("PHP version") == "8.4", value("PHP version"))
 check("Format on save is off by default", value("Format on save") == "no", value("Format on save"))
+local _, format_line = row("Format on save")
+check(
+  "a yes/no value has its checkbox, empty for no",
+  format_line:find("  " .. icons.get("mark.off").glyph .. " no$") ~= nil,
+  format_line
+)
 check("no raw key names where there is a label", not body():find("php_version", 1, true), body())
 local _, depth = row("Depth")
 check("a setting without a label is named from its key", depth ~= nil, body())
-check("an off module is marked in its heading", find("   OFF BY DEFAULT  module is off") ~= nil, body())
+check("an off module is marked in its heading", heading("OFF BY DEFAULT  module is off") ~= nil, body())
 check("its rows say when they apply", effect("Size") == "when Off by default is switched on", effect("Size"))
 check("a setting without apply says a change needs a restart", effect("A flag") == "after a restart", effect("A flag"))
 on_row("Indent width")
@@ -164,7 +187,7 @@ check("space switches a yes/no", f:find("space switch", 1, true) ~= nil, f)
 -- Cycling a choice, back to default, what lands in nimble.json.
 
 local line = press("PHP version", "<CR>")
-check("Enter cycles to the next choice", line:match("^   PHP version%s+8%.5$") ~= nil, line)
+check("Enter cycles to the next choice", line:match("^    PHP version%s+8%.5$") ~= nil, line)
 check("nimble.json has the new value", saved("lang.php", "php_version") == "8.5", vim.inspect(state.read()))
 check("the message says it is in use now", message() == "PHP version is 8.5, in use now", message())
 check("a change in use now waits for nothing", #restart.pending() == 0, vim.inspect(restart.pending()))
@@ -182,7 +205,7 @@ check("d on a default says so", message() == "PHP version is already the default
 local conform = modules.get("editor.format").plugins()[1].opts
 check("conform does not format on save by default", conform.format_on_save(0) == nil)
 line = press("Format on save", "<CR>")
-check("Enter flips yes/no", line:match("Format on save%s+yes$") ~= nil, line)
+check("Enter flips yes/no", line:match("Format on save%s+" .. ICON .. " yes$") ~= nil, line)
 check("saved as true", saved("editor.format", "format_on_save") == true, vim.inspect(state.read()))
 check("conform formats on save once it is on", type(conform.format_on_save(0)) == "table")
 press("Format on save", "<CR>")
@@ -216,7 +239,7 @@ check("d puts 2 back", vim.go.shiftwidth == 2 and state.read().settings == nil, 
 line = press("A flag", "<CR>")
 check(
   "a flag without apply waits",
-  line:match("A flag%s+no$") ~= nil and effect("A flag") == "after a restart, R restarts",
+  line:match("A flag%s+" .. ICON .. " no$") ~= nil and effect("A flag") == "after a restart, R restarts",
   line
 )
 check("saved as false", saved("fixture.kinds", "flag") == false)
@@ -260,7 +283,7 @@ check("saved as a number", saved("fixture.kinds", "width") == 120, vim.inspect(s
 check("the row shows it", line:match("Width%s+120$") ~= nil and effect("Width") == "after a restart, R restarts", line)
 check(
   "the details ask for a value",
-  details("Width"):find("Value         120\n              enter types a new value", 1, true),
+  details("Width"):find("Value         120\n                enter types a new value", 1, true),
   details("Width")
 )
 answer = "wide"
@@ -302,7 +325,7 @@ check("nimble.json is back to the start", vim.deep_equal(state.read(), { modules
 
 panel.filter("php")
 check("the filter keeps matching rows", row("PHP version") ~= nil and row("Indent width") == nil, body())
-check("and their heading", find("   PHP / LARAVEL / BLADE") ~= nil)
+check("and their heading", heading("PHP / LARAVEL / BLADE") ~= nil)
 panel.filter("intelephense")
 check("the description is searched", row("PHP version") ~= nil, body())
 panel.filter("")
@@ -312,7 +335,9 @@ panel.filter("")
 local function from_modules(name)
   panel.press("1")
   for i, l in ipairs(lines()) do
-    if l:match("^   %S+ " .. vim.pesc(name) .. "$") or l:match("^   %S+ " .. vim.pesc(name) .. "  ") then
+    local rest = l:match("^  %S+ (.*)$")
+    rest = rest and rest:gsub("^" .. ICON .. " ", "")
+    if rest and (rest == name or vim.startswith(rest, name .. "  ")) then
       vim.api.nvim_win_set_cursor(panel.info().win, { i, 0 })
     end
   end
@@ -342,12 +367,17 @@ on_row("Indent width")
 check("the narrow footer offers enter open/close", footer():find("enter open/close", 1, true) ~= nil, footer())
 check("and space next choice", footer():find("space next choice", 1, true) ~= nil, footer())
 line = press("Indent width", "<CR>")
-check("Enter does not change the row when narrow", line:match("Indent width%s+2  ▾$") ~= nil, line)
+check(
+  "Enter does not change the row when narrow",
+  line:match("Indent width%s+2  " .. vim.pesc(OPEN) .. " $") ~= nil,
+  line
+)
 check("nothing saved", state.read().settings == nil, vim.inspect(state.read()))
 local block = table.concat(panel.details(), "\n")
 check(
   "Enter opens the details under the row, without its name",
-  block:find("^" .. vim.pesc(options.settings.indent_width.desc)) and block:find("● 2%s+in use · the default"),
+  block:find("^" .. vim.pesc(options.settings.indent_width.desc))
+    and block:find(vim.pesc(CHOSEN) .. " 2%s+in use · the default"),
   block
 )
 check(
@@ -378,7 +408,10 @@ check("and Enter did not ask", saved("fixture.kinds", "width") == nil, vim.inspe
 panel.press("<CR>")
 vim.o.columns = 160
 vim.api.nvim_exec_autocmds("VimResized", {})
-check("wide again: Enter changes the row", press("Format on save", "<CR>"):match("Format on save%s+yes$") ~= nil)
+check(
+  "wide again: Enter changes the row",
+  press("Format on save", "<CR>"):match("Format on save%s+" .. ICON .. " yes$") ~= nil
+)
 press("Format on save", "<CR>")
 panel.close()
 
@@ -390,7 +423,7 @@ state.write({ modules = vim.iter(modules.all()):fold({}, function(acc, m)
 end) })
 panel.open("settings")
 check("with every module off, core still shows", row("Indent width") ~= nil, body())
-check("module settings are marked off", find("   PHP / LARAVEL / BLADE  module is off") ~= nil, body())
+check("module settings are marked off", heading("PHP / LARAVEL / BLADE  module is off") ~= nil, body())
 panel.close()
 
 vim.fn.delete(dir, "rf")

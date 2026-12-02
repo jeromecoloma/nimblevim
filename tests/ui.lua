@@ -65,6 +65,9 @@ check("a fraction sizes by the screen", frame.layout({ width = 0.5, height = 0.5
 -- Width from the content when width is left out.
 local fit = frame.layout({ title = "Rename", count = "1 of 1", body_width = 30 }, screen)
 check("width fits the body plus padding and border", fit.outer.width == 30 + 4 + 2)
+local titled = frame.layout({ title = "Restart", count = "2 pending" }, screen)
+local with_icon = frame.layout({ title = "Restart", title_icon = "ui.restart", count = "2 pending" }, screen)
+check("a title icon widens the title by its cell and a space", with_icon.outer.width == titled.outer.width + 2)
 local keys_fit = frame.layout({ keys = { { "enter", "apply" }, { "esc", "cancel", right = true } } }, screen)
 check("or the key row", keys_fit.outer.width == keyrow.width({ { "enter", "apply" }, { "esc", "cancel" } }) + 4 + 2)
 

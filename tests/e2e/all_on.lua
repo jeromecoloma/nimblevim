@@ -237,21 +237,39 @@ t.check(
     end)
   end, 500)
 )
+-- The Health tab's lines with the icons that carry meaning as plain marks, the others left out.
+local icons = require("nimblevim.ui.icons")
+local MARKS = {
+  ["chevron.closed"] = "▸",
+  ["chevron.open"] = "▾",
+  ["mark.present"] = "●",
+  ["mark.absent"] = "○",
+  ["diagnostic.warning"] = "!",
+}
+local function plain_lines()
+  return vim.tbl_map(function(line)
+    for name, m in pairs(MARKS) do
+      line = line:gsub(vim.pesc(icons.get(name).glyph), m)
+    end
+    return (line:gsub("[\238\239\243][\128-\191]+ ", ""))
+  end, panel.lines())
+end
 panel.open("health")
 t.check(
   "the plugins' history is read",
   t.wait(60000, function()
     panel.open("health")
     return not health.scanning()
-      and vim.iter(panel.lines()):any(function(l)
-        return l:find("Plugins gone quiet%s+%d+ of %d+") ~= nil or l:find("Plugins gone quiet%s+none of") ~= nil
+      and vim.iter(plain_lines()):any(function(l)
+        return l:find("Plugins gone qui%S*%s+!? ?%d+ of %d+") ~= nil
+          or l:find("Plugins gone qui%S*%s+!? ?none of") ~= nil
       end)
   end, 200)
 )
 -- Every category open, so its rows show.
 local function open_all()
-  for i, l in ipairs(panel.lines()) do
-    if vim.startswith(l, "   ▸ ") then
+  for i, l in ipairs(plain_lines()) do
+    if vim.startswith(l, "  ▸ ") then
       vim.api.nvim_win_set_cursor(panel.info().win, { i, 0 })
       panel.press("<CR>")
       return open_all()
@@ -259,14 +277,14 @@ local function open_all()
   end
 end
 open_all()
-local tab_lines = panel.lines()
+local tab_lines = plain_lines()
 vim.fn.writefile(tab_lines, t.root .. "/logs/all_on.health")
 -- The rows of the category named title, when open.
 local function category(title)
   local out, inside = {}, false
   for _, l in ipairs(tab_lines) do
-    if not vim.startswith(l, "        ") then
-      inside = vim.startswith(l, "   ▾ " .. title .. " ")
+    if not vim.startswith(l, "      ") then
+      inside = vim.startswith(l, "  ▾ " .. title .. " ")
     elseif inside then
       out[#out + 1] = l
     end
@@ -274,7 +292,7 @@ local function category(title)
   return out
 end
 local tools_row = vim.iter(tab_lines):find(function(l)
-  return vim.startswith(l, "   ▾ Tools ")
+  return vim.startswith(l, "  ▾ Tools ")
 end)
 t.check(
   "every tool is installed",
@@ -303,7 +321,7 @@ for _, row in ipairs(quiet) do
   end
   t.check(
     name .. " is quiet and kept on purpose, with its reason",
-    health.kept_quiet[name] and why:find("\nKept%s+%S"),
+    health.kept_quiet[name] and why:find("\n%s*Kept%s+%S"),
     why
   )
 end

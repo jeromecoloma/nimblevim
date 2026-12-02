@@ -161,7 +161,8 @@ function M.layout(opts, screen)
   if not w then
     local need = opts.body_width or 0
     if header then
-      need = math.max(need, vim.api.nvim_strwidth(opts.title or "") + vim.api.nvim_strwidth(opts.count or "") + 3)
+      local title = (opts.title_icon and 2 or 0) + vim.api.nvim_strwidth(opts.title or "")
+      need = math.max(need, title + vim.api.nvim_strwidth(opts.count or "") + 3)
     end
     if footer then
       need = math.max(need, keyrow.width(opts.keys))
@@ -290,12 +291,20 @@ function Frame:render()
   local pad = string.rep(" ", l.pad)
   if l.header then
     local inner = l.header.width - 2 * l.pad
+    local icon = { "" }
+    if self.opts.title_icon then
+      local role = self.opts.title_icon
+      role = type(role) == "string" and require("nimblevim.ui.icons").get(role) or role
+      icon = { role.glyph .. " ", "NimbleIconMuted" }
+    end
     local cnt = trunc(self.opts.count or "", inner)
     local cw = vim.api.nvim_strwidth(cnt)
-    local title = trunc(self.opts.title or "", math.max(0, inner - cw - (cw > 0 and 1 or 0)))
-    local gap = inner - vim.api.nvim_strwidth(title) - cw
+    local iw = vim.api.nvim_strwidth(icon[1])
+    local title = trunc(self.opts.title or "", math.max(0, inner - iw - cw - (cw > 0 and 1 or 0)))
+    local gap = inner - iw - vim.api.nvim_strwidth(title) - cw
     put(l.header.row, {
       { pad },
+      icon,
       { title, self.opts.title_hl or "NimbleFrameTitle" },
       { string.rep(" ", gap) },
       { cnt, "NimbleFrameCount" },
@@ -512,6 +521,7 @@ end
 
 -- Opens a frame. opts: everything M.layout() takes, and
 --   title_hl        group of the title (default NimbleFrameTitle)
+--   title_icon      the title's muted icon: an icon role or its name (ui/icons.lua)
 --   body            body lines (see Frame:set_body)
 --   backdrop        false: no fading layer, for a window that does not take focus (default true)
 --   enter           true: focus the frame (default false)

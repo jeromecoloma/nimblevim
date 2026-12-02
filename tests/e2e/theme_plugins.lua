@@ -345,7 +345,7 @@ local function choose_theme()
   t.check("the Settings tab is open", panel.is_open() and panel.info().tab == "settings")
   local row
   for i, line in ipairs(panel.lines()) do
-    if line:match("^   Colour theme  ") then
+    if line:match("^    Colour theme  ") then
       row = i
     end
   end

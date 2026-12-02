@@ -153,11 +153,11 @@ changing text.
 
 Modules tab                                          *nimblevim-panel-modules*
 
-Every module under its group, on (a dot) or off (a ring). The details
-show its state: "on", "on, live" (switched on this session), "on, needed"
-(another module needs it), "on after restart" (saved as on, could not
-load live), "off", "off after restart"; its keys, what it needs, installs
-and sets, and its plugins.
+Every module under its group, on (a checked box) or off (an empty one).
+The details show its state: "on", "on, live" (switched on this session),
+"on, needed" (another module needs it), "on after restart" (saved as on,
+could not load live), "off", "off after restart"; its keys, what it needs,
+installs and sets, and its plugins.
 
   Space    switch the module on or off
   s        the module's settings, when it has any

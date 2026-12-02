@@ -1,5 +1,7 @@
 -- Small helpers the panel's tabs share: text width, padding, rows, headings, key and mode names,
 -- highlight groups.
+local icons = require("nimblevim.ui.icons")
+
 local M = {}
 
 -- Each links to a standard group, so the panel follows any colour scheme. The Nimble scheme gives
@@ -71,8 +73,17 @@ function M.pad(s, w)
   return s .. string.rep(" ", math.max(0, w - M.width(s)))
 end
 
--- The dot that leads a row: filled when on, a ring when off.
-M.ON, M.OFF = "●", "○"
+-- The checkbox that leads a row, with its space cell: checked in leaf when on, empty and muted when
+-- off.
+function M.check(on)
+  return icons.chunk(on and "mark.on" or "mark.off")
+end
+
+-- An icon and its space cell as a piece: a role, a role's name, or nil for nothing.
+function M.icon(role)
+  role = type(role) == "string" and icons.get(role) or role
+  return role and icons.chunk(role) or { "" }
+end
 
 local function pieces_of(detail, w)
   if type(detail) == "function" then
@@ -164,28 +175,43 @@ function M.rows(width, lines)
   return lines
 end
 
----A group heading, the same in every tab: "TITLE  summary".
-function M.heading(title, summary, width)
+-- A heading's muted icon: role (a role or its name) when given, else the one the kit gives text.
+local function heading_icon(text, role)
+  role = type(role) == "string" and icons.get(role) or role
+  if role then
+    role = vim.tbl_extend("force", role, { hl = "NimbleIconMuted" })
+  end
+  return role or icons.heading(text)
+end
+
+---A group heading, the same in every tab: its muted icon, "TITLE  summary". role: the icon, when
+---the title's own (icons.heading) is not the one. A title with neither, such as a group of the
+---user's own modules, takes the module icon.
+function M.heading(title, summary, width, role)
+  local icon = M.icon(heading_icon(title, role) or heading_icon(nil, "ui.module"))
   title = title:upper()
   local rest = summary and summary ~= "" and ("  " .. summary) or ""
   return {
+    icon,
     { title, "NimblePanelHeading" },
-    { M.trunc(rest, (width or 200) - M.width(title)), "NimblePanelDim" },
+    { M.trunc(rest, (width or 200) - M.width(title) - M.width(icon[1])), "NimblePanelDim" },
     heading = true,
   }
 end
 
 ---Adds a heading to lines, with a blank line above it unless it is the first.
-function M.section(lines, title, summary, width)
+function M.section(lines, title, summary, width, role)
   if #lines > 0 then
     lines[#lines + 1] = { "", heading = true }
   end
-  lines[#lines + 1] = M.heading(title, summary, width)
+  lines[#lines + 1] = M.heading(title, summary, width, role)
 end
 
----A details row: a bold label w cells wide, then the value ({ text, hl } pieces or a string).
+---A details row: the label's muted icon, the bold label w cells wide, then the value ({ text, hl }
+---pieces or a string). A row without a label (one more value) keeps the icon's cells blank.
 function M.field(label, w, value, hl)
-  local line = { { M.pad(label, w), "NimblePanelHeading" } }
+  local icon = label ~= "" and heading_icon(label)
+  local line = { icon and icons.chunk(icon) or { "  " }, { M.pad(label, w), "NimblePanelHeading" } }
   if type(value) == "table" then
     vim.list_extend(line, value)
   else
@@ -194,10 +220,17 @@ function M.field(label, w, value, hl)
   return line
 end
 
----A details title: bold text, then a muted count two cells on ("Keys  7").
-function M.title(text, count)
-  return { { text, "NimblePanelHeading" }, { count and ("  " .. count) or "", "NimblePanelDim" } }
+---A details title: its muted icon, bold text, then a muted count two cells on ("Keys  7").
+function M.title(text, count, role)
+  return {
+    M.icon(heading_icon(text, role)),
+    { text, "NimblePanelHeading" },
+    { count and ("  " .. count) or "", "NimblePanelDim" },
+  }
 end
+
+-- The cells a details row under a heading starts after: under the heading's text, past its icon.
+M.INDENT = "  "
 
 local NAMED = {
   space = "space",

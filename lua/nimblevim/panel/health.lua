@@ -2,17 +2,36 @@
 -- Nimble Vim's own checks, grouped by need: what needs a look, what is all good, what is worth
 -- knowing. The checks live in nimblevim.health, shared with :checkhealth nimblevim.
 local health = require("nimblevim.health")
+local icons = require("nimblevim.ui.icons")
 local ui = require("nimblevim.panel.ui")
 
 local M = { id = "health", title = "Health" }
 
-local LEVEL_HL = {
-  ok = "NimblePanelOn",
-  info = "NimblePanelDim",
-  busy = "NimblePanelLive",
-  warn = "NimblePanelWarn",
-  error = "NimblePanelWarn",
+-- A status's icon, and the colour of its text: the status colour, muted for what is only worth
+-- knowing.
+local STATUS = {
+  ok = { "diagnostic.ok" },
+  info = { "diagnostic.info", "NimblePanelDim" },
+  busy = { "mark.running" },
+  warn = { "diagnostic.warning" },
+  error = { "diagnostic.error" },
 }
+
+-- The mark of a row inside a section: found or installed, else missing, else its status icon.
+local MARK = { ok = "mark.present", info = "mark.absent" }
+
+local function text_hl(lv)
+  local s = STATUS[lv] or STATUS.info
+  return s[2] or icons.get(s[1]).hl
+end
+
+local function status(lv, text)
+  return { ui.icon((STATUS[lv] or STATUS.info)[1]), { text or "", text_hl(lv) } }
+end
+
+local function mark(lv)
+  return ui.icon(MARK[lv] or (STATUS[lv] or STATUS.info)[1])
+end
 
 local current -- ctx of the open panel, for redraws when background results arrive
 local queued = false
@@ -165,38 +184,35 @@ local function search(r)
   return table.concat({ r.status or "", r.name, r.todo or "", r.text or "" }, " ")
 end
 
-local function dot(lv)
-  return lv == "info" and ui.OFF or ui.ON
+-- The muted icon of a kind of check, as its section heading has it.
+local function kind_icon(kind, section)
+  return ui.icon(icons.heading(category(kind or "nimble", section).name))
 end
 
-local function status_hl(r, lv)
-  return r.kind == "quiet" and lv == "info" and "NimblePanelDim" or LEVEL_HL[lv]
-end
-
--- A row of its own: a blank lead, the name, the status at the right.
-local function flat(r)
+-- A row of its own: a blank lead, its kind's icon, the name, the status at the right.
+local function flat(r, section)
   return {
-    { "  " },
+    { ui.INDENT },
+    kind_icon(r.kind, section),
     { r.name },
-    right = { { r.status or "", LEVEL_HL[level(r)] } },
+    right = status(level(r), r.status),
     item = { id = r.id, row = r },
     search = search(r),
   }
 end
 
--- A row inside an open category: a dot, the name, and the status when it is not plain ok.
+-- A row inside an open category: its mark, the name, and the status when it is not plain ok.
 local function child(r, parent)
   local lv = level(r)
   local line = {
-    { "     " },
-    { dot(lv), LEVEL_HL[lv], false },
-    { " " },
+    { "    " },
+    mark(lv),
     { r.name, lv == "info" and "NimblePanelDim" or nil },
     item = { id = r.id, row = r, parent = parent.id },
     search = parent.name .. " " .. search(r),
   }
   if lv ~= "ok" then
-    line.right = { { r.status or "", status_hl(r, lv) } }
+    line.right = { { r.status or "", text_hl(lv) } }
   end
   return line
 end
@@ -242,10 +258,10 @@ function M.render(ctx)
   local lines = {}
   -- While filtering every category is open, so the filter finds the rows inside.
   local open_all = ctx.query ~= ""
-  local function add_category(kind, section, rows, summary, summary_hl)
+  local function add_category(kind, section, rows, summary, summary_level)
     local cat = category(kind, section)
     if #rows == 1 and rows[1].name == cat.name then
-      lines[#lines + 1] = flat(rows[1])
+      lines[#lines + 1] = flat(rows[1], section)
       return
     end
     local item = {
@@ -255,7 +271,7 @@ function M.render(ctx)
       about = cat.about,
       rows = rows,
       summary = summary or summary_of(kind, section, rows),
-      summary_hl = summary_hl or (section == "ok" and "NimblePanelOn" or "NimblePanelDim"),
+      summary_level = summary_level or (section == "ok" and "ok" or "info"),
       quiet = kind == "quiet" and q or nil,
     }
     local open = #rows > 0 and (open_all or st.sections[item.id])
@@ -264,10 +280,10 @@ function M.render(ctx)
       texts[#texts + 1] = search(r)
     end
     lines[#lines + 1] = {
-      { #rows == 0 and " " or open and "▾" or "▸", "NimblePanelDim", false },
-      { " " },
+      #rows == 0 and { "  " } or ui.icon(open and "chevron.open" or "chevron.closed"),
+      kind_icon(kind, section),
       { cat.name },
-      right = { { item.summary, item.summary_hl } },
+      right = status(item.summary_level, item.summary),
       item = item,
       search = table.concat(texts, " "),
     }
@@ -286,16 +302,16 @@ function M.render(ctx)
     local heading = #lines
     if section == "look" then
       for _, r in ipairs(by.look) do
-        lines[#lines + 1] = flat(r)
+        lines[#lines + 1] = flat(r, section)
       end
     else
       for _, kind in ipairs(KINDS) do
         if kind == "quiet" then
           if q.section == section then
-            add_category(kind, section, q.rows, q.summary, q.due > 0 and "NimblePanelWarn" or nil)
+            add_category(kind, section, q.rows, q.summary, q.due > 0 and "warn" or nil)
           end
         elseif kind == "tool" and section == "ok" and #tools == 0 then
-          add_category(kind, section, {}, "no running module installs tools", "NimblePanelDim")
+          add_category(kind, section, {}, "no running module installs tools", "info")
         elseif by[section][kind] then
           add_category(kind, section, by[section][kind])
         end
@@ -311,7 +327,7 @@ function M.render(ctx)
   return lines
 end
 
-local LABEL_W = 12
+local LABEL_W = 14
 
 -- Label rows, the label on the first one only.
 local function fields(lines, label, values)
@@ -323,7 +339,7 @@ end
 -- The details of a category: what it holds, then its rows.
 local function category_details(item)
   local lines = {
-    { { item.name, "NimblePanelHeading" }, right = { { item.summary, item.summary_hl } } },
+    { { item.name, "NimblePanelHeading" }, right = status(item.summary_level, item.summary) },
     { item.about, hl = "NimblePanelDim" },
   }
   if item.quiet and #item.rows > 0 then
@@ -335,9 +351,9 @@ local function category_details(item)
   end
   for _, r in ipairs(item.rows) do
     local lv = level(r)
-    local line = { { dot(lv), LEVEL_HL[lv] }, { " " .. r.name } }
+    local line = { mark(lv), { r.name } }
     if lv ~= "ok" then
-      line.right = { { r.status or "", status_hl(r, lv) } }
+      line.right = status(lv, r.status)
     end
     lines[#lines + 1] = line
   end
@@ -358,7 +374,10 @@ function M.details(_, item)
   end
   local lv = level(r)
   local lines = {
-    { { r.name, "NimblePanelHeading" }, right = { { dot(lv) .. " " .. (r.status or ""), status_hl(r, lv) } } },
+    {
+      { r.name, "NimblePanelHeading" },
+      right = { mark(lv), { r.status or "", text_hl(lv) } },
+    },
     { KIND[r.kind] or "A Nimble Vim check", hl = "NimblePanelDim" },
     "",
   }
@@ -392,12 +411,12 @@ end
 function M.summary(ctx)
   local n = ctx.state.look or 0
   if n == 0 then
-    return "all good", "NimblePanelOn"
+    return status("ok", "all good")
   end
-  return ("%d thing%s to look at"):format(n, n == 1 and "" or "s"), "NimblePanelWarn"
+  return status("warn", ("%d thing%s to look at"):format(n, n == 1 and "" or "s"))
 end
 
-M.list_width = 60
+M.list_width = 58
 
 -- Enter opens or closes a category, and on a row inside one closes it. When narrow, it opens and
 -- closes the details of the other rows, under them.

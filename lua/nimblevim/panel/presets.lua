@@ -306,9 +306,11 @@ local function row(ctx, p)
   local item = { id = "preset:" .. p.name, name = p.name }
   local right = c == "in use" and { { c, "NimblePanelOn" } } or { { c, "NimblePanelDim", "NimblePanelSelPlain" } }
   if ctx.narrow and ctx.is_open(item) then
-    right[2] = { "  ▾", "NimblePanelSelPlain", false }
+    right[#right + 1] = { "  " }
+    right[#right + 1] = ui.icon("chevron.open")
   end
   return {
+    { ui.INDENT },
     { p.name },
     right = right,
     item = item,
@@ -330,11 +332,12 @@ local function list(ctx)
   end
   ui.section(lines, "Yours", nil, ctx.width)
   for i, text in ipairs(problems) do
-    lines[#lines + 1] = { text, hl = "NimblePanelWarn", item = { id = "problem:" .. i, problem = text } }
+    lines[#lines + 1] =
+      { { ui.INDENT }, { text, "NimblePanelWarn" }, item = { id = "problem:" .. i, problem = text } }
   end
   if #user == 0 and #problems == 0 then
-    lines[#lines + 1] = { "none yet", hl = "NimblePanelDim" }
-    lines[#lines + 1] = { "add your own in " .. USER_FILE, hl = "NimblePanelDim" }
+    lines[#lines + 1] = { { ui.INDENT }, { "none yet", "NimblePanelDim" } }
+    lines[#lines + 1] = { { ui.INDENT }, { "add your own in " .. USER_FILE, "NimblePanelDim" } }
   end
   for _, p in ipairs(user) do
     lines[#lines + 1] = row(ctx, p)
@@ -342,7 +345,17 @@ local function list(ctx)
   return lines
 end
 
-local LABEL_W = 16
+local LABEL_W = 14
+
+-- A module the preset changes: a checkbox for what it will be, its icon and name, muted when off.
+local function module_row(id, on, indent, extra)
+  local line = { { indent }, ui.check(on) }
+  vim.list_extend(line, require("nimblevim.panel.modules").name_pieces(id, not on and "NimblePanelDim" or nil))
+  if extra then
+    line[#line + 1] = { extra, "NimblePanelDim" }
+  end
+  return line
+end
 
 -- What the preset changes, and the question once Enter was pressed on it.
 function M.details(ctx, item)
@@ -368,27 +381,26 @@ function M.details(ctx, item)
     lines[#lines + 1] = ""
     lines[#lines + 1] = { ("Apply %s? enter yes, esc no"):format(p.name), hl = "NimblePanelFilter" }
   end
-  local function section(title, ids, mark, hl, extra)
+  local function section(title, ids, on, extra)
     if #ids == 0 then
       return
     end
     lines[#lines + 1] = ""
     lines[#lines + 1] = ui.title(title, #ids)
     for _, id in ipairs(ids) do
-      local name = name_of(type(id) == "table" and id.id or id)
-      lines[#lines + 1] = { { mark .. " ", hl }, { name }, { extra and extra(id) or "", "NimblePanelDim" } }
+      lines[#lines + 1] = module_row(type(id) == "table" and id.id or id, on, ui.INDENT, extra and extra(id))
     end
   end
-  section("Switches on, now", d.on, "+", "NimblePanelPlus")
-  section("Switches off, after a restart", d.off, "-", "NimblePanelMinus")
-  section("Stays on, another module needs it", d.stays, "=", "NimblePanelDim", function(st)
+  section("Switches on, now", d.on, true)
+  section("Switches off, after a restart", d.off, false)
+  section("Stays on, another module needs it", d.stays, true, function(st)
     return "  needed by " .. names(st.by)
   end)
   if #d.unknown > 0 then
     lines[#lines + 1] = ""
     lines[#lines + 1] = ui.title("Not a module, skipped", #d.unknown)
     for _, id in ipairs(d.unknown) do
-      lines[#lines + 1] = { id, hl = "NimblePanelWarn" }
+      lines[#lines + 1] = { { ui.INDENT }, { id, "NimblePanelWarn" } }
     end
   end
   local left = #modules.all() - #d.on - #d.off - #d.stays
@@ -417,22 +429,23 @@ function M.inline(ctx, item)
     return lines
   end
   for _, id in ipairs(d.on) do
-    lines[#lines + 1] = { { "+ ", "NimblePanelPlus" }, { name_of(id) } }
+    lines[#lines + 1] = module_row(id, true, "")
   end
   for _, id in ipairs(d.off) do
-    lines[#lines + 1] = { { "- ", "NimblePanelMinus" }, { name_of(id) } }
+    lines[#lines + 1] = module_row(id, false, "")
   end
   for _, st in ipairs(d.stays) do
-    local why = "  needed by " .. names(st.by)
-    lines[#lines + 1] = { { "= ", "NimblePanelDim" }, { name_of(st.id) }, { why, "NimblePanelDim" } }
+    lines[#lines + 1] = module_row(st.id, true, "", "  needed by " .. names(st.by))
   end
   for _, id in ipairs(d.unknown) do
     lines[#lines + 1] = { id .. ": not a module, skipped", hl = "NimblePanelWarn" }
   end
   local left = #modules.all() - #d.on - #d.off - #d.stays
   lines[#lines + 1] = {
-    ("+ on now · - off after a restart · leaves %d other modules and every setting"):format(left),
-    hl = "NimblePanelDim",
+    ui.check(true),
+    { "on now · ", "NimblePanelDim" },
+    ui.check(false),
+    { ("off after a restart · leaves %d other modules and every setting"):format(left), "NimblePanelDim" },
   }
   return lines
 end
@@ -446,7 +459,7 @@ function M.summary(ctx)
   return "no preset in use"
 end
 
-M.list_width = 52
+M.list_width = 50
 M.render = list
 
 local function apply(ctx, item)
