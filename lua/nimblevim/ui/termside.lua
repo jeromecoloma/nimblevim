@@ -28,7 +28,9 @@ M.winhighlight = table.concat({
 }, ",")
 
 -- The terminal window's options. The padding is a fold column: a fixed width that the terminal's
--- size leaves out, so the program wraps its lines inside it.
+-- size leaves out, so the program wraps its lines inside it. They are set for the window, not only
+-- for its buffer, so a new terminal in the same window (a REPL restart) starts with them too, and
+-- not with those of the file window it was split from.
 M.wo = {
   number = false,
   relativenumber = false,
@@ -141,7 +143,7 @@ function M.dress(win, spec)
   end
   s.spec = spec
   for name, value in pairs(M.wo) do
-    vim.api.nvim_set_option_value(name, value, { win = win, scope = "local" })
+    vim.api.nvim_set_option_value(name, value, { win = win })
   end
   if spec.panel then
     vim.api.nvim_win_set_width(win, M.width(spec.panel))
@@ -200,7 +202,7 @@ vim.api.nvim_create_autocmd("TermOpen", {
     for win in pairs(state) do
       if valid(win) and vim.api.nvim_win_get_buf(win) == ev.buf then
         for name, value in pairs(M.wo) do
-          vim.api.nvim_set_option_value(name, value, { win = win, scope = "local" })
+          vim.api.nvim_set_option_value(name, value, { win = win })
         end
       end
     end

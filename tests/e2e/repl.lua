@@ -236,6 +236,10 @@ at(3)
 t.keys("<leader>rp")
 sent("<leader>rp sends the paragraph", "para 3", 1)
 t.check("both of its lines", count("para 2") == 1, text())
+local last_sent = vim.iter(vim.api.nvim_buf_get_extmarks(src, -1, 0, -1, { details = true })):find(function(m)
+  return m[4].hl_group == "IronLastSent"
+end)
+t.check("the lines sent keep their look", last_sent == nil, vim.inspect(last_sent))
 
 at(6)
 t.keys("V<leader>rc")
@@ -314,6 +318,22 @@ t.check(
     return text():find(">>>") or text():find("In %[")
   end),
   text()
+)
+replwin = vim.fn.bufwinid(meta().bufnr)
+t.check(
+  "in the same window, with its padding and no band",
+  vim.wo[replwin].foldcolumn == "2" and not vim.wo[replwin].number and not vim.wo[replwin].cursorline,
+  vim.inspect({ vim.wo[replwin].foldcolumn, vim.wo[replwin].number, vim.wo[replwin].cursorline })
+)
+-- A restart puts a new terminal in the same window; it starts with the window's own values, so
+-- it starts as wide as the padding leaves, not with the file window's number column.
+local function window_value(name)
+  return vim.api.nvim_get_option_value(name, { win = replwin, scope = "global" })
+end
+t.check(
+  "which a new terminal in that window starts with",
+  window_value("foldcolumn") == "2" and not window_value("number") and not window_value("cursorline"),
+  vim.inspect({ window_value("foldcolumn"), window_value("number"), window_value("cursorline") })
 )
 at(1)
 t.keys("<leader>rl")
