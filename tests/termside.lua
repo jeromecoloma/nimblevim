@@ -29,11 +29,15 @@ local win = vim.api.nvim_open_win(buf, false, { split = "right", win = -1, width
 vim.api.nvim_win_call(win, function()
   vim.fn.jobstart({ "cat" }, { term = true })
 end)
+local icons = require("nimblevim.ui.icons")
+local REPL, PYTHON = icons.get("ui.repl"), icons.get("file.python")
 side.dress(win, {
   title = "Python REPL",
+  icon = "ui.repl",
   meta = function()
     return "python3"
   end,
+  meta_icon = "file.python",
   panel = 74,
 })
 
@@ -47,13 +51,28 @@ local parts = side.parts(win)
 check("a title row above and a blank row below", parts and parts.header and parts.footer)
 local hbuf = vim.api.nvim_win_get_buf(parts.header)
 check(
-  "the title row: blank, then the title",
-  vim.deep_equal(vim.api.nvim_buf_get_lines(hbuf, 0, -1, false), { "", "Python REPL" })
+  "the title row: blank, then the title after its icon",
+  vim.deep_equal(vim.api.nvim_buf_get_lines(hbuf, 0, -1, false), { "", REPL.glyph .. " Python REPL" })
 )
 local meta = vim.api.nvim_buf_get_extmarks(hbuf, -1, 0, -1, { details = true, type = "virt_text" })[1]
 check("the meta at the right edge", meta and meta[4].virt_text_pos == "right_align")
-check("ending 3 cells in", meta and meta[4].virt_text[1][1] == "python3" and meta[4].virt_text[2][1] == "   ")
-check("the title is bright and bold", #vim.api.nvim_buf_get_extmarks(hbuf, -1, { 1, 0 }, { 1, -1 }, {}) == 2)
+check(
+  "after its icon in its colour, ending 3 cells in",
+  meta
+    and vim.deep_equal(meta[4].virt_text[1], { PYTHON.glyph .. " ", "NimbleIconAmber" })
+    and meta[4].virt_text[2][1] == "python3"
+    and meta[4].virt_text[3][1] == "   ",
+  meta and vim.inspect(meta[4].virt_text)
+)
+local function hl_at(col)
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(hbuf, -1, { 1, 0 }, { 1, -1 }, { details = true })) do
+    if m[4].hl_group and m[3] <= col and col < m[4].end_col then
+      return m[4].hl_group
+    end
+  end
+end
+check("the title's icon muted", hl_at(0) == "NimbleIconMuted", hl_at(0))
+check("the title is bright and bold", hl_at(#REPL.glyph + 1) == "NimbleListTitle", hl_at(#REPL.glyph + 1))
 check(
   "the terminal starts on the 4th row: blank, title, band",
   vim.api.nvim_win_get_position(win)[1] == 3,
@@ -91,7 +110,7 @@ check("Ctrl-w w from the terminal does not stop on a row", vim.api.nvim_get_curr
 vim.api.nvim_set_current_win(code)
 
 side.refresh(win)
-check("a refresh keeps the title", vim.api.nvim_buf_get_lines(hbuf, 1, 2, false)[1] == "Python REPL")
+check("a refresh keeps the title", vim.api.nvim_buf_get_lines(hbuf, 1, 2, false)[1] == REPL.glyph .. " Python REPL")
 
 -- The rows go with the terminal.
 vim.api.nvim_win_close(win, true)
@@ -102,8 +121,13 @@ check("nothing left dressed", #side.windows() == 0)
 
 -- :q in the last file window takes the terminal column away first.
 win = vim.api.nvim_open_win(buf2, false, { split = "right", win = -1 })
-side.dress(win, { title = "AI assistant", meta = "claude", panel = 64 })
+side.dress(win, { title = "AI assistant", icon = "ui.ai", meta = "claude", panel = 64 })
 check("dressed at 64", vim.api.nvim_win_get_width(win) == side.width(64))
+check(
+  "the AI title after its icon, no icon on the meta",
+  vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(side.parts(win).header), 1, 2, false)[1]
+    == icons.get("ui.ai").glyph .. " AI assistant"
+)
 vim.api.nvim_exec_autocmds("QuitPre", {})
 check("QuitPre in the last file window closes the terminal", not vim.api.nvim_win_is_valid(win))
 check("and its rows", #vim.api.nvim_tabpage_list_wins(0) == 1)
@@ -116,6 +140,7 @@ vim.api.nvim_exec_autocmds("QuitPre", {})
 check("with another file window open, :q leaves it", vim.api.nvim_win_is_valid(win))
 local hb = vim.api.nvim_win_get_buf(side.parts(win).header)
 check("no meta, no right text", #vim.api.nvim_buf_get_extmarks(hb, -1, 0, -1, { type = "virt_text" }) == 0)
+check("no icon, the title alone", vim.api.nvim_buf_get_lines(hb, 1, 2, false)[1] == "AI assistant")
 
 io.stdout:write("PASS termside\n")
 vim.cmd("qa!")

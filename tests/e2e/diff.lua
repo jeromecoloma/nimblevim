@@ -1,8 +1,13 @@
--- The diff viewer as the Diff drawing shows it: the file panel in the sidebar look, a label over
--- each side, every changed line removed on the left and added on the right, the hatched filler,
--- the rule between the sides and the key row. diff.json starts with git.diffview on.
+-- The diff viewer as the IconDiff drawing shows it: the file panel in the sidebar look with its
+-- heading, folder, file and git state icons, a label with its icon over each side, every changed
+-- line removed on the left and added on the right, the hatched filler, the rule between the sides
+-- and the key row. diff.json starts with git.diffview on.
 local t = require("e2e.helper")
 local p = require("nimblevim.theme.palette")
+local icons = require("nimblevim.ui.icons")
+local function chunk(name)
+  return icons.chunk(name)
+end
 
 vim.o.swapfile = false
 vim.o.columns, vim.o.lines = 150, 42
@@ -64,21 +69,26 @@ t.wait(500, function()
   return false
 end)
 
--- The panel: 36 cells with its separator, deep, the sidebar padding and selected row.
-t.check("the panel is 35 cells and its separator", vim.api.nvim_win_get_width(panel) == 35)
+-- The panel: 40 cells with its separator, deep, the sidebar padding and selected row.
+t.check("the panel is 39 cells and its separator", vim.api.nvim_win_get_width(panel) == 39)
 t.check(
-  "the left side starts at column 36, 56 wide, its rule at 92",
-  vim.api.nvim_win_get_position(left)[2] == 36 and vim.api.nvim_win_get_width(left) == 56,
+  "the left side starts at column 40, 54 wide, its rule at 94",
+  vim.api.nvim_win_get_position(left)[2] == 40 and vim.api.nvim_win_get_width(left) == 54,
   vim.inspect({ vim.api.nvim_win_get_position(left), vim.api.nvim_win_get_width(left) })
 )
-t.check("the right side starts at column 93", vim.api.nvim_win_get_position(right)[2] == 93)
+t.check("the right side starts at column 95", vim.api.nvim_win_get_position(right)[2] == 95)
 t.check("the panel has the list look", vim.wo[panel].winhighlight:find("Normal:NimbleList", 1, true) ~= nil)
 t.check("a blank row above the first title", vim.wo[panel].winbar == " ")
 local pbuf = vim.api.nvim_win_get_buf(panel)
 local plines = vim.api.nvim_buf_get_lines(pbuf, 0, -1, false)
 local text = table.concat(plines, "\n")
-t.check("no icons in the panel", not text:find("[\238\239\240]"), text)
-t.check("folders end without a slash", text:find("▾ app/Services\n", 1, true) ~= nil, text)
+local OPEN = chunk("chevron.open")[1]
+t.check(
+  "diffview's own icons stay off: its fold signs are the chevrons",
+  not text:gsub(vim.pesc(OPEN), ""):find("[\238\239\240]"),
+  text
+)
+t.check("folders end without a slash", text:find(OPEN .. "app/Services\n", 1, true) ~= nil, text)
 
 local list = require("nimblevim.ui.plugin_list")
 local function marks(row)
@@ -112,15 +122,65 @@ local function row_of(pattern)
   end
 end
 
+local function inline(row)
+  for _, d in ipairs(marks(row)) do
+    if d.virt_text_pos == "inline" then
+      return d.virt_text
+    end
+  end
+end
+
 local changes = row_of("^Changes %(")
 t.check("Changes is the first line", changes == 0, text)
+t.check(
+  "with its muted heading icon",
+  vim.deep_equal(inline(changes), { { chunk("git.modified")[1], "NimbleIconMuted" } }),
+  vim.inspect(inline(changes))
+)
 t.check("with its count on the right", right_text(changes) == "3 files  ", right_text(changes))
 t.check("and its (2) hidden", #concealed(changes) == 1)
 local staged = row_of("^Staged changes %(")
 t.check("Staged shows when empty", staged ~= nil, text)
+t.check(
+  "as a heading: its muted icon, the title bright",
+  vim.deep_equal(inline(staged), { { chunk("git.staged")[1], "NimbleIconMuted" }, { "Staged", "NimbleListTitle" } }),
+  vim.inspect(inline(staged))
+)
 t.check("with none on the right", right_text(staged) == "none  ", staged and right_text(staged))
+local folder = row_of(OPEN .. "app/Services$")
+t.check(
+  "an open folder: the chevron muted, the folder bright",
+  vim.deep_equal(inline(folder), { chunk("folder.open") })
+    and vim.iter(marks(folder)):any(function(d)
+      return d.hl_group == "NimbleIconMuted"
+    end),
+  vim.inspect(marks(folder))
+)
 local cart = row_of("Cart%.php")
-t.check("a file has +added -removed and its status on the right", right_text(cart) == "+3  -2  M  ", right_text(cart))
+local modified = icons.get("git.modified")
+t.check(
+  "a file has +added -removed and its git state's icon on the right, no letter",
+  right_text(cart) == "+3 -2  " .. modified.glyph .. "  ",
+  right_text(cart)
+)
+t.check(
+  "the state's icon in its colour",
+  vim.iter(marks(cart)):any(function(d)
+    return d.virt_text_pos == "right_align"
+      and vim.deep_equal(d.virt_text[#d.virt_text - 1], { modified.glyph, "NimbleIconAmber" })
+  end),
+  vim.inspect(marks(cart))
+)
+t.check(
+  "the file's type icon before its name",
+  vim.deep_equal(inline(cart), { chunk("file.php") }),
+  vim.inspect(inline(cart))
+)
+t.check(
+  "and a json file's",
+  vim.deep_equal(inline(row_of("composer%.json")), { chunk("file.json") }),
+  vim.inspect(inline(row_of("composer%.json")))
+)
 t.check("and no status column on the left", #concealed(cart) == 2, vim.inspect(marks(cart)))
 local long = row_of("ShoppingCartServiceProvider%.php")
 local cut = vim.iter(concealed(long)):find(function(d)
@@ -130,18 +190,37 @@ local start = cut and vim.iter(vim.api.nvim_buf_get_extmarks(pbuf, list.ns, { lo
   :find(function(m)
     return m[4].conceal == "…"
   end)[3]
--- 3 cells of padding, then the name up to the "…", 2 cells, "+1  -1  M" and 2 cells: 35.
+-- 3 cells of padding, the icon and its space, the name up to the "…", 2 cells, "+1 -1  M" and
+-- 2 cells: 39.
 t.check(
   "a name too long for the panel ends in … two cells before its counts",
-  cut and 3 + vim.fn.strdisplaywidth(plines[long + 1]:sub(3, start)) + 1 + 2 + #right_text(long) == 35,
+  cut
+    and 3 + 2 + vim.fn.strdisplaywidth(plines[long + 1]:sub(3, start)) + 1 + 2 + vim.fn.strdisplaywidth(
+        right_text(long)
+      )
+      == 39,
   vim.inspect({ plines[long + 1], start, right_text(long) })
 )
 t.check("names its folder", t.hex("DiffviewFolderName") == p.func)
 t.check("modified in the number colour", t.hex("DiffviewStatusModified") == p.number)
 
 -- The sides.
-t.check("the left side is labelled with the branch", t.winbar(left).text == (" "):rep(10) .. "main", t.winbar(left).text)
-t.check("the right side is the working copy", t.winbar(right).text == (" "):rep(10) .. "working copy")
+local lbar, rbar = t.winbar(left), t.winbar(right)
+t.check(
+  "the left side is labelled with the branch and its muted icon",
+  lbar.text == (" "):rep(10) .. chunk("git.branch")[1] .. "main"
+    and lbar.at(10) == "NimbleIconMuted"
+    and lbar.at(12) == "NimbleDiffLabel",
+  lbar.text
+)
+t.check(
+  "the right side is the working copy, with the amber modified icon",
+  rbar.text == (" "):rep(10) .. modified.glyph .. " working copy"
+    and rbar.at(10) == "NimbleIconAmber"
+    and rbar.at(12) == "NimbleDiffLabel",
+  rbar.text
+)
+t.check("labels in the text colour", t.hex("NimbleDiffLabel") == p.fg)
 t.check("absolute numbers only", vim.wo[left].number and not vim.wo[left].relativenumber)
 local g = t.gutter(26, left)
 t.check("in the 10-cell gutter, no marks", g.text == "    26    ", g.text)

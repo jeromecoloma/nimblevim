@@ -7,7 +7,8 @@
 -- program keeps a whole terminal of its own and its last line is never under the key row.
 --
 --   local win = vim.api.nvim_open_win(buf, false, { split = "right", win = -1, width = side.width(74) })
---   side.dress(win, { title = "Python REPL", meta = "python3", panel = 74 })
+--   side.dress(win, { title = "Python REPL", icon = "ui.repl", meta = "python3", meta_icon = "file.python",
+--     panel = 74 })
 local M = {}
 
 -- The drawn width at 150 columns that a panel keeps at other sizes is panel / 150 of the screen.
@@ -88,24 +89,31 @@ local function meta(spec)
   return value
 end
 
--- Writes the title row: the title on the left, the meta ending 3 cells from the right edge.
+-- Writes the title row: the title after its muted icon on the left, the meta (after its icon)
+-- ending 3 cells from the right edge.
 local function render(s)
   if not valid(s.header) then
     return
   end
+  local icons = require("nimblevim.ui.icons")
   local buf = vim.api.nvim_win_get_buf(s.header)
-  local title = s.spec.title or ""
+  local icon = s.spec.icon and icons.chunk(s.spec.icon) or { "" }
+  local title = icon[1] .. (s.spec.title or "")
   vim.bo[buf].modifiable = true
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "", title })
   vim.bo[buf].modifiable = false
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-  vim.api.nvim_buf_set_extmark(buf, ns, 1, 0, { end_col = #title, hl_group = "NimbleListTitle" })
+  if icon[2] then
+    vim.api.nvim_buf_set_extmark(buf, ns, 1, 0, { end_col = #icon[1], hl_group = icon[2] })
+  end
+  vim.api.nvim_buf_set_extmark(buf, ns, 1, #icon[1], { end_col = #title, hl_group = "NimbleListTitle" })
   local right = meta(s.spec)
   if right and right ~= "" then
-    vim.api.nvim_buf_set_extmark(buf, ns, 1, 0, {
-      virt_text = { { right, "NimbleListMeta" }, { (" "):rep(M.pad + 1), "NimbleList" } },
-      virt_text_pos = "right_align",
-    })
+    local chunks = { { right, "NimbleListMeta" }, { (" "):rep(M.pad + 1), "NimbleList" } }
+    if s.spec.meta_icon then
+      table.insert(chunks, 1, icons.chunk(s.spec.meta_icon))
+    end
+    vim.api.nvim_buf_set_extmark(buf, ns, 1, 0, { virt_text = chunks, virt_text_pos = "right_align" })
   end
 end
 
@@ -118,9 +126,10 @@ local function heights(s)
   end
 end
 
--- Gives the terminal window win the sidebar look and the rows around it. spec: { title, meta (a
--- string, or a function giving one), panel (drawn width at 150 columns, separator included) }.
--- Dressing again updates the title and the width.
+-- Gives the terminal window win the sidebar look and the rows around it. spec: { title, icon (a
+-- role of ui/icons.lua or its name), meta (a string, or a function giving one), meta_icon, panel
+-- (drawn width at 150 columns, separator included) }. Dressing again updates the title and the
+-- width.
 function M.dress(win, spec)
   if not valid(win) then
     return

@@ -1,7 +1,8 @@
 -- Run with: make test
 -- The test runner's sidebar (lua/nimblevim/ui/tests.lua) under nvim --clean, with a client that
--- stands in for neotest's: the rows, status words and counts, the window as drawn (rows and
--- cells from its left edge: without a UI the screen stays 80 wide), the last run, and its keys.
+-- stands in for neotest's: the rows with their icons, status words and counts, the window as drawn
+-- (rows and cells from its left edge: without a UI the screen stays 80 wide), the last run, the
+-- pass and fail icons in the file's gutter, and its keys.
 local root = vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 
@@ -100,6 +101,13 @@ function client:is_running()
   return false
 end
 
+local icons = require("nimblevim.ui.icons")
+local function g(name)
+  return icons.get(name).glyph
+end
+local OPEN, CLOSED, FOLDER = g("chevron.open"), g("chevron.closed"), g("folder.open")
+local PHP, PASS, FAIL, WAIT = g("file.php"), g("diagnostic.ok"), g("diagnostic.error"), g("mark.pending")
+
 local tests = require("nimblevim.ui.tests")
 check("the consumer returns the module", tests.consumer(client) == tests)
 check(
@@ -118,20 +126,32 @@ end
 local rows = tests.rows(snap, { open = {} })
 check(
   "folders open, a file without results closed",
-  vim.deep_equal(texts(rows), { "▾ tests", "  ▾ Unit", "    ▸ CartServiceTest.php" }),
+  vim.deep_equal(texts(rows), {
+    OPEN .. " " .. FOLDER .. " tests",
+    "  " .. OPEN .. " " .. FOLDER .. " Unit",
+    "    " .. CLOSED .. " " .. PHP .. " CartServiceTest.php",
+  }),
   vim.inspect(texts(rows))
 )
 check("no status before a run", rows[3].status == nil)
+check(
+  "icon colours: chevron muted, open folder bright, file by type",
+  rows[1].icon.hl == "NimbleIconBright" and rows[3].icon.hl == "NimbleIconPurple" and rows[1].arrow == 0,
+  vim.inspect(rows[1].icon)
+)
 rows = tests.rows(snap, { open = {}, focused = file })
 check(
   "the file in the editor is open",
-  #rows == 5 and rows[5].text == "      adds up the subtotal",
+  #rows == 5 and rows[5].text == "        " .. WAIT .. " adds up the subtotal" and rows[5].icon.hl == "NimbleIconMuted",
   vim.inspect(texts(rows))
 )
 local function name_cell(r)
   return vim.fn.strdisplaywidth(r.text:sub(1, r.name_col))
 end
-check("tests line up with their file's name", name_cell(rows[4]) == name_cell(rows[3]) and name_cell(rows[4]) == 6)
+check(
+  "a test's icon lines up with its file's name",
+  vim.fn.strdisplaywidth(rows[4].text:sub(1, rows[4].icon.col)) == name_cell(rows[3]) and name_cell(rows[3]) == 8
+)
 local c = tests.counts(snap)
 check("counts before a run", c.tests == 2 and c.passed == 0 and c.failed == 0)
 check("the title says how many tests", vim.deep_equal(tests.meta(c), { { "2 tests", "NimbleListMeta" } }))
@@ -152,8 +172,41 @@ check(
     return r.status or "-"
   end, rows))
 )
+check(
+  "pass and fail icons in their colours",
+  rows[4].text == "        " .. PASS .. " counts every item in the cart"
+    and rows[4].icon.hl == "NimbleIconLeaf"
+    and rows[5].text == "        " .. FAIL .. " adds up the subtotal"
+    and rows[5].icon.hl == "NimbleIconRed",
+  vim.inspect(texts(rows))
+)
 rows = tests.rows(snap, { open = { [file] = false } })
-check("enter's choice wins", #rows == 3 and rows[3].text == "    ▸ CartServiceTest.php")
+local busy = tests.rows({
+  {
+    adapter = "pest",
+    tree = tree,
+    results = results,
+    running = function(id)
+      return id == counts_id
+    end,
+  },
+}, { open = {} })
+check(
+  "a running test's icon in blue",
+  busy[4].status == "running"
+    and busy[4].text == "        " .. g("mark.running") .. " counts every item in the cart"
+    and busy[4].icon.hl == "NimbleIconBlue",
+  vim.inspect(texts(busy))
+)
+results[subtotal_id] = { status = "skipped" }
+check(
+  "a skipped test's icon, the none mark muted",
+  tests.rows(snap, { open = {} })[5].text == "        " .. g("mark.none") .. " adds up the subtotal"
+    and tests.rows(snap, { open = {} })[5].icon.hl == "NimbleIconMuted",
+  vim.inspect(texts(tests.rows(snap, { open = {} })))
+)
+results[subtotal_id] = { status = "failed" }
+check("enter's choice wins", #rows == 3 and rows[3].text == "    " .. CLOSED .. " " .. PHP .. " CartServiceTest.php")
 c = tests.counts(snap)
 check(
   "the counts, coloured",
@@ -208,18 +261,27 @@ check("54 wide at the right", vim.api.nvim_win_get_width(win) == 54 and left + 5
 check("the file's window keeps its band", vim.wo[editor].cursorline)
 check(
   "the selected row is the test under the cursor",
-  vim.api.nvim_get_current_line() == "      adds up the subtotal",
+  vim.api.nvim_get_current_line() == "        " .. FAIL .. " adds up the subtotal",
   vim.api.nvim_get_current_line()
 )
 check("row 0 is the window bar, blank", blank(0))
-check("the title on row 1, 3 cells in", at(1, "Tests", left + 3))
+check("the title and its icon on row 1, 3 cells in", at(1, g("ui.test") .. " Tests", left + 3))
 check("the counts end 3 cells from the edge", at(1, "1 passed  1 failed   ", left + 33))
 check("a blank row under it", blank(2))
-check("folders, arrows muted", at(3, "▾ tests", left + 3) and at(4, "▾ Unit", left + 5))
-check("the file and its status", at(5, "▾ CartServiceTest.php", left + 7) and at(5, "failed   ", left + 45))
-check("the tests and theirs", at(6, "counts every item in the cart", left + 9) and at(6, "passed   ", left + 45))
-check("the selected test's bar", at(7, "▎", left) and at(7, "adds up the subtotal", left + 9))
-check("a blank row, then the last run", blank(8) and at(9, "Last run", left + 3))
+check(
+  "folders with their arrows and icons",
+  at(3, OPEN .. " " .. FOLDER .. " tests", left + 3) and at(4, OPEN .. " " .. FOLDER .. " Unit", left + 5)
+)
+check(
+  "the file, its icon and its status",
+  at(5, OPEN .. " " .. PHP .. " CartServiceTest.php", left + 7) and at(5, "failed   ", left + 45)
+)
+check(
+  "the tests and theirs",
+  at(6, PASS .. " counts every item in the cart", left + 11) and at(6, "passed   ", left + 45)
+)
+check("the selected test's bar", at(7, "▎", left) and at(7, FAIL .. " adds up the subtotal", left + 11))
+check("a blank row, then the last run", blank(8) and at(9, g("ui.recent") .. " Last run", left + 3))
 check("its size and time, 3 cells from the edge", screen(9):match("2 tests in %d+%.%d%ds   $") ~= nil, screen(9))
 
 local buf = vim.api.nvim_win_get_buf(win)
@@ -230,10 +292,58 @@ local function hl_at(lnum, col)
     end
   end
 end
-check("folder names in their colour", hl_at(1, 4) == "NeotestDir" and hl_at(1, 0) == "NimbleListMeta")
-check("the file name in its colour", hl_at(3, 8) == "NeotestFile")
-check("the selected test bright", hl_at(5, 8) == "NimbleSelect")
-check("the title", hl_at(0, 0) == "NimbleListTitle")
+check(
+  "folder names in their colour, arrows muted, open folders bright",
+  hl_at(1, 8) == "NeotestDir" and hl_at(1, 0) == "NimbleIconMuted" and hl_at(1, 4) == "NimbleIconBright"
+)
+check("the file's icon by type, its name in text colour", hl_at(3, 8) == "NimbleIconPurple" and hl_at(3, 12) == nil)
+check("the selected test bright, its icon red", hl_at(5, 12) == "NimbleSelect" and hl_at(5, 8) == "NimbleIconRed")
+check("the title's icon muted", hl_at(0, 0) == "NimbleIconMuted" and hl_at(0, 4) == "NimbleListTitle")
+local function last_run()
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })) do
+    local lines = m[4].virt_lines
+    if lines and lines[2] then
+      return lines[2]
+    end
+  end
+end
+check(
+  "the last run heading: muted icon, bright title",
+  vim.deep_equal(last_run()[1], { g("ui.recent") .. " ", "NimbleIconMuted" })
+    and vim.deep_equal(last_run()[2], { "Last run", "NimbleListTitle" }),
+  vim.inspect(last_run())
+)
+
+-- The gutter of the test file: pass and fail on each test's first line.
+local file_buf = vim.api.nvim_win_get_buf(editor)
+local signs = vim.api.nvim_buf_get_extmarks(file_buf, tests.sign_ns, 0, -1, { details = true })
+check(
+  "a sign on each test's first line",
+  #signs == 2
+    and signs[1][2] == 5
+    and vim.trim(signs[1][4].sign_text) == PASS
+    and signs[1][4].sign_hl_group == "NimbleIconLeaf"
+    and signs[2][2] == 13
+    and vim.trim(signs[2][4].sign_text) == FAIL
+    and signs[2][4].sign_hl_group == "NimbleIconRed",
+  vim.inspect(signs)
+)
+vim.wo[editor].number = true
+vim.wo[editor].statuscolumn = "%!v:lua.require'nimblevim.config.options'.statuscolumn()"
+vim.api.nvim_win_call(editor, function()
+  vim.cmd("normal! gg")
+end)
+local function gutter(row)
+  vim.cmd.redraw()
+  local out = {}
+  for col = 1, 10 do
+    out[#out + 1] = vim.fn.screenstring(row + 1, col)
+  end
+  return table.concat(out)
+end
+check("the gutter's first cell shows pass", gutter(5) == PASS .. "    6    ", gutter(5))
+check("and fail, the number after it", gutter(13) == FAIL .. "   14    ", gutter(13))
+check("a line without a test keeps the plain number", gutter(4) == "     5    ", gutter(4))
 
 local sidebar = require("nimblevim.ui.sidebar")
 vim.wait(100, function()
@@ -255,7 +365,10 @@ vim.api.nvim_feedkeys("K", "x", false)
 check("K goes back", vim.api.nvim_win_get_cursor(win)[1] == 4)
 vim.api.nvim_feedkeys(vim.keycode("<CR>"), "x", false)
 check("enter closes the file", vim.api.nvim_buf_line_count(buf) == 4)
-check("its arrow turns", vim.api.nvim_buf_get_lines(buf, 3, 4, false)[1] == "    ▸ CartServiceTest.php")
+check(
+  "its arrow turns",
+  vim.api.nvim_buf_get_lines(buf, 3, 4, false)[1] == "    " .. CLOSED .. " " .. PHP .. " CartServiceTest.php"
+)
 vim.api.nvim_feedkeys(vim.keycode("<CR>"), "x", false)
 check("and opens it", vim.api.nvim_buf_line_count(buf) == 6)
 vim.api.nvim_win_set_cursor(win, { 6, 0 })

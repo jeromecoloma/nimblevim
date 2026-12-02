@@ -91,11 +91,18 @@ local function diagnostic_mark(buf, lnum)
   return worst and require("nimblevim.ui.icons").diagnostic(worst)
 end
 
--- The gutter, 10 cells: the problem's icon and a space, the number right-aligned in 4, a space, the
--- change mark, 2 spaces; a number of five digits or more shows without the icon. The
--- cursor line shows its own number; in the window with the band (the current one, or the file's
--- while a sidebar or a float has focus) it is the leaf number on the band. A group with no
--- background takes the band from CursorLineNr, the base of the cursor line.
+-- The test runner's pass or fail on a test's first line, from its sign extmarks (ui/tests.lua).
+local function test_mark(buf, lnum)
+  local ns = vim.api.nvim_get_namespaces()["nimblevim.tests.signs"]
+  local m = ns and vim.api.nvim_buf_get_extmarks(buf, ns, { lnum - 1, 0 }, { lnum - 1, -1 }, { details = true })[1]
+  return m and { glyph = vim.trim(m[4].sign_text), hl = m[4].sign_hl_group }
+end
+
+-- The gutter, 10 cells: the problem's icon (or else a test's pass or fail) and a space, the number
+-- right-aligned in 4, a space, the change mark, 2 spaces; a number of five digits or more shows
+-- without the icon. The cursor line shows its own number; in the window with the band (the current
+-- one, or the file's while a sidebar or a float has focus) it is the leaf number on the band. A
+-- group with no background takes the band from CursorLineNr, the base of the cursor line.
 function M.statuscolumn()
   local win = vim.g.statusline_winid
   local wo = vim.wo[win]
@@ -117,7 +124,7 @@ function M.statuscolumn()
   local buf = vim.api.nvim_win_get_buf(win)
   local mark, mark_hl = change_mark(buf, lnum)
   mark = mark and ("%#" .. mark_hl .. "#" .. mark:gsub("%%", "%%%%") .. "%#" .. hl .. "#") or " "
-  local sign = num < 10000 and diagnostic_mark(buf, lnum)
+  local sign = num < 10000 and (diagnostic_mark(buf, lnum) or test_mark(buf, lnum))
   if sign then
     return ("%%#%s#%s %%#%s#%4d %s  "):format(sign.hl, sign.glyph, hl, num, mark)
   end

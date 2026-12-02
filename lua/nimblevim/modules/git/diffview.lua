@@ -1,10 +1,13 @@
 -- diffview-plus is the maintained fork of sindrets/diffview.nvim: same Diffview* commands, same
--- "diffview" Lua module. Restyled: the file panel in the sidebar look (titles with counts on the
--- right, per-file "+3  -2  M"), a label over each side, removed lines on the left and added ones
--- on the right, a rule between the sides and a key row while the panel has focus.
+-- "diffview" Lua module. Restyled: the file panel in the sidebar look (titles with their icon and
+-- counts on the right, folder and file icons, per-file "+3 -2" and the git state's icon), a label
+-- with its icon over each side, removed lines on the left and added ones on the right, a rule
+-- between the sides and a key row while the panel has focus.
 
--- The panel is 36 cells with its separator, as drawn.
-local PANEL_WIDTH = 35
+local icons = require("nimblevim.ui.icons")
+
+-- The panel is 40 cells with its separator, as drawn.
+local PANEL_WIDTH = 39
 -- Right padding inside the panel; its separator column makes the drawn 3.
 local PAD = 2
 -- The 10-cell gutter of the sides: the line number, then blanks where a file shows its marks.
@@ -14,9 +17,13 @@ local SECTIONS = { ["Changes"] = "Changes", ["Staged changes"] = "Staged", ["Con
 
 local function colours()
   vim.api.nvim_set_hl(0, "NimbleDiffRemovedText", { link = "Removed", default = true })
+  vim.api.nvim_set_hl(0, "NimbleDiffLabel", { link = "Normal", default = true })
   require("nimblevim.theme").add(function(p)
     -- In place of the syntax colours and their italic or bold.
-    return { NimbleDiffRemovedText = { fg = p.error, bg = p.diff_delete, nocombine = true } }
+    return {
+      NimbleDiffRemovedText = { fg = p.error, bg = p.diff_delete, nocombine = true },
+      NimbleDiffLabel = { fg = p.fg },
+    }
   end)
 end
 
@@ -34,36 +41,45 @@ local function right(d, row, chunks)
   d:set(row, 0, { virt_text = chunks, virt_text_pos = "right_align", hl_mode = "combine" })
 end
 
-local function status_hl(status)
-  local ok, hl = pcall(function()
-    return require("diffview.hl").get_git_hl(status)
-  end)
-  return ok and hl or "NimbleListMeta"
+-- diffview's fold signs: the tree's chevrons.
+local OPEN, CLOSED = icons.chunk("chevron.open")[1], icons.chunk("chevron.closed")[1]
+
+local function inline(d, row, col, chunks)
+  d:set(row, col, { virt_text = chunks, virt_text_pos = "inline", hl_mode = "combine" })
 end
 
--- The panel's text as diffview writes it, laid out as drawn: section titles keep their name and
--- get the file count on the right; folders and files lose the status column; a file's "3, 2"
--- becomes "+3  -2  M" at the right edge.
+-- The panel's text as diffview writes it, laid out as drawn: section titles get their icon and
+-- the file count on the right; folders and files lose the status column and get their icon; a
+-- file's "3, 2" becomes "+3 -2" and the git state's icon at the right edge.
 local function decorate(d)
   local lines = vim.api.nvim_buf_get_lines(d.buf, 0, -1, false)
   for i, line in ipairs(lines) do
     local row = i - 1
     local name, count = line:match("^(%a[%a ]-) %(([%d/]+)%)$")
     local shown = name and SECTIONS[name]
+    local lead, sign = line:match("^(  +)(" .. vim.pesc(OPEN) .. ")")
+    if not lead then
+      lead, sign = line:match("^(  +)(" .. vim.pesc(CLOSED) .. ")")
+    end
     if shown then
       local n = tonumber(count:match("(%d+)$")) or 0
+      local icon = icons.chunk(icons.heading(shown))
       if n == 0 then
         d:hide(row, 0, #line)
-        d:set(row, 0, { virt_text = { { shown, "NimbleListMeta" } }, virt_text_pos = "inline", hl_mode = "combine" })
+        inline(d, row, 0, { icon, { shown, "NimbleListTitle" } })
       else
         d:hide(row, #shown, #line)
+        inline(d, row, 0, { icon })
         d:gap(row)
       end
       right(d, row, { { files(n), "NimbleListMeta" } })
     elseif line:match("^  %(empty%)$") then
       d:hide(row, 0, #line)
-    elseif line:match("^  +▾ ") or line:match("^  +▸ ") then
+    elseif lead then
       d:hide(row, 0, 2)
+      local at = #lead + #sign
+      d:set(row, #lead, { end_col = at, hl_group = "NimbleIconMuted" })
+      inline(d, row, at, { icons.chunk(icons.folder(sign == OPEN and "open" or "closed")) })
     elseif line:match("^[%a%?!] ") then
       local status = line:sub(1, 1)
       d:hide(row, 0, 2)
@@ -77,20 +93,24 @@ local function decorate(d)
         d:hide(row, s - 1, e)
         chunks = {
           { "+" .. add, "DiffviewFilePanelInsertions" },
-          { "  " },
+          { " " },
           { "-" .. del, "DiffviewFilePanelDeletions" },
           { "  " },
         }
       end
-      chunks[#chunks + 1] = { status, status_hl(status) }
+      -- A state with no icon of its own (copied, type changed) shows as a change.
+      local state = icons.git(status) or icons.get("git.modified")
+      chunks[#chunks + 1] = { state.glyph, state.hl }
       right(d, row, chunks)
-      -- A long name deep in the tree ends in "…" two cells before the counts.
       local last = s and s - 1 or #line
-      -- right() has added its padding to chunks.
+      local first = line:find("%S", 3) or 3
+      inline(d, row, first - 1, { icons.chunk(icons.file(line:sub(first, last))) })
+      -- A long name deep in the tree ends in "…" two cells before the counts; its icon takes 2
+      -- more. right() has added its padding to chunks.
       local used = vim.fn.strdisplaywidth(table.concat(vim.tbl_map(function(c)
         return c[1]
       end, chunks)))
-      local room = PANEL_WIDTH - require("nimblevim.ui.plugin_list").pad - used - 2
+      local room = PANEL_WIDTH - require("nimblevim.ui.plugin_list").pad - used - 2 - 2
       if vim.fn.strdisplaywidth(line:sub(3, last)) > room then
         local cut = 2
         while vim.fn.strdisplaywidth(line:sub(3, cut + 1)) <= room - 1 do
@@ -133,10 +153,10 @@ local function file_of(winid)
   end
 end
 
--- What a side shows: "working copy", the branch for HEAD (and for the index when it holds nothing
--- staged for the file), "index", or the short commit.
+-- What a side shows, and its icon: "working copy", the branch for HEAD (and for the index when it
+-- holds nothing staged for the file), "index", or the short commit.
 local function label(winid, symbol)
-  local ok, text = pcall(function()
+  local ok, text, icon = pcall(function()
     local file, view = file_of(winid)
     if not (file and file.rev) then
       return
@@ -144,27 +164,35 @@ local function label(winid, symbol)
     local RevType = require("diffview.vcs.rev").RevType
     local rev = file.rev
     local function branch()
-      return file.adapter:get_branch_name() or rev:abbrev() or "HEAD"
+      return file.adapter:get_branch_name() or rev:abbrev() or "HEAD", "git.branch"
     end
     if rev.type == RevType.LOCAL then
-      return "working copy"
+      return "working copy", "git.modified"
     elseif rev.type == RevType.STAGE then
       local staged = view and view.panel and view.panel.files and view.panel.files.staged or {}
       for _, entry in ipairs(staged) do
         if entry.path == file.path then
-          return "index"
+          return "index", "git.staged"
         end
       end
       return branch()
     elseif rev.type == RevType.COMMIT and rev:is_head(file.adapter) then
       return branch()
     end
-    return rev:abbrev() or tostring(rev)
+    return rev:abbrev() or tostring(rev), "git.commit"
   end)
   if ok and text then
-    return text
+    return text, icon
   end
   return symbol == "a" and "before" or "after"
+end
+
+-- A side's window bar: its label 10 cells in, after its icon, in the text colour.
+local function bar(winid, symbol)
+  local text, icon = label(winid, symbol)
+  local role = icon and icons.get(icon)
+  local mark = role and ("%#" .. role.hl .. "#" .. role.glyph .. " ") or ""
+  return (" "):rep(10) .. mark .. "%#NimbleDiffLabel#" .. text:gsub("%%", "%%%%")
 end
 
 local function merge(value, set)
@@ -227,7 +255,7 @@ local function side(_, winid, ctx)
   set("signcolumn", "no")
   set("foldcolumn", "0")
   set("statuscolumn", GUTTER)
-  set("winbar", (" "):rep(10) .. label(winid, ctx.symbol):gsub("%%", "%%%%"))
+  set("winbar", bar(winid, ctx.symbol))
   set(
     "winhighlight",
     merge(vim.wo[winid].winhighlight, {
@@ -375,7 +403,7 @@ return {
           use_icons = false,
           show_help_hints = false,
           show_root_path = false,
-          signs = { fold_open = "▾ ", fold_closed = "▸ " },
+          signs = { fold_open = OPEN, fold_closed = CLOSED },
           -- The whole file shows, as drawn: no folds over the lines that did not change.
           view = { foldlevel = 99 },
           file_panel = {

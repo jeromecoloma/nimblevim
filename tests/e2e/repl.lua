@@ -135,16 +135,39 @@ t.check("the file keeps 76 cells", vim.api.nvim_win_get_width(0) == 76, vim.api.
 local parts = side.parts(replwin) or {}
 t.check("with a title row above it and a blank row below it", parts.header and parts.footer)
 local header = parts.header and vim.api.nvim_win_get_buf(parts.header)
+local icons = require("nimblevim.ui.icons")
 t.check(
-  "the title row: blank, then Python REPL",
-  header and vim.deep_equal(vim.api.nvim_buf_get_lines(header, 0, -1, false), { "", "Python REPL" }),
+  "the title row: blank, then Python REPL after its icon",
+  header
+    and vim.deep_equal(
+      vim.api.nvim_buf_get_lines(header, 0, -1, false),
+      { "", icons.get("ui.repl").glyph .. " Python REPL" }
+    ),
   header and vim.inspect(vim.api.nvim_buf_get_lines(header, 0, -1, false))
 )
 local right = header
   and vim.api.nvim_buf_get_extmarks(header, -1, 0, -1, { details = true, type = "virt_text" })[1]
-local shown_meta = right and right[4].virt_text[1][1]
+local shown_meta = right and right[4].virt_text[2][1]
 local python = vim.fn.executable("ipython") == 1 and "ipython" or "python3"
 t.check("and the program on its right", shown_meta == python, shown_meta)
+t.check(
+  "after the python icon",
+  right and vim.deep_equal(right[4].virt_text[1], icons.chunk("file.python")),
+  right and vim.inspect(right[4].virt_text)
+)
+-- Cells as drawn: the panel starts at column 76 (its separator), the title's icon 3 cells in.
+local cells = {
+  { 79, icons.get("ui.repl").glyph, "NimbleIconMuted" },
+  { 81, "P", "NimbleListTitle" },
+}
+for _, c in ipairs(cells) do
+  local cell = t.cell(2, c[1])
+  t.check(
+    ("the title row's cell %d is %s in its colour"):format(c[1], c[3]),
+    cell.char == c[2] and cell.fg == t.hex(c[3]) and cell.bg == t.hex("NimbleList", "bg"),
+    vim.inspect(cell)
+  )
+end
 t.check(
   "the title row is 3 rows with its band",
   parts.header and vim.api.nvim_win_get_position(replwin)[1] == 4,

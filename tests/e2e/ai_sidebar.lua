@@ -40,7 +40,14 @@ local function frame(name, win, tool)
     vim.inspect({ vim.api.nvim_win_get_position(win), vim.api.nvim_win_get_width(win) })
   )
   local lines, meta = header_text(win)
-  t.check(name .. " has the title row", vim.deep_equal(lines, { "", "AI assistant" }), vim.inspect(lines))
+  local ai = require("nimblevim.ui.icons").get("ui.ai")
+  t.check(name .. " has the title row", vim.deep_equal(lines, { "", ai.glyph .. " AI assistant" }), vim.inspect(lines))
+  local icon, title = t.cell(2, 89), t.cell(2, 91)
+  t.check(
+    name .. "'s title: the muted icon 3 cells in, the title after it",
+    icon.char == ai.glyph and icon.fg == t.hex("NimbleIconMuted") and title.char == "A" and title.bold,
+    vim.inspect({ icon, title })
+  )
   t.check(name .. " names the tool on its right", meta == tool, meta)
   t.check(name .. " starts under it", vim.api.nvim_win_get_position(win)[1] == 4, vim.api.nvim_win_get_position(win)[1])
   t.check(name .. " has 2 cells of padding", vim.wo[win].foldcolumn == "2", vim.wo[win].foldcolumn)

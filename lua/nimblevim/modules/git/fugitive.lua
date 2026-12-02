@@ -9,7 +9,8 @@ end
 
 -- The status window (:Git) on top, full width, 12 rows and its blank status line, in the panel
 -- look of ui/plugin_list.lua: a title row with the repo's folder, the header labels in a column,
--- section counts at the right edge and the file names lined up after the status letter.
+-- each heading and label after its muted icon, section counts at the right edge, and each file
+-- with its git state's icon in place of the status letter, then its file type's icon.
 local KEYROW = {
   { "s", "stage" },
   { "u", "unstage" },
@@ -20,19 +21,35 @@ local KEYROW = {
   { "g?", "all keys", right = true },
 }
 local HEIGHT = 12
--- The header labels' column ("Head  main"), and where file names start ("M  composer.json").
+-- The header labels' column ("Head  main").
 local LABEL = 6
-local NAME_COL = 3
 local FILE_SECTIONS = { Untracked = true, Unstaged = true, Staged = true }
+
+local icons = require("nimblevim.ui.icons")
+
+-- A header label's icon: the kit's, else the branch's, as the other labels (Merge, Push ...) name
+-- a ref. A section heading's: the kit's, else a commit's, as the others (Unpushed ...) list commits.
+local function label_icon(key)
+  return icons.chunk(icons.heading(key) or icons.get("git.branch"))
+end
+local function heading_icon(name)
+  return icons.chunk(icons.heading(name:match("^%a+") or name) or icons.get("git.commit"))
+end
+
+-- A file's git state: everything in Staged is staged, the rest by its status letter.
+local function state_icon(section, letter)
+  return icons.chunk(section == "Staged" and "git.staged" or icons.git(letter) or "git.modified")
+end
 
 local current_ns = vim.api.nvim_create_namespace("nimblevim.fugitive.current")
 local group -- made at setup
 local fresh = {} -- windows a split has just made, before the status buffer is read into them
 local dressed = {} -- win -> undo of its options
 
--- What each line of the status buffer is: "header", "heading", "file" or nil.
+-- What each line of the status buffer is: "header", "heading", "file" or nil; and the section of
+-- each file.
 local function kinds(lines)
-  local out, section, top = {}, nil, true
+  local out, sections, section, top = {}, {}, nil, true
   for i, line in ipairs(lines) do
     if line == "" then
       top, section = false, nil
@@ -42,44 +59,55 @@ local function kinds(lines)
       section = line:match("^(%a+)") or ""
       out[i] = line:match(" %(%d+%+?%)$") and "heading" or nil
     elseif FILE_SECTIONS[section] and line:match("^[MADRCUT?!] ") then
-      out[i] = "file"
+      out[i], sections[i] = "file", section
     end
   end
-  return out
+  return out, sections
 end
 
 -- Line 1 ("Head: main") shows the title, and its header goes under it after a blank row, so the
 -- list starts with the drawn blank, title, blank rows under the window bar's own blank row.
+local function inline(d, row, col, chunks)
+  d:set(row, col, { virt_text = chunks, virt_text_pos = "inline" })
+end
+
 local function decorate(d)
   local lines = vim.api.nvim_buf_get_lines(d.buf, 0, -1, false)
-  for i, kind in pairs(kinds(lines)) do
+  local list, sections = kinds(lines)
+  for i, kind in pairs(list) do
     local row, line = i - 1, lines[i]
     if kind == "header" then
       local key, value = line:match("^([^:]+):%s?(.*)$")
       if row == 0 then
         d:hide(0, 0, #line)
-        d:set(0, 0, { virt_text = { { "Git status", "NimbleListTitle" } }, virt_text_pos = "inline" })
+        inline(d, 0, 0, { icons.chunk(icons.heading("Git status")), { "Git status", "NimbleListTitle" } })
         local ok, tree = pcall(vim.fn.FugitiveWorkTree, d.buf)
         if ok and tree ~= "" then
           d:right(0, vim.fn.fnamemodify(tree, ":t"))
         end
-        local header = { { line, "fugitiveHeader" } }
+        local header = { { line, "NimbleListTitle" } }
         if key then
           header = {
-            { key .. (" "):rep(math.max(1, LABEL - #key)), "fugitiveHeader" },
+            label_icon(key),
+            { key, "NimbleListTitle" },
+            { (" "):rep(math.max(1, LABEL - #key)) },
             { value, "fugitiveSymbolicRef" },
           }
         end
         d:set(0, 0, { virt_lines = { { { "", "NimbleList" } }, header } })
       elseif key then
+        inline(d, row, 0, { label_icon(key) })
+        d:set(row, 0, { end_col = #key, hl_group = "NimbleListTitle" })
         d:hide(row, #key, #key + 1, " ")
       end
     elseif kind == "heading" then
       local name, count = line:match("^(.-) %((%d+%+?)%)$")
+      inline(d, row, 0, { heading_icon(name) })
       d:hide(row, #name, #line)
       d:right(row, count)
     elseif kind == "file" then
-      d:set(row, 2, { virt_text = { { (" "):rep(NAME_COL - 2) } }, virt_text_pos = "inline" })
+      d:hide(row, 0, 2)
+      inline(d, row, 2, { state_icon(sections[i], line:sub(1, 1)), icons.chunk(icons.file(line:sub(3))) })
     end
   end
 end

@@ -1,7 +1,8 @@
 -- The test runner's sidebar and output, a neotest consumer in place of neotest's summary. The
 -- sidebar is a column on the right: "Tests" with the counts of the results, the tree of tests with
--- a status word at the right of each file and test, and the last run's size and time under it.
--- A test's output shows in a frame over the editor, the terminal inside a deep box.
+-- folder, file and status icons and a status word at the right of each file and test, and the last
+-- run's size and time under it. A test's output shows in a frame over the editor, the terminal
+-- inside a deep box. Pass and fail also show in the gutter of the test's file, on its first line.
 --
 --   local tests = require("nimblevim.ui.tests")
 --   require("neotest").setup({ consumers = { nimble_tests = tests.consumer },
@@ -21,10 +22,13 @@ M.box_rows = 1
 M.box_cols = 3
 
 local list = require("nimblevim.ui.plugin_list")
+local icons = require("nimblevim.ui.icons")
 
 local PAD = list.pad
 local ns = vim.api.nvim_create_namespace("nimblevim.tests")
 local sel_ns = vim.api.nvim_create_namespace("nimblevim.tests.selected")
+-- Read by the gutter (config/options.lua) by this name.
+M.sign_ns = vim.api.nvim_create_namespace("nimblevim.tests.signs")
 local group = vim.api.nvim_create_augroup("nimblevim.tests", { clear = true })
 
 local STATUS_HL = {
@@ -33,7 +37,14 @@ local STATUS_HL = {
   skipped = "NeotestSkipped",
   running = "NeotestRunning",
 }
-local NAME_HL = { dir = "NeotestDir", file = "NeotestFile", namespace = "NeotestNamespace" }
+local NAME_HL = { dir = "NeotestDir", namespace = "NeotestNamespace" }
+-- A test's icon by its status; a test not run yet waits.
+local STATUS_ICON = {
+  passed = "diagnostic.ok",
+  failed = "diagnostic.error",
+  skipped = "mark.none",
+  running = "mark.running",
+}
 
 local KEYROW = {
   { "r", "run" },
@@ -133,8 +144,21 @@ function M.rows(snap, state)
       local children = node:children()
       local expandable = #children > 0
       local open = expandable and is_open(node, results, state)
+      local status = status_of(node, results, running)
       local lead = (" "):rep(2 * depth)
-      local text = expandable and (lead .. (open and "▾" or "▸") .. " ") or lead
+      local text = lead .. (expandable and icons.chunk(open and "chevron.open" or "chevron.closed")[1] or "  ")
+      local icon
+      if pos.type == "dir" then
+        icon = icons.folder(open and "open" or "closed")
+      elseif pos.type == "file" then
+        icon = icons.file(pos.path)
+      elseif pos.type == "test" then
+        icon = icons.get(STATUS_ICON[status] or "mark.pending")
+      else
+        icon = icons.get("kind.namespace")
+      end
+      local icon_col = #text
+      text = text .. icon.glyph .. " "
       rows[#rows + 1] = {
         id = pos.id,
         adapter = s.adapter,
@@ -145,8 +169,9 @@ function M.rows(snap, state)
         depth = depth,
         expandable = expandable,
         open = open,
-        status = status_of(node, results, running),
+        status = status,
         arrow = expandable and #lead or nil,
+        icon = { col = icon_col, end_col = icon_col + #icon.glyph, hl = icon.hl },
         name_col = #text,
         text = text .. pos.name,
       }
@@ -280,7 +305,8 @@ local function render()
   end
   local keep = row_at_cursor()
   st.rows = M.rows(st.snap)
-  local lines = { "Tests" }
+  local title = icons.get("ui.test").glyph .. " "
+  local lines = { title .. "Tests" }
   for _, row in ipairs(st.rows) do
     lines[#lines + 1] = row.text
   end
@@ -293,7 +319,8 @@ local function render()
 
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   local meta = M.meta(M.counts(st.snap))
-  vim.api.nvim_buf_set_extmark(buf, ns, 0, 0, {
+  vim.api.nvim_buf_set_extmark(buf, ns, 0, 0, { end_col = #title, hl_group = "NimbleIconMuted" })
+  vim.api.nvim_buf_set_extmark(buf, ns, 0, #title, {
     end_col = #lines[1],
     hl_group = "NimbleListTitle",
     virt_text = vim.list_extend(meta, { { (" "):rep(PAD) } }),
@@ -304,10 +331,15 @@ local function render()
     local lnum = FIRST + i - 1
     if row.arrow then
       vim.api.nvim_buf_set_extmark(buf, ns, lnum, row.arrow, {
-        end_col = row.arrow + #"▾",
-        hl_group = "NimbleListMeta",
+        end_col = row.icon.col - 1,
+        hl_group = "NimbleIconMuted",
       })
     end
+    vim.api.nvim_buf_set_extmark(buf, ns, lnum, row.icon.col, {
+      end_col = row.icon.end_col,
+      hl_group = row.icon.hl,
+      priority = 200,
+    })
     if NAME_HL[row.type] then
       vim.api.nvim_buf_set_extmark(buf, ns, lnum, row.name_col, {
         end_col = #row.text,
@@ -338,11 +370,12 @@ local function render()
   -- Under the last row: a blank row, then the last run.
   local width = (valid(st.win) and vim.api.nvim_win_get_width(st.win) or M.width) - PAD
   local done = M.last_run(st.runs[#st.runs])
-  local gap = math.max(1, width - #"Last run" - vim.api.nvim_strwidth(done) - PAD)
+  local last = icons.chunk(icons.heading("Last run"))
+  local gap = math.max(1, width - 2 - #"Last run" - vim.api.nvim_strwidth(done) - PAD)
   vim.api.nvim_buf_set_extmark(buf, ns, #lines - 1, 0, {
     virt_lines = {
       { { "", "NimbleList" } },
-      { { "Last run", "NimbleListMeta" }, { (" "):rep(gap), "NimbleList" }, { done, "NimbleListMeta" } },
+      { last, { "Last run", "NimbleListTitle" }, { (" "):rep(gap), "NimbleList" }, { done, "NimbleListMeta" } },
     },
   })
 
@@ -355,10 +388,49 @@ local function render()
   mark_selected()
 end
 
--- Reads the trees and results from neotest (in its async context), then draws.
+-- Gutter ---------------------------------------------------------------------------------------
+
+-- The status icon of each test that has one, on its first line in every loaded buffer of its file.
+local signed = {}
+local function place_signs()
+  for buf in pairs(signed) do
+    if vim.api.nvim_buf_is_valid(buf) then
+      vim.api.nvim_buf_clear_namespace(buf, M.sign_ns, 0, -1)
+    end
+  end
+  signed = {}
+  local bufs = {}
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    local name = vim.api.nvim_buf_is_loaded(buf) and vim.api.nvim_buf_get_name(buf) or ""
+    if name ~= "" then
+      bufs[vim.uv.fs_realpath(name) or name] = buf
+    end
+  end
+  for _, s in ipairs(st.snap or {}) do
+    local results = s.results or {}
+    for _, node in s.tree:iter_nodes() do
+      local pos = node:data()
+      local buf = pos.type == "test" and pos.range and bufs[pos.path]
+      if buf then
+        local status = s.running and s.running(pos.id) and "running" or (results[pos.id] or {}).status
+        local icon = STATUS_ICON[status] and icons.get(STATUS_ICON[status])
+        if icon and pos.range[1] < vim.api.nvim_buf_line_count(buf) then
+          vim.api.nvim_buf_set_extmark(buf, M.sign_ns, pos.range[1], 0, {
+            sign_text = icon.glyph,
+            sign_hl_group = icon.hl,
+          })
+          signed[buf] = true
+        end
+      end
+    end
+  end
+end
+
+-- Reads the trees and results from neotest (in its async context), then draws the gutter and,
+-- while open, the sidebar.
 local busy, again = false, false
 local function refresh()
-  if not (client and valid(st.win)) then
+  if not client then
     return
   end
   if busy then
@@ -386,6 +458,7 @@ local function refresh()
   local function done(snap)
     busy = false
     st.snap = snap
+    place_signs()
     render()
     if again then
       again = false
@@ -502,6 +575,7 @@ function M.output(id, adapter, name, enter, quiet)
     height = M.output_height,
     at = M.output_at,
     title = "Test output",
+    icon = icons.heading("Test output"),
     count = name,
     backdrop = false,
     filetype = "nimbletestoutput",
@@ -861,6 +935,14 @@ function M.consumer(c)
 end
 
 local function setup()
+  vim.api.nvim_create_autocmd("BufReadPost", {
+    group = group,
+    callback = function()
+      if st.snap then
+        place_signs()
+      end
+    end,
+  })
   vim.api.nvim_create_autocmd("WinEnter", {
     group = group,
     callback = function()

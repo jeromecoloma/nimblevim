@@ -68,6 +68,12 @@ check("width fits the body plus padding and border", fit.outer.width == 30 + 4 +
 local titled = frame.layout({ title = "Restart", count = "2 pending" }, screen)
 local with_icon = frame.layout({ title = "Restart", icon = "ui.restart", count = "2 pending" }, screen)
 check("a title icon widens the title by its cell and a space", with_icon.outer.width == titled.outer.width + 2)
+local long = { title = "Test output", count = "adds up the subtotal" }
+check(
+  "a title's icon takes 2 cells more",
+  frame.layout(vim.tbl_extend("force", long, { icon = "ui.test_output" }), screen).outer.width
+    == frame.layout(long, screen).outer.width + 2
+)
 local keys_fit = frame.layout({ keys = { { "enter", "apply" }, { "esc", "cancel", right = true } } }, screen)
 check("or the key row", keys_fit.outer.width == keyrow.width({ { "enter", "apply" }, { "esc", "cancel" } }) + 4 + 2)
 
@@ -200,6 +206,27 @@ check("the title icon before the title", head == "  " .. add.glyph .. " Add file
 local icon_marks = vim.api.nvim_buf_get_extmarks(titled_frame.buf, -1, { 0, 2 }, { 0, 2 }, { details = true })
 check("in the icon's group", #icon_marks == 1 and icon_marks[1][4].hl_group == add.hl, vim.inspect(icon_marks))
 titled_frame:close()
+local with_icon =
+  frame.open({ width = 84, height = 16, title = "Test output", icon = "ui.test_output", count = "fails" })
+local glyph = require("nimblevim.ui.icons").get("ui.test_output").glyph
+local head = vim.api.nvim_buf_get_lines(with_icon.buf, 0, 1, false)[1]
+check(
+  "a title's icon after the padding, the title after it, the count still at the right",
+  head:find("^  " .. vim.pesc(glyph) .. " Test output") ~= nil
+    and head:sub(-5) == "fails"
+    and vim.api.nvim_strwidth(head) == 80,
+  head
+)
+local head_marks = vim.api.nvim_buf_get_extmarks(with_icon.buf, -1, { 0, 0 }, { 0, -1 }, { details = true })
+check(
+  "the icon muted, the title in its colour",
+  head_marks[1][3] == 2
+    and head_marks[1][4].hl_group == "NimbleIconMuted"
+    and head_marks[2][3] == 3 + #glyph
+    and head_marks[2][4].hl_group == "NimbleFrameTitle",
+  vim.inspect(head_marks)
+)
+with_icon:close()
 local function joins(fr)
   return vim.tbl_map(function(w)
     local c = vim.api.nvim_win_get_config(w)
