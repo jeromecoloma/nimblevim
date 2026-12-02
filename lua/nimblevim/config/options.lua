@@ -76,10 +76,18 @@ local function change_mark(buf, lnum)
   end
 end
 
--- The gutter, 10 cells: the number right-aligned in 6, a space, the change mark, 2 spaces. The
--- cursor line shows its own number; in the window with the band (the current one, or the file's
--- while a sidebar or a float has focus) it is the leaf number on the band. A group with no
--- background takes the band from CursorLineNr, the base of the cursor line.
+-- The test runner's pass or fail on a test's first line, from its sign extmarks (ui/tests.lua).
+local function test_mark(buf, lnum)
+  local ns = vim.api.nvim_get_namespaces()["nimblevim.tests.signs"]
+  local m = ns and vim.api.nvim_buf_get_extmarks(buf, ns, { lnum - 1, 0 }, { lnum - 1, -1 }, { details = true })[1]
+  return m and { glyph = vim.trim(m[4].sign_text), hl = m[4].sign_hl_group }
+end
+
+-- The gutter, 10 cells: the number right-aligned in 6, a space, the change mark, 2 spaces. A test's
+-- mark and a space take the first 2 of the number's 6; a number of five digits or more shows
+-- without it. The cursor line shows its own number; in the window with the band (the current one,
+-- or the file's while a sidebar or a float has focus) it is the leaf number on the band. A group
+-- with no background takes the band from CursorLineNr, the base of the cursor line.
 function M.statuscolumn()
   local win = vim.g.statusline_winid
   local wo = vim.wo[win]
@@ -98,8 +106,13 @@ function M.statuscolumn()
     num = wo.relativenumber and rel or lnum
     hl = lnum < vim.api.nvim_win_get_cursor(win)[1] and "LineNrAbove" or "LineNrBelow"
   end
-  local mark, mark_hl = change_mark(vim.api.nvim_win_get_buf(win), lnum)
+  local buf = vim.api.nvim_win_get_buf(win)
+  local mark, mark_hl = change_mark(buf, lnum)
   mark = mark and ("%#" .. mark_hl .. "#" .. mark:gsub("%%", "%%%%") .. "%#" .. hl .. "#") or " "
+  local sign = num < 10000 and test_mark(buf, lnum)
+  if sign then
+    return ("%%#%s#%s %%#%s#%4d %s  "):format(sign.hl, sign.glyph, hl, num, mark)
+  end
   return ("%%#%s#%6d %s  "):format(hl, num, mark)
 end
 

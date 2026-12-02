@@ -230,10 +230,18 @@ checks["git.fugitive"] = function(p)
         return c[1]
       end, d[key] or {}))
     end
+    local icons = require("nimblevim.ui.icons")
+    local function icon(name)
+      return icons.chunk(name)[1]
+    end
     t.check(
-      p .. "the first line shows the title and the repo's folder",
+      p .. "the first line shows the title after its muted icon, and the repo's folder",
       has(0, function(d)
-        return d.virt_text_pos == "inline" and chunks(d, "virt_text") == "Git status"
+        return d.virt_text_pos == "inline"
+          and vim.deep_equal(
+            d.virt_text,
+            { { icon("git.branch"), "NimbleIconMuted" }, { "Git status", "NimbleListTitle" } }
+          )
       end) and has(0, function(d)
         return d.virt_text_pos == "right_align" and chunks(d, "virt_text") == "repo   "
       end) and has(0, function(d)
@@ -242,18 +250,40 @@ checks["git.fugitive"] = function(p)
       vim.inspect(marks)
     )
     t.check(
-      p .. "and its header under it as a label column after a blank row",
+      p .. "and its header under it as a label column after a blank row, the label bright after its icon",
       has(0, function(d)
         local v = d.virt_lines or {}
-        return #v == 2 and chunks(v, 1) == "" and table.concat(vim.tbl_map(function(c)
-          return c[1]
-        end, v[2])):match("^Head  %S") ~= nil
+        return #v == 2
+          and chunks(v, 1) == ""
+          and table.concat(vim.tbl_map(function(c)
+              return c[1]
+            end, v[2]))
+              :match("^" .. vim.pesc(icon("git.branch")) .. "Head  %S")
+            ~= nil
+          and vim.deep_equal(v[2][1], { icon("git.branch"), "NimbleIconMuted" })
+          and v[2][2][2] == "NimbleListTitle"
+      end),
+      vim.inspect(marks)
+    )
+    local help
+    for i, line in ipairs(lines) do
+      help = help or (line:match("^Help:") and i)
+    end
+    t.check(
+      p .. "the Help label bright after its icon",
+      help and has(help - 1, function(d)
+        return d.virt_text_pos == "inline" and vim.deep_equal(d.virt_text, { { icon("ui.help"), "NimbleIconMuted" } })
+      end) and has(help - 1, function(d)
+        return d.hl_group == "NimbleListTitle" and d.end_col == 4
       end),
       vim.inspect(marks)
     )
     t.check(
-      p .. "a section's count at the right edge",
+      p .. "a section's muted icon and its count at the right edge",
       heading and has(heading - 1, function(d)
+        return d.virt_text_pos == "inline"
+          and vim.deep_equal(d.virt_text, { { icon("git.modified"), "NimbleIconMuted" } })
+      end) and has(heading - 1, function(d)
         return d.virt_text_pos == "right_align" and chunks(d, "virt_text") == "1   "
       end) and has(heading - 1, function(d)
         return d.conceal == "" and d.end_col == #lines[heading]
@@ -261,9 +291,13 @@ checks["git.fugitive"] = function(p)
       vim.inspect(marks)
     )
     t.check(
-      p .. "file names start after a 3-cell status column",
+      p .. "a file's git state is its icon, no letter, then its file type's icon",
       entry and has(entry - 1, function(d, col)
-        return col == 2 and d.virt_text_pos == "inline" and chunks(d, "virt_text") == " "
+        return col == 2
+          and d.virt_text_pos == "inline"
+          and vim.deep_equal(d.virt_text, { { icon("git.modified"), "NimbleIconAmber" }, icons.chunk("file.text") })
+      end) and has(entry - 1, function(d, col)
+        return col == 0 and d.conceal == "" and d.end_col == 2
       end),
       vim.inspect(marks)
     )
@@ -860,6 +894,15 @@ checks["tools.test"] = function(p)
     )
     local shared = require("nimblevim.ui.frame").border
     t.check(p .. "with the frame's border", vim.deep_equal(vim.api.nvim_win_get_config(f.win).border, shared))
+    local icon, name = t.cell(25, 13), t.cell(25, 15)
+    t.check(
+      p .. "the title's muted icon 3 cells in, the title after it",
+      icon.char == require("nimblevim.ui.icons").get("ui.test_output").glyph
+        and icon.fg == t.hex("NimbleIconMuted")
+        and name.char == "T"
+        and name.fg == t.hex("NimbleFrameTitle"),
+      vim.inspect({ icon, name })
+    )
     local _, out = tests.output_frame()
     local top
     t.check(
@@ -892,7 +935,27 @@ checks["tools.test"] = function(p)
     end)
   )
   local signs = vim.fn.sign_getplaced(buf, { group = "neotest-status" })[1].signs
-  t.check(p .. "no test marks in the gutter", #signs == 0, vim.inspect(signs))
+  t.check(p .. "no neotest marks in the gutter", #signs == 0, vim.inspect(signs))
+  local icons = require("nimblevim.ui.icons")
+  local pass, fail = icons.get("diagnostic.ok"), icons.get("diagnostic.error")
+  local function mark(lnum)
+    local g = t.gutter(lnum)
+    return g.text, g.at(0)
+  end
+  t.check(
+    p .. "pass and fail icons on each test's first line, in the gutter's first cell",
+    t.wait(5000, function()
+      local a, ah = mark(3)
+      local b, bh = mark(7)
+      return a:sub(1, #pass.glyph) == pass.glyph
+        and ah == pass.hl
+        and b:sub(1, #fail.glyph) == fail.glyph
+        and bh == fail.hl
+        and vim.fn.strdisplaywidth(a) == 10
+        and not mark(4):find(pass.glyph, 1, true)
+    end),
+    vim.inspect({ mark(3), mark(7) })
+  )
 
   -- The sidebar. Rows and columns are 0-based screen cells.
   local function screen(row, from)
@@ -932,11 +995,22 @@ checks["tools.test"] = function(p)
   t.check(
     p .. "on the test under the cursor in the file",
     t.wait(5000, function()
-      return vim.api.nvim_get_current_line() == "      fails"
+      return vim.api.nvim_get_current_line():find("fails$") ~= nil
     end),
     vim.api.nvim_get_current_line()
   )
-  local rows = { "Tests", "▾ tests", "  ▾ Unit", "    ▾ ExampleTest.php", "      adds", "      fails" }
+  local function g(name)
+    return icons.get(name).glyph .. " "
+  end
+  local open, folder = g("chevron.open"), g("folder.open")
+  local rows = {
+    g("ui.test") .. "Tests",
+    open .. folder .. "tests",
+    "  " .. open .. folder .. "Unit",
+    "    " .. open .. g("file.php") .. "ExampleTest.php",
+    "        " .. g("diagnostic.ok") .. "adds",
+    "        " .. g("diagnostic.error") .. "fails",
+  }
   t.check(
     p .. "the tree of tests, folders and the file open",
     t.wait(5000, function()
@@ -945,19 +1019,47 @@ checks["tools.test"] = function(p)
     vim.inspect(vim.api.nvim_buf_get_lines(0, 0, -1, false))
   )
   t.check(p .. "row 1 is blank", blank(1))
-  t.check(p .. "the title on row 2, 3 cells in", at(2, "Tests", 99))
+  t.check(p .. "the title on row 2, its icon 3 cells in", at(2, g("ui.test") .. "Tests", 99))
   t.check(p .. "the counts at its right, 3 cells from the edge", at(2, "1 passed  1 failed   ", 129))
   t.check(p .. "row 3 is blank", blank(3))
-  t.check(p .. "folders from row 4", at(4, "▾ tests", 99))
-  t.check(p .. "the file's status at the right", at(6, "▾ ExampleTest.php", 103) and at(6, "failed   ", 141))
-  t.check(p .. "each test's status", at(7, "adds", 105) and at(7, "passed   ", 141) and at(8, "failed   ", 141))
-  t.check(p .. "a blank row, then the last run", blank(9) and at(10, "Last run", 99))
+  t.check(p .. "folders from row 4", at(4, rows[2], 99))
+  t.check(p .. "the file's status at the right", at(6, vim.trim(rows[4]), 103) and at(6, "failed   ", 141))
+  t.check(
+    p .. "each test's icon and status",
+    at(7, vim.trim(rows[5]), 107) and at(7, "passed   ", 141) and at(8, "failed   ", 141)
+  )
+  t.check(p .. "a blank row, then the last run", blank(9) and at(10, g("ui.recent") .. "Last run", 99))
   t.check(p .. "how many tests and how long", screen(10):match("2 tests in %d+%.%d%ds   $") ~= nil, screen(10))
-  local title = t.cell(2, 99)
+  local title = t.cell(2, 101)
   t.check(
     p .. "the title bold and bright on the deep background",
     title.char == "T" and title.bold and title.fg == t.hex("NimbleListTitle") and title.bg == t.hex("NimbleList", "bg"),
     vim.inspect(title)
+  )
+  -- Buffer cells: line, and cell from the text's start (3 cells in).
+  local cells = {
+    { 1, 0, "NimbleIconMuted", "the title's icon" },
+    { 2, 0, "NimbleIconMuted", "a chevron" },
+    { 2, 2, "NimbleIconBright", "an open folder" },
+    { 2, 4, "NeotestDir", "a folder's name" },
+    { 4, 6, "NimbleIconPurple", "the php file's icon" },
+    { 4, 8, "NimbleList", "the file's name" },
+    { 5, 8, "NimbleIconLeaf", "a passed test's icon" },
+    { 6, 8, "NimbleIconRed", "a failed test's icon" },
+  }
+  for _, c in ipairs(cells) do
+    local cell = t.text_cell(side, c[1], c[2])
+    t.check(p .. c[4] .. " in its colour", cell.fg == t.hex(c[3]), vim.inspect(cell))
+  end
+  local last
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(vim.api.nvim_win_get_buf(side), -1, 0, -1, { details = true })) do
+    local l = m[4].virt_lines
+    last = l and l[2] or last
+  end
+  t.check(
+    p .. "the last run's muted icon and bright title",
+    last and last[1][1] == g("ui.recent") and last[1][2] == "NimbleIconMuted" and last[2][2] == "NimbleListTitle",
+    vim.inspect(last)
   )
   t.check(
     p .. "drawn 54 wide on its background, the separator beside it in the editor colour",

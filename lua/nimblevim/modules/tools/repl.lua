@@ -120,7 +120,9 @@ local function open(bufnr)
   vim.api.nvim_set_option_value("cursorline", false, { win = win, scope = "local" })
   side.dress(win, {
     title = ft == "python" and "Python REPL" or "REPL",
+    icon = "ui.repl",
     meta = ft == "python" and python()[1] or ft,
+    meta_icon = ft == "python" and "file.python" or nil,
     panel = PANEL,
   })
   transcript(win)

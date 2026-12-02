@@ -69,7 +69,7 @@ for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
   elseif n == file then
     t.check(
       "the working file in the diff shows its label, not breadcrumbs",
-      not crumbs and vim.trim(winbar(w)) == "working copy",
+      not crumbs and vim.trim(winbar(w)) == require("nimblevim.ui.icons").chunk("git.modified")[1] .. "working copy",
       winbar(w)
     )
   end

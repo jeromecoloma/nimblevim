@@ -11,7 +11,7 @@ local function sidebar()
   local function dress(buf)
     local win = vim.fn.bufwinid(buf)
     if win ~= -1 and vim.api.nvim_win_get_config(win).relative == "" then
-      side.dress(win, { title = "AI assistant", meta = "claude", panel = PANEL })
+      side.dress(win, { title = "AI assistant", icon = "ui.ai", meta = "claude", panel = PANEL })
     end
   end
   local group = vim.api.nvim_create_augroup("nimblevim.claudecode", { clear = true })

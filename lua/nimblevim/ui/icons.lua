@@ -408,6 +408,7 @@ local HEADINGS = {
   assistant = "ui.ai",
   you = "git.author",
   ["copilot suggestion"] = "ui.copilot",
+  conflicts = "git.conflict",
 }
 
 -- "More from <module>", "Keys in <tab>", "Change 1 of 2": the words before the variable part.

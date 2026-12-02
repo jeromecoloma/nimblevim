@@ -65,7 +65,7 @@ local function sidebar()
       local win = vim.fn.bufwinid(ev.buf)
       if win ~= -1 and vim.api.nvim_win_get_config(win).relative == "" then
         local tool = vim.b[ev.buf].sidekick_cli
-        side.dress(win, { title = "AI assistant", meta = tool and tool.name, panel = PANEL })
+        side.dress(win, { title = "AI assistant", icon = "ui.ai", meta = tool and tool.name, panel = PANEL })
       end
     end,
   })

@@ -472,7 +472,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `ui.rainbow` | on | Rainbow brackets | rainbow-delimiters.nvim |
 | `ui.illuminate` | on | Highlights the word under the cursor where the language server finds it | vim-illuminate |
 | `tools.repl` | off | Python REPL beside the file | iron.nvim |
-| `tools.test` | off | Run the nearest test or the file's tests with Pest; a sidebar with the tests and their results (`r` run, `o` output, `i` go to test, `J` next failed, `w` watch, `enter` expand), a failed test's output in a frame | neotest, neotest-pest |
+| `tools.test` | off | Run the nearest test or the file's tests with Pest; a sidebar with the tests and their results (`r` run, `o` output, `i` go to test, `J` next failed, `w` watch, `enter` expand), pass and fail marks in the test file's gutter, a failed test's output in a frame | neotest, neotest-pest |
 | `tools.php-refactor` | on | PHP refactor menu and new class | phpactor (built with Composer) |
 | `tools.diagnostics-list` | off | Diagnostics list (`:Trouble diagnostics`) | trouble.nvim |
 | `tools.markdown-render` | on | Renders Markdown in the buffer | render-markdown.nvim |
