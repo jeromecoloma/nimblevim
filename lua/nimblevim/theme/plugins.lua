@@ -216,16 +216,15 @@ function M.by_plugin(p)
   }
 
   -- Markdown rendering: each heading's icon and text in its level's colour (the board kit's for
-  -- levels 1 to 3), code on the deep background, the table's head in the function colour and its
-  -- body muted.
+  -- levels 1 to 3), code on the deep background, the table's lines in the frame line colour.
   local md = {
     RenderMarkdownCode = { bg = p.bg_deep },
     RenderMarkdownCodeInfo = { fg = p.muted },
     RenderMarkdownCodeInline = { fg = p.fg, bg = p.bg_deep },
     RenderMarkdownBullet = { fg = p.keyword },
     RenderMarkdownDash = { fg = p.line },
-    RenderMarkdownTableHead = { fg = p.func },
-    RenderMarkdownTableRow = { fg = p.muted },
+    RenderMarkdownTableHead = { fg = p.border },
+    RenderMarkdownTableRow = { fg = p.border },
   }
   local levels = { p.func, p.type, p.property, p.leaf, p.number, p.constant }
   for i = 1, 6 do

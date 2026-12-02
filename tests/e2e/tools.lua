@@ -727,6 +727,12 @@ checks["tools.markdown-render"] = function(p)
     end)
   )
   t.check(
+    p .. "the table's lines in the frame line colour, head and body",
+    t.hex("RenderMarkdownTableHead") == t.hex("NimbleFrameBorder")
+      and t.hex("RenderMarkdownTableRow") == t.hex("NimbleFrameBorder"),
+    vim.inspect({ t.hex("RenderMarkdownTableHead"), t.hex("RenderMarkdownTableRow") })
+  )
+  t.check(
     p .. "a price in a cell is a number",
     find(function(row, col, d)
       return row == 10 and d.hl_group == "Number" and col == 11 and d.end_col == 11 + #"£4.50"
