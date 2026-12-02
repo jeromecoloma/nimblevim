@@ -26,18 +26,23 @@ end
 local function tabline()
   return t.bar().text
 end
+local icons = require("nimblevim.ui.icons")
+local TXT = icons.file("a.txt").glyph .. " "
+local DOT = icons.get("mark.modified").glyph
 t.check("the top bar is always shown", vim.o.showtabline == 2, vim.o.showtabline)
 local shown = tabline()
 local a, b, c =
-  shown:find("   1  one.txt   ", 1, true),
-  shown:find("   2  two.txt   ", 1, true),
-  shown:find("   3  three.txt   ", 1, true)
+  shown:find("   1  " .. TXT .. "one.txt   ", 1, true),
+  shown:find("   2  " .. TXT .. "two.txt   ", 1, true),
+  shown:find("   3  " .. TXT .. "three.txt   ", 1, true)
 t.check("the top bar numbers the buffers in order", a and b and c and a < b and b < c, shown)
-t.check("the current one is drawn as current", t.bar().at(c + 2) == "NimbleBarTabNumberCurrent", t.bar().at(c + 2))
+local cc = vim.fn.strchars(shown:sub(1, c - 1))
+t.check("the current one is drawn as current", t.bar().at(cc + 3) == "NimbleBarTabNumberCurrent", t.bar().at(cc + 3))
+t.check("with its file's icon", t.bar().at(cc + 6) == "NimbleIconMutedOnNimbleBarTabCurrent", t.bar().at(cc + 6))
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { "changed" })
-t.check("a changed buffer is marked", tabline():find("three.txt ●", 1, true) ~= nil, tabline())
+t.check("a changed buffer is marked", tabline():find("three.txt " .. DOT, 1, true) ~= nil, tabline())
 vim.cmd("silent write")
-t.check("and unmarked once written", tabline():find("●", 1, true) == nil, tabline())
+t.check("and unmarked once written", tabline():find(DOT, 1, true) == nil, tabline())
 t.check("three buffers are open", listed() == 3, listed())
 
 t.keys("<leader>2")
@@ -160,7 +165,7 @@ t.check("<leader>q closes the buffer", not vim.api.nvim_buf_is_valid(two) or not
 t.check("<leader>q keeps the windows", splits() == wins, splits())
 t.check("two buffers are left", listed() == 2, listed())
 shown = tabline()
-t.check("the top bar numbers them again", shown:find("   2  three.txt   ", 1, true) ~= nil, shown)
+t.check("the top bar numbers them again", shown:find("   2  " .. TXT .. "three.txt   ", 1, true) ~= nil, shown)
 t.keys("<leader>2")
 t.check("<leader>2 follows the new numbers", current() == "three", current())
 

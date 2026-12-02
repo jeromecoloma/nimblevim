@@ -31,6 +31,7 @@ return {
     { "n", "<leader>nd", noice("dismiss"), desc = "Dismiss messages" },
   },
   plugins = function()
+    local search = require("nimblevim.ui.icons").get("ui.search")
     return {
       now_if_live({
         "folke/noice.nvim",
@@ -60,13 +61,14 @@ return {
             },
           },
           -- The command line on the bottom row: two blank cells, then ":" and the command, with no
-          -- icons. The "icon" is a blank cell, and noice adds one more after it.
+          -- icons. The "icon" is a blank cell, and noice adds one more after it. A search shows two blank
+          -- cells, the search icon and a blank before its "/" or "?".
           cmdline = {
             view = "cmdline",
             format = {
               cmdline = { icon = " ", conceal = false, lang = false },
-              search_down = { icon = " ", conceal = false, lang = false },
-              search_up = { icon = " ", conceal = false, lang = false },
+              search_down = { icon = "  " .. search.glyph, icon_hl_group = search.hl, conceal = false, lang = false },
+              search_up = { icon = "  " .. search.glyph, icon_hl_group = search.hl, conceal = false, lang = false },
               filter = { icon = " ", conceal = false },
               lua = { icon = " ", conceal = false },
               help = { icon = " ", conceal = false },

@@ -78,6 +78,73 @@ do
   end
   check("the change mark after the number", marked.str == "     1 ▎  ", ("%q"):format(marked.str))
   check("in the colour of its kind", marked_hl == "Added", marked_hl)
+
+  -- A problem on a line: its icon (ui/icons.lua) in the first cell, the number in 4 after a space.
+  local icons = require("nimblevim.ui.icons")
+  local dns = vim.api.nvim_create_namespace("config_test")
+  local sev = vim.diagnostic.severity
+  vim.diagnostic.set(dns, buf, {
+    { lnum = 5, col = 0, message = "w", severity = sev.WARN },
+    { lnum = 6, col = 0, message = "h", severity = sev.HINT },
+    { lnum = 6, col = 1, message = "e", severity = sev.ERROR },
+    { lnum = 4, col = 0, message = "on the cursor's line", severity = sev.INFO },
+  })
+  local function at(res, col)
+    local group
+    for _, h in ipairs(res.highlights) do
+      if h.start <= col then
+        group = h.group
+      end
+    end
+    return group
+  end
+  local warn = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = 6, highlights = true, winid = 0 })
+  local w = icons.diagnostic(sev.WARN)
+  check("a warning's icon in the gutter", warn.str == w.glyph .. "    1 ▎  ", ("%q"):format(warn.str))
+  check("in its status colour", at(warn, 0) == w.hl and w.hl == "NimbleIconAmber", at(warn, 0))
+  check("the number keeps its group", at(warn, #w.glyph + 4) == "LineNrBelow", at(warn, #w.glyph + 4))
+  local worst = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = 7, highlights = true, winid = 0 })
+  local e = icons.diagnostic(sev.ERROR)
+  check("the worst problem of a line shows", vim.startswith(worst.str, e.glyph .. " ") and at(worst, 0) == e.hl, worst.str)
+  local here = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = 5, highlights = true, winid = 0 })
+  local i = icons.diagnostic(sev.INFO)
+  check("on the cursor's line too", here.str == i.glyph .. "    5    " and at(here, 0) == i.hl, here.str)
+  local signed = vim.api.nvim_buf_get_extmarks(buf, -1, { 5, 0 }, { 5, -1 }, { details = true, type = "sign" })
+  check(
+    "the sign text is the icon, for anything that draws signs",
+    vim.iter(signed):any(function(m)
+      return m[4].sign_hl_group == "DiagnosticSignWarn" and vim.trim(m[4].sign_text) == w.glyph
+    end),
+    vim.inspect(signed)
+  )
+
+  -- The problem's text after the cursor's line: a blank, its icon in the status colour, then its
+  -- text at 0.7 opacity; the cursor's line only.
+  local line_ns = vim.diagnostic.get_namespace(dns).user_data.nimble_line_ns
+  local function virt(row)
+    local marks = vim.api.nvim_buf_get_extmarks(buf, line_ns, { row, 0 }, { row, -1 }, { details = true })
+    return marks[1] and marks[1][4].virt_text
+  end
+  check(
+    "the cursor's line has its problem after the code",
+    vim.deep_equal(virt(4), { { " " }, { i.glyph, i.hl }, { " on the cursor's line", "DiagnosticVirtualTextInfo" } }),
+    vim.inspect(virt(4))
+  )
+  check("other lines have none", virt(5) == nil and virt(6) == nil)
+  vim.api.nvim_win_set_cursor(0, { 7, 0 })
+  vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
+  check(
+    "it follows the cursor, the worst problem of the line",
+    virt(4) == nil and vim.deep_equal(virt(6)[2], { e.glyph, e.hl }) and virt(6)[3][1] == " e",
+    vim.inspect(virt(6))
+  )
+  vim.diagnostic.enable(false, { bufnr = buf })
+  check("gone when diagnostics are off", virt(6) == nil)
+  vim.diagnostic.enable(true, { bufnr = buf })
+  check("back when they are on", virt(6) ~= nil)
+  vim.diagnostic.reset(dns, buf)
+  check("gone with the problems", virt(6) == nil)
+  vim.api.nvim_win_set_cursor(0, { 5, 0 })
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
 
   -- Two windows: the band and the leaf number in the current one only.
@@ -132,16 +199,17 @@ check(
 )
 check("backup dir under the test state dir", vim.startswith(o.backupdir, tmp), o.backupdir)
 check("autoread", o.autoread)
-local vt = vim.diagnostic.config().virtual_text
+local dconfig = vim.diagnostic.config()
 check(
-  "diagnostic text beside the cursor's line only, four cells after it",
-  type(vt) == "table" and vt.current_line == true and vt.spacing == 2 and vt.prefix == "",
-  vim.inspect(vt)
+  "diagnostic text beside the cursor's line by Nimble's own handler",
+  dconfig.virtual_text == false and dconfig.nimble_line == true and vim.diagnostic.handlers.nimble_line ~= nil,
+  vim.inspect(dconfig)
 )
-local sign = vim.diagnostic.config().signs.text
+local sign = dconfig.signs.text
 for _, level in ipairs({ "ERROR", "WARN", "INFO", "HINT" }) do
   local text = sign[vim.diagnostic.severity[level]]
-  check(level .. " has its first letter in the margin, not an icon", text == level:sub(1, 1), text)
+  local want = require("nimblevim.ui.icons").diagnostic(level).glyph
+  check(level .. " has its icon in the margin", text == want, text)
 end
 for _, name in ipairs({ ".env", ".env.local", ".env.production" }) do
   local ft = vim.filetype.match({ filename = name })

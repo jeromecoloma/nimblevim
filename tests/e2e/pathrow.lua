@@ -3,6 +3,12 @@
 local t = require("e2e.helper")
 local p = require("nimblevim.theme.palette")
 
+local icons = require("nimblevim.ui.icons")
+local function icon(role)
+  return role.glyph .. " "
+end
+local FOLDER, LUA = icons.folder(), icons.file("cart.lua")
+
 local ok, pending = t.wait_lazy(300000)
 t.check("lazy.nvim has nothing left to install", ok, pending)
 vim.o.swapfile = false
@@ -81,19 +87,25 @@ t.check(
   t.wait(5000, function()
     settle()
     bar = t.winbar(win)
-    return bar.text:find("app › Services › cart.lua › ", 1, true) ~= nil
+    return bar.text:find("app › Services › " .. icon(LUA) .. "cart.lua › ", 1, true) ~= nil
   end),
   t.winbar(win).text
 )
-t.check("it starts after 10 cells", bar.text:find("^          app") ~= nil, bar.text)
+t.check("it starts after 10 cells, with the folder icon", vim.startswith(bar.text, "          " .. icon(FOLDER) .. "app"), bar.text)
 t.check("and ends 3 cells before the edge", bar.text:find("[^ ]   $") ~= nil, bar.text)
-local icons = vim.iter(vim.fn.split(bar.text, "\\zs")):any(function(ch)
-  local code = vim.fn.char2nr(ch)
-  return code >= 0xE000 and code <= 0xF8FF or code >= 0xF0000
-end)
-t.check("no icons in the path row", not icons, bar.text)
-t.check("crumbs are muted", bar.at(10) == "NimbleCrumb" and t.hex("NimbleCrumb") == p.muted, bar.at(10))
-t.check("so are the separators", t.hex(bar.at(14)) == p.muted, bar.at(14))
+t.check("the folder icon muted", bar.at(10) == FOLDER.hl and t.hex(FOLDER.hl) == p.muted, bar.at(10))
+t.check("the other folders have none", bar.text:find(" › Services › ", 1, true) ~= nil, bar.text)
+t.check("the file's icon in its type's colour", bar.at(29) == LUA.hl and t.hex(LUA.hl) == p.func, bar.at(29))
+local fn = icons.kind("Function")
+local fn_at = vim.fn.strchars(bar.text:sub(1, (bar.text:find(icon(fn), 1, true) or 0) - 1))
+t.check(
+  "the function's kind icon before its name",
+  bar.text:find(" › " .. icon(fn) .. "[%w. ]*subtotal") ~= nil,
+  bar.text
+)
+t.check("in the kind's colour, and a crumb with no kit icon gets none", bar.text:find(" › for", 1, true) and bar.at(fn_at) == fn.hl and t.hex(fn.hl) == p.func, bar.at(fn_at))
+t.check("crumbs are muted", bar.at(12) == "NimbleCrumb" and t.hex("NimbleCrumb") == p.muted, bar.at(12))
+t.check("so are the separators", t.hex(bar.at(16)) == p.muted, bar.at(16))
 local width = vim.api.nvim_strwidth(vim.trim(bar.text))
 local last = bar.at(10 + width - 1)
 t.check("the last crumb is in the text colour", last == "NimbleCrumbLast" and t.hex(last) == p.fg, last)
@@ -252,7 +264,11 @@ t.check(
 )
 t.check("bright and bold", t.hex("NimbleCrumbActive") == p.fg_bright and vim.api.nvim_get_hl(0, { name = "NimbleCrumbActive" }).bold)
 local ob = t.winbar(other)
-t.check("the other window shows the path only", vim.trim(ob.text) == "tests › Unit › cart_spec.lua", ob.text)
+t.check(
+  "the other window shows the path only, with its icons",
+  vim.trim(ob.text) == icon(FOLDER) .. "tests › Unit › " .. icon(LUA) .. "cart_spec.lua",
+  ob.text
+)
 t.check("all muted", ob.at(10 + vim.api.nvim_strwidth(vim.trim(ob.text)) - 1) == "NimbleCrumb")
 t.check("the other window has its own empty row", topfill(other) == 1)
 local scoped = vim.api.nvim__ns_get(ns).wins or {}

@@ -112,4 +112,43 @@ t.check("and brings it back", count.text() == "3 of 4", count.text())
 t.keys("<Esc>")
 t.check("Esc clears it", count.text() == nil, count.text())
 t.check("Neovim's own count is off", vim.o.shortmess:find("S", 1, true) ~= nil)
+
+-- A problem, as the Edit drawing shows it: the icon in the gutter's first cell in its status
+-- colour, and on the cursor's line its text two cells after the code, the icon first.
+local icons = require("nimblevim.ui.icons")
+local warn = icons.diagnostic("warn")
+vim.diagnostic.set(vim.api.nvim_create_namespace("gutter_test"), buf, {
+  { lnum = 26, col = 4, message = "Undefined property", severity = vim.diagnostic.severity.WARN },
+})
+vim.api.nvim_win_set_cursor(main, { 26, 4 })
+vim.cmd.redraw()
+local signed = t.gutter(27)
+t.check("the warning's icon in the gutter", signed.text == warn.glyph .. "    1    ", ("%q"):format(signed.text))
+info = vim.fn.getwininfo(main)[1]
+row = info.winrow - 1 + info.winbar + 27 - info.topline
+local sign = t.cell(row, 0)
+t.check("amber on the editor", sign.char == warn.glyph and sign.fg == p.number and sign.bg == p.bg, vim.inspect(sign))
+local num = t.cell(row, 5)
+t.check("the number in 4 cells after it", num.char == "1" and num.fg == p.gutter, vim.inspect(num))
+local function line_text(lnum)
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, { lnum - 1, 0 }, { lnum - 1, -1 }, { details = true })) do
+    if m[4].virt_text and m[4].virt_text_pos == "eol" then
+      return m[4].virt_text
+    end
+  end
+end
+t.check("no text beside it while the cursor is elsewhere", line_text(27) == nil)
+vim.api.nvim_win_set_cursor(main, { 27, 4 })
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
+local vt = line_text(27)
+t.check(
+  "on the cursor's line: a blank, the icon, the text",
+  vt and vt[1][1] == " " and vt[2][1] == warn.glyph and vt[3][1] == " Undefined property",
+  vim.inspect(vt)
+)
+t.check(
+  "the icon amber, the text at 0.7",
+  vt and t.hex(vt[2][2]) == p.number and t.hex(vt[3][2]) == p.mix(p.number, p.bg, 0.7),
+  vim.inspect(vt)
+)
 vim.api.nvim_buf_delete(buf, { force = true })
