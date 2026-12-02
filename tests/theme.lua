@@ -234,6 +234,7 @@ at_least(4.5, { "fg", "fg_bright" }, { "rule" }, "text on buttons")
 at_least(4.5, { "number" }, { "search" }, "search matches")
 at_least(4.5, { "fg", "func", "leaf", "type", "number" }, { "diff_text" }, "text on changed text")
 at_least(4.5, { "bg_deep" }, { "number" }, "dark text on the current search")
+at_least(4.5, { "bg_deep" }, { "param" }, "dark text on jump labels")
 at_least(
   4.5,
   { "bg_deep" },

@@ -322,9 +322,9 @@ function M.by_plugin(p)
     MasonMutedBlockBold = { fg = p.muted, bg = p.bg_deep, bold = true },
   }
 
-  -- Jump on screen: the labels on a constant block, the typed pair bright (editor.jump dims the rest).
+  -- Jump on screen: the labels dark on a peach block, the typed pair bright (editor.jump dims the rest).
   g["leap.nvim"] = {
-    LeapLabel = { fg = p.bg, bg = p.constant, bold = true, nocombine = true },
+    LeapLabel = { fg = p.bg_deep, bg = p.param, bold = true, nocombine = true },
     LeapMatch = { fg = p.fg_bright, bold = true, nocombine = true },
   }
 

@@ -44,11 +44,11 @@ local p = {
   keyword = "#b69cff", -- keywords
   type = "#6fd7e3", -- types, modules, key names
   key_bright = "#9be5ee", -- key names on a selected row
-  param = "#ebc3b5", -- parameters
+  param = "#ebc3b5", -- parameters, jump labels
   property = "#7fd7bc", -- fields and properties
   number = "#ffd479", -- numbers, warnings, changed, the text of search matches
   error = "#ff7a85", -- errors, deleted
-  constant = "#ffa77f", -- constants, builtins, jump labels, things to look at
+  constant = "#ffa77f", -- constants, builtins, things to look at
 }
 
 -- Old names kept where the meaning holds.

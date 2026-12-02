@@ -114,10 +114,10 @@ local function hex(n)
   return n and ("#%06x"):format(n)
 end
 local label, match, dim = hl("LeapLabel"), hl("LeapMatch"), hl("NimbleJumpDim")
-t.check("labels on the constant colour", hex(label.bg) == p.constant and hex(label.fg) == p.bg and label.bold)
+t.check("labels dark on peach", hex(label.bg) == p.param and hex(label.fg) == p.bg_deep and label.bold)
 t.check("the pair bright and bold", hex(match.fg) == p.fg_bright and match.bold)
 t.check("the rest muted", hex(dim.fg) == p.muted and dim.nocombine)
 t.check(
-  "the row's keys: labels constant, esc in the key colour",
-  hex(hl("NimbleJumpLabel").fg) == p.constant and hex(hl("NimbleKey").fg) == p.type
+  "the row's keys: labels peach, esc in the key colour",
+  hex(hl("NimbleJumpLabel").fg) == p.param and hex(hl("NimbleKey").fg) == p.type
 )
