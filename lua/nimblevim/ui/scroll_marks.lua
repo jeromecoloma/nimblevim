@@ -12,6 +12,7 @@ local groups = {} -- background colour -> a group with only that background
 local bars = {} -- window -> its scrollbar floats, for the redraw in progress
 local source = {} -- scrollbar float -> its window
 local at = {} -- scrollbar float -> screen row of its buffer's first line, and its column
+local drawn_at = {} -- scrollbar float -> its screen position when it was last drawn
 
 local function group(bg)
   local name = groups[bg]
@@ -74,6 +75,21 @@ local function relay(win, buf, row)
   end
 end
 
+-- A float placed by a window whose place on the screen is not settled yet is put right only once
+-- the screen is drawn, with no redraw of its own: drawn again where it is now.
+local function moved()
+  for bar, was in pairs(drawn_at) do
+    if not vim.api.nvim_win_is_valid(bar) then
+      drawn_at[bar] = nil
+    else
+      local pos = vim.api.nvim_win_get_position(bar)
+      if pos[1] ~= was[1] or pos[2] ~= was[2] then
+        pcall(vim.api.nvim__redraw, { win = bar, valid = false })
+      end
+    end
+  end
+end
+
 function M.setup()
   vim.api.nvim_create_autocmd("ColorScheme", {
     group = vim.api.nvim_create_augroup("nimblevim.scroll_marks", { clear = true }),
@@ -97,6 +113,7 @@ function M.setup()
         return false
       end
       local pos = vim.api.nvim_win_get_position(win)
+      drawn_at[win] = pos
       at[win] = { row = pos[1] - top, col = pos[2] }
       return true
     end,
@@ -106,6 +123,9 @@ function M.setup()
       end
     end,
     on_end = function()
+      if next(at) then
+        vim.schedule(moved)
+      end
       at = {}
     end,
   })
