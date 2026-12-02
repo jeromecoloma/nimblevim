@@ -225,6 +225,20 @@ t.check("absolute numbers only", vim.wo[left].number and not vim.wo[left].relati
 local g = t.gutter(26, left)
 t.check("in the 10-cell gutter, no marks", g.text == "    26    ", g.text)
 t.check("no current line", not vim.wo[left].cursorline and not vim.wo[right].cursorline)
+do
+  local from = vim.api.nvim_get_current_win()
+  vim.api.nvim_set_current_win(right)
+  t.check(
+    "in the side with focus, the current line marks its number only: no underline over a change",
+    t.wait(1000, function()
+      return vim.wo[right].cursorline
+    end)
+      and vim.wo[right].cursorlineopt == "number"
+      and vim.wo[left].cursorlineopt == "number",
+    vim.inspect({ vim.wo[right].cursorline, vim.wo[right].cursorlineopt })
+  )
+  vim.api.nvim_set_current_win(from)
+end
 t.check(
   "every change is removed on the left",
   vim.wo[left].winhighlight:find("DiffChange:DiffviewDiffAddAsDelete", 1, true)
