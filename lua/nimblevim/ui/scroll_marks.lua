@@ -5,6 +5,10 @@
 -- mark is laid again over itself with the background of the cell under it, read from the screen
 -- as its window drew it (the window comes first in the redraw, floats after), and the scrollbar is
 -- drawn again each time its window is.
+--
+-- All of it runs during the redraw, so it only reads, sets ephemeral extmarks and highlight groups,
+-- and marks a scrollbar to be drawn: no option is read there (that steps into the window or buffer)
+-- and nothing is flushed.
 local M = {}
 
 local ns = vim.api.nvim_create_namespace("nimblevim.scroll_marks")
@@ -13,6 +17,7 @@ local bars = {} -- window -> its scrollbar floats, for the redraw in progress
 local source = {} -- scrollbar float -> its window
 local at = {} -- scrollbar float -> screen row of its buffer's first line, and its column
 local drawn_at = {} -- scrollbar float -> its screen position when it was last drawn
+local bar_bufs = {} -- buffers of the scrollbar file type, from FileType
 
 local function group(bg)
   local name = groups[bg]
@@ -28,7 +33,7 @@ local function scan()
   bars, source = {}, {}
   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     local c = vim.api.nvim_win_get_config(win)
-    if c.relative == "win" and vim.bo[vim.api.nvim_win_get_buf(win)].filetype == "scrollbar" then
+    if c.relative == "win" and bar_bufs[vim.api.nvim_win_get_buf(win)] then
       local of = c.win
       if of and vim.api.nvim_win_is_valid(of) and vim.api.nvim_win_get_config(of).relative == "" then
         bars[of] = bars[of] or {}
@@ -91,10 +96,28 @@ local function moved()
 end
 
 function M.setup()
+  local augroup = vim.api.nvim_create_augroup("nimblevim.scroll_marks", { clear = true })
   vim.api.nvim_create_autocmd("ColorScheme", {
-    group = vim.api.nvim_create_augroup("nimblevim.scroll_marks", { clear = true }),
+    group = augroup,
     callback = function()
       groups = {}
+    end,
+  })
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.bo[buf].filetype == "scrollbar" then
+      bar_bufs[buf] = true
+    end
+  end
+  vim.api.nvim_create_autocmd("FileType", {
+    group = augroup,
+    callback = function(ev)
+      bar_bufs[ev.buf] = ev.match == "scrollbar" or nil
+    end,
+  })
+  vim.api.nvim_create_autocmd("BufWipeout", {
+    group = augroup,
+    callback = function(ev)
+      bar_bufs[ev.buf] = nil
     end,
   })
   vim.api.nvim_set_decoration_provider(ns, {
@@ -104,8 +127,10 @@ function M.setup()
     end,
     on_win = function(_, win, _, top)
       if bars[win] then
+        -- Marked only: without flush = false, nvim__redraw would redraw and flush the screen, from
+        -- inside this redraw.
         for _, bar in ipairs(bars[win]) do
-          pcall(vim.api.nvim__redraw, { win = bar, valid = false })
+          pcall(vim.api.nvim__redraw, { win = bar, valid = false, flush = false })
         end
         return false
       end
