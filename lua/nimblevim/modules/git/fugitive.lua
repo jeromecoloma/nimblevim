@@ -247,7 +247,10 @@ local function setup()
       dressed[tonumber(args.match)] = nil
     end,
   })
-  require("nimblevim.ui.sidebar").watch("git-status", { filetype = "fugitive", title = "Git status", keys = KEYROW })
+  require("nimblevim.ui.sidebar").watch(
+    "git-status",
+    { filetype = "fugitive", title = "Git status", keys = KEYROW, hide_cursor = true }
+  )
 end
 
 return {

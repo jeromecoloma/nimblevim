@@ -39,6 +39,59 @@ t.check(
   end) and vim.bo.filetype == "nimblestart" and vim.o.guicursor == guicursor,
   vim.o.guicursor
 )
+local mark = require("nimblevim.ui.mark")
+local HIDDEN = guicursor:gsub(",n%-v:block%-NimbleStartCursor$", "") .. ",n-v:block-NimbleMarkCursor"
+local function lazy()
+  -- lazy.nvim opens no window without a UI; this nvim is headless.
+  local config = require("lazy.core.config")
+  local headless = config.headless
+  config.headless = function()
+    return false
+  end
+  require("lazy").show()
+  config.headless = headless
+  return t.wait(5000, function()
+    return vim.bo.filetype == "lazy" and vim.list_contains(mark.windows(), vim.api.nvim_get_current_win())
+  end)
+end
+t.check(
+  "lazy.nvim over it hides the cursor by itself",
+  lazy() and vim.o.guicursor == HIDDEN,
+  vim.o.guicursor
+)
+t.keys("q")
+t.check(
+  "closed, the start screen's cursor is as it was",
+  t.wait(1000, function()
+    return vim.bo.filetype == "nimblestart" and vim.o.guicursor == guicursor
+  end),
+  vim.o.guicursor
+)
+lazy()
+t.keys("<C-w>p")
+t.check(
+  "and so when focus leaves it for the start screen",
+  t.wait(1000, function()
+    return vim.bo.filetype == "nimblestart" and vim.o.guicursor == guicursor
+  end),
+  vim.o.guicursor
+)
+t.keys("<C-w>p")
+t.check(
+  "and back on it, hidden again",
+  t.wait(1000, function()
+    return vim.bo.filetype == "lazy" and vim.o.guicursor == HIDDEN
+  end),
+  vim.o.guicursor
+)
+t.keys("q")
+t.check(
+  "closed again, as it was",
+  t.wait(1000, function()
+    return vim.bo.filetype == "nimblestart" and vim.o.guicursor == guicursor
+  end),
+  vim.o.guicursor
+)
 t.check("no line numbers or signs", not vim.wo.number and vim.wo.signcolumn == "no")
 
 local function start_bufs()

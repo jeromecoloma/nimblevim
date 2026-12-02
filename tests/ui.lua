@@ -337,6 +337,45 @@ check("and is followed", vim.tbl_contains(mark.windows(), pw))
 undo()
 check("until taken away", not vim.tbl_contains(mark.windows(), pw))
 
+local shown = vim.o.guicursor
+local HIDDEN = shown .. ",n-v:block-NimbleMarkCursor"
+local lw = vim.api.nvim_open_win(buf, true, { relative = "editor", row = 1, col = 1, width = 20, height = 3 })
+undo = mark.window(lw)
+check(
+  "no terminal cursor while it has focus",
+  vim.o.guicursor == HIDDEN and vim.api.nvim_get_hl(0, { name = "NimbleMarkCursor" }).blend == 100,
+  vim.o.guicursor
+)
+vim.cmd.wincmd("p")
+check("the cursor shows again as focus leaves", vim.o.guicursor == shown, vim.o.guicursor)
+vim.cmd.wincmd("p")
+vim.wait(50)
+check("and hides again as it comes back", vim.o.guicursor == HIDDEN, vim.o.guicursor)
+vim.cmd.colorscheme("nimble")
+check(
+  "a colour scheme keeps it hidden",
+  vim.o.guicursor == HIDDEN and vim.api.nvim_get_hl(0, { name = "NimbleMarkCursor" }).blend == 100
+)
+vim.api.nvim_win_set_buf(lw, vim.api.nvim_create_buf(false, true))
+vim.wait(50)
+check("another buffer in the window keeps its cursor", vim.o.guicursor == shown, vim.o.guicursor)
+vim.api.nvim_win_set_buf(lw, buf)
+vim.wait(50)
+undo()
+check("taken away, the cursor shows", vim.o.guicursor == shown, vim.o.guicursor)
+mark.window(lw)
+vim.cmd.close()
+vim.wait(50)
+check("closed, the cursor is as it was", vim.o.guicursor == shown, vim.o.guicursor)
+local term = vim.api.nvim_create_buf(false, true)
+vim.api.nvim_open_term(term, {})
+local tw = vim.api.nvim_open_win(term, true, { relative = "editor", row = 1, col = 1, width = 20, height = 3 })
+mark.window(tw)
+vim.wait(50)
+check("a terminal keeps its cursor", vim.o.guicursor == shown, vim.o.guicursor)
+vim.cmd.close()
+vim.wait(50)
+
 -- The bottom key row.
 sidebar.show("tree", { title = "File tree", keys = { { "<CR>", "open" }, { "?", "all keys", right = true } } })
 local sw = sidebar.win()

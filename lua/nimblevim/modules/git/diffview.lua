@@ -387,6 +387,7 @@ local function setup(_, opts)
   require("nimblevim.ui.sidebar").watch("diffview", {
     filetype = "DiffviewFiles",
     title = "Diff viewer",
+    hide_cursor = true,
     keys = {
       { "<CR>", "show diff" },
       { "<Tab>", "next file" },

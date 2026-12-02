@@ -54,7 +54,20 @@ local function inline(buf, row)
   return out
 end
 
+-- Whether the cursor 'guicursor' gives mode (n, c, ...) is hidden: its group has blend 100.
+local function hidden(value, mode)
+  local group
+  for _, entry in ipairs(vim.split(value, ",", { plain = true })) do
+    local modes, args = entry:match("^([^:]+):(.+)$")
+    if modes and vim.list_contains(vim.split(modes, "-", { plain = true }), mode) then
+      group = args:match("%-(%u[%w/]*)$")
+    end
+  end
+  return group ~= nil and vim.api.nvim_get_hl(0, { name = group }).blend == 100
+end
+
 local function look(ft, open, size, line)
+  local before = vim.o.guicursor
   open()
   t.check(
     ft .. " opens",
@@ -64,6 +77,28 @@ local function look(ft, open, size, line)
     end)
   )
   local win = window(ft)
+  -- The start screen's own entry goes while another window has focus.
+  local without = before:gsub(",n%-v:block%-NimbleStartCursor$", "")
+  t.check(
+    ft .. ": no terminal cursor while it has focus",
+    vim.api.nvim_get_current_win() == win
+      and vim.o.guicursor == without .. ",n-v:block-NimbleMarkCursor"
+      and hidden(vim.o.guicursor, "n"),
+    vim.o.guicursor
+  )
+  local typed
+  local watch = vim.on_key(function(key)
+    if key == "x" then
+      typed = { mode = vim.api.nvim_get_mode().mode, guicursor = vim.o.guicursor }
+    end
+  end)
+  t.keys(":x<C-u><Esc>")
+  vim.on_key(nil, watch)
+  t.check(
+    ft .. ": the command line shows its cursor",
+    typed and typed.mode == "c" and not hidden(typed.guicursor, "c") and vim.api.nvim_get_current_win() == win,
+    vim.inspect(typed)
+  )
   local cfg = vim.api.nvim_win_get_config(win)
   local pos = vim.api.nvim_win_get_position(win)
   t.check(
@@ -84,10 +119,21 @@ local function look(ft, open, size, line)
   end)
   local found = icons(buf)
   t.check(ft .. ": only the kit's icons", #found == 0, table.concat(found, " "))
-  return win
+  return win, before
 end
 
-local lazy = look("lazy", function()
+local function closed(ft, win, before)
+  vim.api.nvim_win_close(win, true)
+  t.check(
+    ft .. ": closed, the cursor is as it was",
+    t.wait(1000, function()
+      return vim.o.guicursor == before
+    end),
+    vim.o.guicursor
+  )
+end
+
+local lazy, lazy_cursor = look("lazy", function()
   -- lazy.nvim opens no window without a UI; this nvim is headless.
   local config = require("lazy.core.config")
   local headless = config.headless
@@ -203,9 +249,9 @@ t.wait(3000, function()
 end)
 t.check("lazy: the Loaded heading's icon, muted, and two spaces before its count", heading)
 t.check("lazy: no scrolloff to pull the view back", vim.wo[lazy].scrolloff == 0)
-vim.api.nvim_win_close(lazy, true)
+closed("lazy", lazy, lazy_cursor)
 
-local mason = look("mason", function()
+local mason, mason_cursor = look("mason", function()
   vim.cmd("Mason")
 end, { row = 4, col = 32, width = 84, height = 31 }, "NimbleSelect")
 t.check("mason: the header right under the border", vim.wo[mason].winbar == "" and vim.fn.line("w0", mason) == 1)
@@ -263,4 +309,4 @@ t.check("mason: prettier, of many languages, none", managers.language("prettier"
 t.check("mason: the active tab blue", t.hex("MasonHighlightBlockBold", "bg") == pal.func and t.hex("MasonHighlightBlockBold") == pal.bg_deep)
 t.check("mason: notes muted, not italic", vim.wo[mason].winhighlight:find("Comment:MasonMuted", 1, true))
 t.check("mason: the header on the selection colour", t.hex("MasonHeader", "bg") == pal.selection)
-vim.api.nvim_win_close(mason, true)
+closed("mason", mason, mason_cursor)
