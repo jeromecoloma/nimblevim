@@ -135,16 +135,17 @@ local function matches(spec, b)
 end
 
 -- The terminal cursor hidden by a cursor group with blend 100 (:help tui-cursor-shape), in Normal
--- and Visual mode. Only this entry of 'guicursor' is added or taken away.
-local HIDDEN = "n-v:block-NimbleCursorHidden"
-
-local function cursor(hide)
+-- and Visual mode. Only the entry of 'guicursor' for the group hl (default NimbleCursorHidden, the
+-- watched windows') is added or taken away, so each owner hides and shows it by itself.
+function M.cursor(hide, hl)
+  hl = hl or "NimbleCursorHidden"
+  local entry = "n-v:block-" .. hl
   local parts = vim.tbl_filter(function(part)
-    return part ~= HIDDEN
+    return part ~= entry
   end, vim.split(vim.o.guicursor, ",", { plain = true }))
   if hide then
-    vim.api.nvim_set_hl(0, "NimbleCursorHidden", { blend = 100, nocombine = true })
-    parts[#parts + 1] = HIDDEN
+    vim.api.nvim_set_hl(0, hl, { blend = 100, nocombine = true })
+    parts[#parts + 1] = entry
   end
   local value = table.concat(parts, ",")
   if value ~= vim.o.guicursor then
@@ -173,7 +174,7 @@ local function update()
       M.hide(owner)
     end
   end
-  cursor(hide)
+  M.cursor(hide)
 end
 
 local scheduled = false

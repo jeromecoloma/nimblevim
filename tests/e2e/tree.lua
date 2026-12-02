@@ -556,6 +556,24 @@ t.check(
   end),
   vim.o.guicursor
 )
+local guicursor = vim.o.guicursor
+vim.cmd("Nimble")
+t.check(
+  "the panel opened from the tree hides the cursor by itself",
+  t.wait(2000, function()
+    return vim.o.guicursor:find("NimbleCursorHidden", 1, true) == nil
+      and vim.endswith(vim.o.guicursor, ",n-v:block-NimblePanelCursor")
+  end),
+  vim.o.guicursor
+)
+t.keys("q")
+t.check(
+  "and closed, the tree's cursor is as it was",
+  t.wait(2000, function()
+    return vim.api.nvim_get_current_win() == tree_win() and vim.o.guicursor == guicursor
+  end),
+  vim.o.guicursor
+)
 t.check("the file's window keeps its band", vim.wo[fw].cursorline)
 t.check("and its leaf number", t.gutter(3, fw).at(5) == "CursorLineNr", t.gutter(3, fw).at(5))
 local kept = vim.api.nvim_buf_get_extmarks(bbuf, vim.api.nvim_create_namespace("nimblevim.indent.kept"), 0, -1, {})

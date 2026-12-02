@@ -177,11 +177,21 @@ check(":Nimble exists", vim.fn.exists(":Nimble") == 2)
 -- Open and close leave nothing behind.
 
 local before = snapshot()
+local guicursor = vim.o.guicursor
+local HIDDEN = guicursor .. ",n-v:block-NimblePanelCursor"
 vim.cmd("Nimble")
 local info = panel.info()
 check(":Nimble opens the panel", panel.is_open() and info.tab == "modules")
 check("the panel is a floating window", config().relative == "editor")
 check("the cursor is in the panel", vim.api.nvim_get_current_win() == info.win)
+check(
+  "with no terminal cursor on the list",
+  vim.o.guicursor == HIDDEN and vim.api.nvim_get_hl(0, { name = "NimblePanelCursor" }).blend == 100,
+  vim.o.guicursor
+)
+panel.press("3")
+panel.press("1")
+check("switching tabs keeps it hidden", vim.o.guicursor == HIDDEN, vim.o.guicursor)
 local title = panel.header()
 check("the header names Nimble Vim", vim.startswith(title, "Nimble Vim   "), title)
 check(
@@ -242,14 +252,24 @@ check(
   vim.inspect({ before, after })
 )
 check("the autocmd group is gone", not pcall(vim.api.nvim_get_autocmds, { group = "nimblevim_panel" }))
+check("the terminal cursor is back as it was", vim.o.guicursor == guicursor, vim.o.guicursor)
 
 panel.open()
 panel.press("<Esc>")
-check("Esc closes the panel", not panel.is_open())
+check("Esc closes the panel", not panel.is_open() and vim.o.guicursor == guicursor)
 panel.open()
 vim.cmd("quit")
 vim.wait(50)
 check(":quit in the panel cleans up too", vim.deep_equal(before, snapshot()), vim.inspect({ before, snapshot() }))
+check("and puts the terminal cursor back", vim.o.guicursor == guicursor, vim.o.guicursor)
+panel.open()
+vim.cmd("wincmd p")
+vim.wait(50)
+check(
+  "focus leaving closes it and puts the cursor back",
+  not panel.is_open() and vim.o.guicursor == guicursor,
+  vim.o.guicursor
+)
 
 -- Modules: groups in the plan's order, rows, states.
 
@@ -592,6 +612,7 @@ check(
 )
 vim.wait(50)
 check("and the panel stays open", panel.is_open())
+check("with its cursor hidden again", vim.o.guicursor == HIDDEN, vim.o.guicursor)
 local real_restart, restarted = restart.restart, false
 restart.restart = function()
   restarted = true
@@ -601,6 +622,7 @@ panel.press("R")
 feed("R")
 restart.restart = real_restart
 check("R in it restarts, the panel closed first", restarted and not panel.is_open() and restart.dialog() == nil)
+check("the terminal cursor back first", vim.o.guicursor == guicursor, vim.o.guicursor)
 panel.open("modules")
 vim.fn.jobstop(job)
 vim.fn.jobwait({ job }, 1000)
@@ -608,6 +630,20 @@ vim.api.nvim_buf_delete(term, { force = true })
 restart.set_code(nil)
 
 -- Filter.
+local typing
+local watch = vim.on_key(function(key)
+  if key == "x" then
+    typing = { field = panel.field(), guicursor = vim.o.guicursor }
+  end
+end)
+feed("/x<CR>")
+vim.on_key(nil, watch)
+check(
+  "/ types into the field at its own caret, the list keeps no cursor",
+  typing and typing.field == FILTER .. " ▏" and typing.guicursor == HIDDEN,
+  vim.inspect(typing)
+)
+panel.press("<Esc>")
 panel.filter("finder")
 check(
   "filter keeps the matching row and its heading",

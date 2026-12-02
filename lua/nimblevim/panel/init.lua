@@ -145,6 +145,7 @@ Highlight groups: see panel/ui.lua (M.groups) and theme/nimble.lua.
 ]]
 local ui = require("nimblevim.panel.ui")
 local keyrow = require("nimblevim.ui.keyrow")
+local sidebar = require("nimblevim.ui.sidebar")
 
 local M = {}
 
@@ -1325,12 +1326,19 @@ function M.is_open()
   return valid() == true
 end
 
+-- No terminal cursor while the list has focus: the band and the mark show the row. Its own entry of
+-- 'guicursor' (ui/sidebar.lua), so the start screen's and the sidebars' entries stay as they are.
+local function cursor(hide)
+  sidebar.cursor(hide, "NimblePanelCursor")
+end
+
 function M.close()
   local p = P
   P = nil
   if not p then
     return
   end
+  cursor(false)
   require("nimblevim.state").shown(false)
   pcall(vim.api.nvim_del_augroup_by_id, p.group)
   for _, win in ipairs({ p.win, p.dwin, p.fwin, p.bwin }) do
@@ -1474,7 +1482,27 @@ function M.open(tab, arg)
       end
     end,
   })
-  vim.api.nvim_create_autocmd("ColorScheme", { group = group, callback = ui.highlights })
+  local function focused()
+    if P and P.win == win then
+      cursor(vim.api.nvim_get_current_win() == win)
+    end
+  end
+  vim.api.nvim_create_autocmd("ColorScheme", {
+    group = group,
+    callback = function()
+      ui.highlights()
+      focused()
+    end,
+  })
+  -- Later: a dialog over the panel (panel/restart.lua) puts 'guicursor' back as it found it once
+  -- focus is back here.
+  vim.api.nvim_create_autocmd("WinEnter", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      vim.schedule(focused)
+    end,
+  })
   vim.api.nvim_create_autocmd("CursorMoved", { group = group, buffer = buf, callback = refresh })
   vim.api.nvim_create_autocmd("WinScrolled", {
     group = group,
@@ -1489,6 +1517,8 @@ function M.open(tab, arg)
     group = group,
     buffer = buf,
     callback = function()
+      -- Now: the start screen keeps 'guicursor' as it finds it on entering.
+      cursor(false)
       vim.schedule(function()
         -- A dialog opened from the panel (ui/input.lua, ui/pick.lua) goes over it.
         if P and P.win == win and vim.api.nvim_get_current_win() ~= win and vim.w.nimble_over ~= win then
@@ -1506,6 +1536,7 @@ function M.open(tab, arg)
     vim.api.nvim_create_autocmd("WinClosed", { group = group, pattern = tostring(w), callback = closed })
   end
   vim.api.nvim_create_autocmd("BufWipeout", { group = group, buffer = buf, callback = closed })
+  cursor(true)
   draw()
 end
 
