@@ -116,7 +116,6 @@ function M.groups(p)
     -- current window of a split.
     NimbleCrumb = { fg = p.muted, bg = p.bg },
     NimbleCrumbLast = { fg = p.fg, bg = p.bg },
-    NimbleCrumbActive = { fg = p.fg_bright, bg = p.bg, bold = true },
 
     -- Spelling: quiet squiggles
     SpellBad = { undercurl = true, sp = p.error_dim },
@@ -515,7 +514,6 @@ M.links = {
   NimbleListMeta = "Comment",
   NimbleCrumb = "WinBar",
   NimbleCrumbLast = "WinBar",
-  NimbleCrumbActive = "Title",
   NimbleHere = "String",
   NimbleHereName = "Title",
   NimbleHereLine = "CursorLine",
