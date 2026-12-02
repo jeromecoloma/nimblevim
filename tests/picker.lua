@@ -102,11 +102,33 @@ check(
 )
 check("Mason: 84 x 31 inside its border", floor(managers.mason.width, 150) == 84 and floor(managers.mason.height, 42) == 31)
 check("lazy.nvim and Mason dim like the frames", managers.lazy.backdrop == frame.blend and managers.mason.backdrop == frame.blend)
-local icons = vim.tbl_values(managers.mason.icons)
-for _, v in pairs(managers.lazy.icons) do
-  icons[#icons + 1] = type(v) == "table" and table.concat(v) or v
+local kit = require("nimblevim.ui.icons")
+local function glyph(name)
+  return kit.get(name).glyph
 end
-check("no icons: words or nothing", not table.concat(icons):find("[\128-\255]"), table.concat(icons, "|"))
+check(
+  "Mason's marks are the kit's",
+  vim.deep_equal(managers.mason.icons, { package_installed = glyph("mark.present"), package_pending = glyph("mark.pending"), package_uninstalled = glyph("mark.absent") })
+)
+local li = managers.lazy.icons
+check("lazy.nvim's marks are the kit's", li.loaded == glyph("mark.present") and li.not_loaded == glyph("mark.absent"))
+check(
+  "lazy.nvim's reasons: the kit's icon, then the word",
+  li.event == " " .. glyph("reason.event") .. " event"
+    and li.ft == " " .. glyph("reason.filetype") .. " ft"
+    and li.cmd == " " .. glyph("reason.command") .. " cmd"
+    and li.source == " " .. glyph("reason.source") .. " source"
+    and li.require == " " .. glyph("reason.require") .. " require"
+    and li.plugin == " " .. glyph("ui.plugin") .. " plugin",
+  vim.inspect(li)
+)
+check("lazy.nvim's start: its icon alone", li.start == " " .. glyph("reason.start"))
+check("lazy.nvim's other reasons: words", li.keys == " keys" and li.init == " init" and li.runtime == " runtime" and li.import == " import")
+local others = {}
+for _, k in ipairs({ "config", "debug", "favorite", "lazy", "task" }) do
+  others[#others + 1] = li[k]
+end
+check("no other icons", table.concat(others) == "" and table.concat(li.list) == "----", vim.inspect(li))
 
 -- Search text in files: the preview shows the match on its sixth row of fifteen, as drawn, where
 -- Telescope centres it.

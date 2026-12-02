@@ -1,7 +1,11 @@
--- The plugin manager (:Lazy) and tool installer (:Mason) windows as drawn (Lazy, Mason): the size
--- and place at 150x42, the frame's square border on the window's fill, the fading backdrop, words
--- instead of icons, and the selected row with its bar.
+-- The plugin manager (:Lazy) and tool installer (:Mason) windows as drawn (IconLazy, IconMason): the
+-- size and place at 150x42, the frame's square border on the window's fill, the fading backdrop,
+-- the kit's icons (marks, load reasons, headings, languages) and the selected row with its bar.
 local t = require("e2e.helper")
+local kit = require("nimblevim.ui.icons")
+local function glyph(name)
+  return kit.get(name).glyph
+end
 
 local ok, pending = t.wait_lazy()
 t.check("plugins installed", ok, pending)
@@ -17,18 +21,37 @@ local function window(ft)
   end
 end
 
--- No Nerd Font glyphs or icon bullets in the text.
+-- Nerd Font glyphs and bullets in the text that are not the kit's.
 local function icons(buf)
   local found = {}
+  local ours = {}
+  for _, role in ipairs(kit.roles) do
+    ours[role.glyph] = true
+  end
   for _, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
     for _, ch in ipairs(vim.fn.split(line, "\\zs")) do
       local code = vim.fn.char2nr(ch)
-      if (code >= 0xE000 and code <= 0xF8FF) or code >= 0xF0000 or vim.list_contains({ "●", "○", "➜", "★", "◍" }, ch) then
+      local glyph_ = (code >= 0xE000 and code <= 0xF8FF) or code >= 0xF0000
+      if (glyph_ and not ours[ch]) or vim.list_contains({ "●", "○", "➜", "★", "◍" }, ch) then
         found[#found + 1] = ch
       end
     end
   end
   return found
+end
+
+-- The inline marks Nimble placed on a row (0-based): { col, text, groups }.
+local placed = vim.api.nvim_get_namespaces()["nimblevim.managers.marks"]
+local function inline(buf, row)
+  local out = {}
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, placed, { row, 0 }, { row, -1 }, { details = true })) do
+    if m[4].virt_text_pos == "inline" then
+      for _, chunk in ipairs(m[4].virt_text) do
+        out[#out + 1] = { col = m[3], text = chunk[1], hl = chunk[2] }
+      end
+    end
+  end
+  return out
 end
 
 local function look(ft, open, size, line)
@@ -60,7 +83,7 @@ local function look(ft, open, size, line)
     return #vim.api.nvim_buf_get_lines(buf, 0, -1, false) > 8
   end)
   local found = icons(buf)
-  t.check(ft .. ": no icons", #found == 0, table.concat(found, " "))
+  t.check(ft .. ": only the kit's icons", #found == 0, table.concat(found, " "))
   return win
 end
 
@@ -80,9 +103,24 @@ t.wait(5000, function()
   return text:find("Total:", 1, true) ~= nil
 end)
 t.check("lazy: the pills, then the total", text:find("^%s*\n   lazy%.nvim   Install %(I%)") and text:find("\n  Total: %d+ plugins"), text:sub(1, 200))
-t.check("lazy: a load reason as words, two spaces from the time", text:find("%d+%.%d+ms  start ") ~= nil, text)
+t.check(
+  "lazy: a load reason's icon two spaces from the time, start shown once",
+  text:find("%d+%.%d+ms  " .. glyph("reason.start") .. " start\n") ~= nil,
+  text
+)
+t.check(
+  "lazy: other reasons keep their word",
+  text:find("  " .. glyph("reason.event") .. " event %u") ~= nil and text:find("  " .. glyph("ui.plugin") .. " plugin %S") ~= nil,
+  text
+)
+t.check("lazy: loaded and not loaded marks, 4 cells in", text:find("\n    " .. glyph("mark.present") .. " %S") and text:find("\n    " .. glyph("mark.absent") .. " %S"), text)
+local title = vim.api.nvim_win_get_config(lazy).title
+t.check(
+  "lazy: the package icon and the name in the window edge",
+  title and vim.api.nvim_win_get_config(lazy).title_pos == "left" and title[1][1] == "─" and title[3][1] == glyph("ui.plugin") .. " " and title[4][1] == "lazy.nvim ",
+  vim.inspect(title)
+)
 t.check("lazy: load times dimmed", vim.wo[lazy].winhighlight:find("Bold:LazyComment", 1, true))
-t.check("lazy: names 4 cells in, on the cursor row too", vim.wo[lazy].conceallevel > 0 and vim.wo[lazy].concealcursor == "n")
 t.check("lazy: the pill on the leaf", t.hex("LazyH1", "bg") == pal.leaf and t.hex("LazyButton", "bg") == pal.bg_deep)
 
 -- As drawn: the buttons right under the border, the first plugin selected, reason words and the
@@ -95,7 +133,14 @@ t.wait(3000, function()
 end)
 local cur = vim.api.nvim_win_get_cursor(lazy)[1]
 t.check("lazy: the view starts on the buttons", vim.fn.line("w0", lazy) == 2 and lines[2]:find("lazy.nvim", 1, true), vim.fn.line("w0", lazy))
-t.check("lazy: the first plugin selected", lines[cur]:find("^     %S") and not table.concat(lines, "\n", 1, cur - 1):find("\n     %S"), cur)
+local function first_plugin()
+  for i, l in ipairs(lines) do
+    if managers.lazy_plugin(l) then
+      return i
+    end
+  end
+end
+t.check("lazy: the first plugin selected", cur == first_plugin(), cur)
 local function colours(row, group)
   return vim.tbl_filter(function(c)
     return c[3] == group
@@ -108,28 +153,55 @@ t.check(
   vim.inspect(pills)
 )
 t.check("lazy: plain parentheses on the button", t.hex("NimbleLazyButton", "bg") == pal.bg_deep and t.hex("NimbleLazyButton", "fg") == pal.fg)
-local name = lines[cur]:match("^     (%S+)")
+t.check("lazy: the button's key bold", #colours(2, "NimbleKey") > 0 and t.hex("NimbleKey") == pal.type)
+local at = managers.lazy_plugin(lines[cur])
+local name = lines[cur]:sub(at + 1):match("^%S+")
 local sel = colours(cur, "NimbleSelect")
 t.check("lazy: the selected name bright and bold", sel[1] and lines[cur]:sub(sel[1][1] + 1, sel[1][2]) == name, vim.inspect(sel))
-local reason, dim
+t.check("lazy: the marks not bold", not vim.api.nvim_get_hl(0, { name = "LazySpecial", link = false }).bold)
+local reason, dim, leaf, absent, start_icon
 for i, l in ipairs(lines) do
-  if l:find("^     %S") and i ~= cur then
-    local words = colours(i, "LazyComment")
-    for _, c in ipairs(words) do
+  local col, loaded = managers.lazy_plugin(l)
+  if col and i ~= cur then
+    local marks = colours(i, loaded and "NimbleIconLeaf" or "NimbleIconMuted")
+    if marks[1] and marks[1][1] == 4 and marks[1][2] == col - 1 then
+      if loaded then
+        leaf = true
+      else
+        absent = true
+      end
+    end
+    for _, c in ipairs(colours(i, "LazyComment")) do
       local text = l:sub(c[1] + 1, c[2])
-      if text:find("^ ?%l+ $") then
+      if text:find("^%l+ $") then
         reason = reason or text
-      elseif c[1] == 5 then
+      elseif c[1] == col then
         dim = dim or text
       end
     end
+    for _, c in ipairs(colours(i, "NimbleIconTeal")) do
+      start_icon = start_icon or l:sub(c[1] + 1, c[2]) == glyph("reason.start")
+    end
   end
 end
+t.check("lazy: a loaded mark in leaf green", leaf)
 t.check("lazy: the word of a load reason muted", reason ~= nil)
+t.check("lazy: the start icon in its teal", start_icon)
 local notloaded = vim.iter(require("lazy").plugins()):find(function(p)
   return not p._.loaded
 end)
-t.check("lazy: the name of a plugin not loaded muted", notloaded == nil or dim ~= nil, notloaded and notloaded.name)
+t.check("lazy: the name of a plugin not loaded muted, its mark too", notloaded == nil or (dim ~= nil and absent), notloaded and notloaded.name)
+local heading
+t.wait(3000, function()
+  for i, l in ipairs(vim.api.nvim_buf_get_lines(lbuf, 0, -1, false)) do
+    if l:find("^  Loaded %(%d+%)$") then
+      local marks = inline(lbuf, i - 1)
+      heading = #marks == 2 and marks[1].col == 2 and marks[1].text == glyph("mark.present") .. " " and marks[1].hl == "NimbleIconMuted" and marks[2].col == 8 and marks[2].text == " "
+      return true
+    end
+  end
+end)
+t.check("lazy: the Loaded heading's icon, muted, and two spaces before its count", heading)
 t.check("lazy: no scrolloff to pull the view back", vim.wo[lazy].scrolloff == 0)
 vim.api.nvim_win_close(lazy, true)
 
@@ -137,19 +209,58 @@ local mason = look("mason", function()
   vim.cmd("Mason")
 end, { row = 4, col = 32, width = 84, height = 31 }, "NimbleSelect")
 t.check("mason: the header right under the border", vim.wo[mason].winbar == "" and vim.fn.line("w0", mason) == 1)
-t.check("mason: names 4 cells in", vim.wo[mason].conceallevel > 0 and vim.wo[mason].concealcursor == "n")
-local gap = vim.api.nvim_get_namespaces()["nimblevim.managers.mason"]
+local mbuf = vim.api.nvim_win_get_buf(mason)
 t.check(
   "mason: a blank row between the link and the tabs",
   t.wait(5000, function()
-    local marks = vim.api.nvim_buf_get_extmarks(vim.api.nvim_win_get_buf(mason), gap, 0, -1, { details = true })
-    if #marks ~= 1 or not marks[1][4].virt_lines then
+    local marks = vim.tbl_filter(function(m)
+      return m[4].virt_lines ~= nil
+    end, vim.api.nvim_buf_get_extmarks(mbuf, placed, 0, -1, { details = true }))
+    if #marks ~= 1 then
       return false
     end
-    local line = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(mason), marks[1][2], marks[1][2] + 1, false)[1]
-    return line:find("mason.nvim", 1, true) ~= nil
+    local line = vim.api.nvim_buf_get_lines(mbuf, marks[1][2], marks[1][2] + 1, false)[1]
+    return line:find("mason-org/mason.nvim", 1, true) ~= nil
   end)
 )
+local function row_with(pattern)
+  for i, l in ipairs(vim.api.nvim_buf_get_lines(mbuf, 0, -1, false)) do
+    if l:find(pattern) then
+      return i - 1, l
+    end
+  end
+end
+local header = inline(mbuf, (row_with("mason%.nvim v")))
+t.check(
+  "mason: the tools icon in the header pill, not bold",
+  header[1] and header[1].text == glyph("ui.tools") and vim.deep_equal(header[1].hl, { "Visual", "NimbleIconMuted" }) and header[2].text == " ",
+  vim.inspect(header)
+)
+local frow, fline = row_with("Language Filter:")
+local filter = inline(mbuf, frow)
+t.check("mason: the filter icon before Language Filter", filter[1] and filter[1].text == glyph("ui.filter") .. " " and filter[1].col == fline:find("Language", 1, true) - 1, vim.inspect(filter))
+local irow = row_with("^%s+Installed$")
+local installed = irow and inline(mbuf, irow)
+t.check(
+  "mason: the Installed heading's icon, muted, then two spaces",
+  installed and installed[1].text == glyph("mark.present") .. " " and installed[1].hl == "NimbleIconMuted" and installed[2].text == " ",
+  vim.inspect(installed)
+)
+local prow, pline = row_with("^    " .. vim.pesc(glyph("mark.present")) .. " %S")
+if prow then
+  local name = pline:match("^    %S+ (%S+)")
+  local marks = inline(mbuf, prow)
+  local language = managers.language(name)
+  t.check(
+    "mason: an installed tool's mark in leaf green and its language icon",
+    marks[1].text == glyph("mark.present") and marks[1].hl == "NimbleIconLeaf" and marks[2].text == (language and language.glyph .. " " or "  "),
+    vim.inspect({ name, marks })
+  )
+end
+t.check("mason: intelephense takes the php icon", managers.language("intelephense") == kit.get("file.php"))
+t.check("mason: vtsls takes the TypeScript icon", managers.language("vtsls") == kit.get("file.ts"))
+t.check("mason: prettier, of many languages, none", managers.language("prettier") == nil)
+t.check("mason: the active tab blue", t.hex("MasonHighlightBlockBold", "bg") == pal.func and t.hex("MasonHighlightBlockBold") == pal.bg_deep)
 t.check("mason: notes muted, not italic", vim.wo[mason].winhighlight:find("Comment:MasonMuted", 1, true))
 t.check("mason: the header on the selection colour", t.hex("MasonHeader", "bg") == pal.selection)
 vim.api.nvim_win_close(mason, true)
