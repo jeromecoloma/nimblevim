@@ -15,7 +15,8 @@ local function check(name, ok, detail)
   io.stdout:write("ok   " .. name .. "\n")
 end
 
-vim.o.lines, vim.o.columns = 30, 80
+-- :winsize, not 'lines' and 'columns': under nvim -l those change the options and not the screen.
+vim.cmd("winsize 80 30")
 vim.cmd.colorscheme("nimble")
 local function hex(name, key)
   local v = vim.api.nvim_get_hl(0, { name = name, link = false })[key]

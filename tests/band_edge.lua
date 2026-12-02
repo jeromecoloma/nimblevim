@@ -13,7 +13,10 @@ local function check(name, ok, detail)
   io.stdout:write("ok   " .. name .. "\n")
 end
 
-vim.o.lines, vim.o.columns = 42, 150
+-- :winsize, not 'lines' and 'columns': under nvim -l those change the options and not the screen,
+-- and the tabline of a second tab page is then drawn 150 cells wide on an 80-cell screen line,
+-- past its end (a Neovim bug, which crashed this test now and then).
+vim.cmd("winsize 150 42")
 local edge = require("nimblevim.ui.band_edge")
 local function settle()
   vim.cmd.redraw()
@@ -100,11 +103,11 @@ settle()
 row, col = at()
 check("the sidebar made wider: on its new separator", col == 44, col)
 vim.api.nvim_win_set_width(side, 39)
-vim.o.columns = 120
+vim.cmd("winsize 120 42")
 settle()
 row, col = at()
 check("the screen made narrower: on the separator", col == 39 and row == cursor_row(), ("%d, %d"):format(row, col))
-vim.o.columns = 150
+vim.cmd("winsize 150 42")
 settle()
 
 vim.api.nvim_set_current_win(file)
