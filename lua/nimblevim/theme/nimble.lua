@@ -266,6 +266,21 @@ function M.groups(p)
     NimblePanelMessage = { fg = p.leaf },
     NimbleTerm = { fg = p.fg, bg = p.bg_deep },
 
+    -- Icons (ui/icons.lua), one group per colour of the icon kit; foreground only, so an icon keeps
+    -- the background of the cell it is in.
+    NimbleIconMuted = { fg = p.muted },
+    NimbleIconBright = { fg = p.fg_bright },
+    NimbleIconText = { fg = p.fg },
+    NimbleIconLeaf = { fg = p.leaf },
+    NimbleIconAmber = { fg = p.number },
+    NimbleIconRed = { fg = p.error },
+    NimbleIconBlue = { fg = p.func },
+    NimbleIconCyan = { fg = p.type },
+    NimbleIconPurple = { fg = p.keyword },
+    NimbleIconTeal = { fg = p.property },
+    NimbleIconPeach = { fg = p.param },
+    NimbleIconNum = { fg = p.gutter },
+
     -- Tree-sitter (:help treesitter-highlight-groups)
     ["@variable"] = { fg = p.fg },
     ["@variable.builtin"] = { fg = p.keyword },
@@ -514,6 +529,18 @@ M.links = {
   NimbleOutlineProperty = "Identifier",
   NimbleOutlineConstant = "Constant",
   NimbleTerm = "NormalFloat",
+  NimbleIconMuted = "Comment",
+  NimbleIconBright = "Title",
+  NimbleIconText = "Normal",
+  NimbleIconLeaf = "String",
+  NimbleIconAmber = "DiagnosticWarn",
+  NimbleIconRed = "DiagnosticError",
+  NimbleIconBlue = "Function",
+  NimbleIconCyan = "Type",
+  NimbleIconPurple = "Keyword",
+  NimbleIconTeal = "@property",
+  NimbleIconPeach = "@variable.parameter",
+  NimbleIconNum = "LineNr",
 }
 
 function M.defaults()

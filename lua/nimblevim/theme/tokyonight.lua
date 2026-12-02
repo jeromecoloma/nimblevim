@@ -131,6 +131,12 @@ local function on_highlights(hl, c)
     bg = prompt,
   }
 
+  -- Icons: the muted ones in the comment colour without its italics; the rest follow their links
+  -- (theme/nimble.lua).
+  hl.NimbleIconMuted = {
+    fg = c.comment,
+  }
+
   -- Copilot
   hl.CopilotSuggestion = {
     fg = c.comment,
