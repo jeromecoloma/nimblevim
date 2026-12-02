@@ -1,6 +1,8 @@
 -- Telescope pickers behind the finder keys, shared with any module that adds twin keys.
 local M = {}
 
+local icons = require("nimblevim.ui.icons")
+
 local FUNCTION_KINDS = { "function", "method", "constructor" }
 
 local GREP_KEYS = {
@@ -12,15 +14,19 @@ local GREP_KEYS = {
 }
 local GREP_HINT = { "<C-k>", "quotes the text, then add --no-ignore to search ignored files too" }
 
--- "cart.ts  resources/js": the name, then its folder dimmed.
+-- "<icon> cart.ts  resources/js": the file-type icon, the name, then its folder dimmed.
 local function name_first(_, path)
   path = vim.fn.fnamemodify(path, ":~:.")
   local name, dir = vim.fs.basename(path), vim.fs.dirname(path)
+  local icon = icons.file(name)
+  local head = icon.glyph .. " "
+  local hls = { { { 0, #icon.glyph }, icon.hl } }
   if dir == "." or dir == "" then
-    return name
+    return head .. name, hls
   end
-  local text = name .. "  " .. dir
-  return text, { { { #name + 2, #text }, "TelescopeResultsComment" } }
+  local text = head .. name .. "  " .. dir
+  hls[2] = { { #head + #name + 2, #text }, "TelescopeResultsComment" }
+  return text, hls
 end
 
 -- The text searched for, without the quotes and flags live_grep_args takes.
@@ -31,16 +37,21 @@ local function grep_term(picker)
   return term and not vim.startswith(term, "-") and term or ""
 end
 
--- "CartService.php  22  public function subtotal(): int": the file name in 19 cells, the line
--- number in 3, the line, every match of the search marked.
+-- "<icon> CartService.php  22  public function subtotal(): int": the file-type icon, the file name
+-- in 19 cells, the line number in 3, the line, every match of the search marked.
 local function grep_display(entry, picker)
   local strings = require("plenary.strings")
-  local name = strings.truncate(vim.fs.basename(entry.filename or ""), 19)
-  name = name .. string.rep(" ", 19 - vim.api.nvim_strwidth(name))
+  local base = vim.fs.basename(entry.filename or "")
+  local icon = icons.file(base)
+  local name = strings.truncate(base, 19)
+  name = icon.glyph .. " " .. name .. string.rep(" ", 19 - vim.api.nvim_strwidth(name))
   local lnum = ("%3d"):format(entry.lnum or 0)
   local text = (entry.text or ""):gsub("^%s+", "")
   local head = name .. "  " .. lnum .. "  "
-  local hls = { { { #name + 2, #name + 2 + #lnum }, "TelescopeResultsLineNr" } }
+  local hls = {
+    { { 0, #icon.glyph }, icon.hl },
+    { { #name + 2, #name + 2 + #lnum }, "TelescopeResultsLineNr" },
+  }
   local term = grep_term(picker):lower()
   local lower, at = text:lower(), 1
   local function dim(to)
@@ -83,7 +94,7 @@ function M.opts()
       get_status_text = picker.status,
       buffer_previewer_maker = picker.previewer_maker,
       path_display = { truncate = 1 },
-      prompt_prefix = "  >  ",
+      prompt_prefix = "  " .. icons.get("ui.search").glyph .. " ",
       selection_caret = "▎ ",
       entry_prefix = "  ",
       layout_config = { prompt_position = "top" },

@@ -72,6 +72,7 @@ function M.open()
     width = M.width,
     height = M.height,
     title = "Terminal",
+    icon = "ui.terminal",
     count = "1 of 1",
     keys = KEYS,
     filetype = "nimbleterminal",

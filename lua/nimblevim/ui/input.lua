@@ -2,7 +2,7 @@
 -- vim.ui.input (M.install()), so LSP rename, the panel's settings and Emmet ask through it.
 --
 --   ┌────────────────────────────────────────────┐
---   │  Rename                                    │
+--   │  <icon> Rename                             │
 --   │                                            │
 --   │  ▒▒subtotal▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  │   field
 --   │                                            │
@@ -17,9 +17,9 @@ M.width = 46
 -- Blank cells between the field's edge and its text, each side.
 M.field_pad = 2
 
--- Prompts callers send, as the title and the word on enter.
+-- Prompts callers send, as the title, the word on enter and the title's icon.
 local KNOWN = {
-  ["New Name"] = { "Rename", "rename" },
+  ["New Name"] = { "Rename", "rename", "ui.rename" },
 }
 
 local function finish_insert()
@@ -41,6 +41,7 @@ end
 
 -- Opens the input. opts:
 --   title       header text
+--   icon        an icon role or name before the title (ui/icons.lua)
 --   default     the text the field starts with; the cursor goes after it, in Insert mode
 --   hint        a muted line under the field ("End with / to add a folder")
 --   at          "cursor" (default): under the cursor's line; { row = r, col = c }: under screen row
@@ -89,6 +90,7 @@ function M.open(opts, on_confirm)
   local f = frame.open({
     width = opts.width or M.width,
     title = opts.title or "",
+    icon = opts.icon,
     field = true,
     -- The hint has a blank row under it, as drawn.
     body = opts.hint and { { { opts.hint, "NimbleKeyLabel" } }, "" } or nil,
@@ -185,6 +187,7 @@ function M.input(opts, on_confirm)
   M.open({
     title = known and known[1] or (prompt ~= "" and prompt or "Input"),
     confirm = known and known[2],
+    icon = known and known[3],
     default = default,
     width = math.max(M.width, need),
   }, on_confirm)

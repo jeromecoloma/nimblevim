@@ -97,8 +97,8 @@ local function screen_row(win)
 end
 
 -- The command line on the bottom row: two blank cells, ":" in the key colour, the command plain;
--- its completion list above it, the items lined up with the word, the selected row marked, and
--- "tab next   enter run" under a rule.
+-- its completion list above it, the items lined up with the word, the selected row marked, a blank
+-- row, and "tab next    enter run" under a rule joined to the border.
 local seen = {}
 typing(":NimbleOn ", {
   {
@@ -131,6 +131,13 @@ typing(":NimbleOn ", {
       seen.config = vim.api.nvim_win_get_config(win)
       seen.lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
       seen.hl = vim.wo[win].winhighlight
+      seen.joins = {}
+      for _, w in ipairs(vim.api.nvim_list_wins()) do
+        local c = vim.api.nvim_win_get_config(w)
+        if c.relative ~= "" and c.width == 1 and c.height == 1 then
+          seen.joins[#seen.joins + 1] = { c.row, c.col, vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(w), 0, 1, false)[1] }
+        end
+      end
       require("noice.ui.popupmenu").on_select("popupmenu_select", 1)
     end,
   },
@@ -151,10 +158,19 @@ t.check("two blank cells, then the colon and the command", seen.text:find("^  :N
 t.check("the colon is drawn in the key colour", seen.key_col == 2, seen.key_col)
 t.check("on the deep background", t.hex("NoiceCmdline", "bg") == "#141b27", t.hex("NoiceCmdline", "bg"))
 local lines, config = seen.lines, seen.config
-local n = #lines - 2
+local n = #lines - 3
 t.check("the items, two cells in", lines[1] == "  tools.diagnostics-list" and lines[n] == "  tools.test", lines[1])
-t.check("a rule under them", lines[n + 1]:gsub("─", "") == "", lines[n + 1])
-t.check("and the keys", lines[n + 2]:match("^  tab next   enter run%s*$") ~= nil, lines[n + 2])
+t.check("a blank row, then a rule", lines[n + 1] == "" and lines[n + 2]:gsub("─", "") == "", lines[n + 2])
+t.check("and the keys", lines[n + 3]:match("^  tab next    enter run%s*$") ~= nil, lines[n + 3])
+local rule = config.row + 1 + n + 1
+table.sort(seen.joins, function(a, b)
+  return a[2] < b[2]
+end)
+t.check(
+  "the rule joins the border",
+  vim.deep_equal(seen.joins, { { rule, config.col, "├" }, { rule, config.col + config.width + 1, "┤" } }),
+  vim.inspect(seen.joins)
+)
 t.check("the items line up with the word being completed", config.col + 1 + 2 == #"  :NimbleOn ", config.col)
 t.check("the list sits just above the command line", config.row + config.height + 2 == vim.o.lines - 1, config.row)
 t.check("as wide as drawn", config.width == 2 + #"tools.diagnostics-list" + 4, config.width)
@@ -169,6 +185,10 @@ t.check(
     return cmdline.popupmenu_win() == nil
   end)
 )
+t.check("and its joins with it", #vim.tbl_filter(function(w)
+  local c = vim.api.nvim_win_get_config(w)
+  return c.relative ~= "" and c.width == 1 and c.height == 1
+end, vim.api.nvim_list_wins()) == 0)
 
 -- The search row: "/" in the key colour, then the pattern.
 typing("/tea", {
@@ -191,7 +211,10 @@ typing("/tea", {
 t.check("the search row reads /tea", seen.search:find("^  /tea") ~= nil, seen.search)
 t.check("its slash in the key colour", seen.search_col == 2, seen.search_col)
 
--- The message box at the top right: a bold title row over the message.
+-- The message box at the top right: a bold title row, after Nimble Vim's leaf, over the message,
+-- which starts with its kind's icon.
+local icons = require("nimblevim.ui.icons")
+local leaf, info = icons.get("ui.nimble_vim"), icons.diagnostic("info")
 local function box(text)
   for _, win in ipairs(vim.api.nvim_list_wins()) do
     local b = vim.api.nvim_win_get_buf(win)
@@ -201,38 +224,55 @@ local function box(text)
     end
   end
 end
-local function title_hl(b)
-  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(b, -1, { 0, 0 }, { 0, -1 }, { details = true })) do
-    if m[4].hl_group then
+-- The group on row's text from byte col.
+local function hl_at(b, row, col)
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(b, -1, { row, 0 }, { row, -1 }, { details = true })) do
+    if m[3] == col and m[4].hl_group then
       return m[4].hl_group
     end
   end
 end
+local function title_hl(b)
+  local line = vim.api.nvim_buf_get_lines(b, 0, 1, false)[1]
+  return hl_at(b, 0, vim.startswith(line, leaf.glyph) and #leaf.glyph + 1 or 0)
+end
 vim.notify("Nimble Vim: tools.test is on")
 t.check("a message shows in the box", t.wait(3000, function()
-  return box("tools.test is on") ~= nil
+  return box(info.glyph .. " tools.test is on") ~= nil
 end))
-local win, l, b = box("tools.test is on")
-t.check("under a title row", l[1] == "Nimble Vim" and l[2] == "tools.test is on", vim.inspect(l))
+local win, l, b = box(info.glyph .. " tools.test is on")
+t.check(
+  "under a title row",
+  l[1] == leaf.glyph .. " Nimble Vim" and l[2] == info.glyph .. " tools.test is on",
+  vim.inspect(l)
+)
 t.check("in bold", title_hl(b) == "NimbleFrameTitle", title_hl(b))
+t.check("the leaf in leaf green, the info icon in blue", hl_at(b, 0, 0) == leaf.hl and hl_at(b, 1, 0) == info.hl)
 local c = vim.api.nvim_win_get_config(win)
 local brow, bcol = screen_pos(win)
-t.check("its border on the first code row, the title under it", brow == 4, brow)
-t.check("its border three cells from the right edge", bcol + c.width + 2 + 1 + 3 == vim.o.columns, bcol)
-t.check("as wide as drawn", c.width + 2 * 2 + 2 == 34, c.width)
+t.check("its border under the path row, the title under it", brow == 3, brow)
+t.check("its border two cells from the right edge", bcol + c.width + 1 + 1 + 2 == vim.o.columns, bcol)
+t.check("as wide as drawn", c.width + 2 * 1 + 2 == 36, c.width)
 t.check("in the frame colours", vim.wo[win].winhighlight:find("Normal:NimbleFrame", 1, true), vim.wo[win].winhighlight)
 require("noice").cmd("dismiss")
 vim.api.nvim_echo({ { "nimble boom" } }, true, { err = true })
-t.check("an error shows under an Error title", t.wait(3000, function()
-  local _, el, eb = box("nimble boom")
-  return el and el[1] == "Error" and title_hl(eb) == "NimbleFrameError"
+local err = icons.diagnostic("error")
+t.check("an error shows under an Error title, after the error icon", t.wait(3000, function()
+  local _, el, eb = box(err.glyph .. " nimble boom")
+  return el and el[1] == "Error" and title_hl(eb) == "NimbleFrameError" and hl_at(eb, 1, 0) == err.hl
 end))
 require("noice").cmd("dismiss")
 vim.notify("a plain note")
 t.check("a message with no title has no title row", t.wait(3000, function()
-  local _, pl = box("a plain note")
-  return pl and pl[1] == "a plain note"
+  local _, pl = box(info.glyph .. " a plain note")
+  return pl and pl[1] == info.glyph .. " a plain note"
 end))
+local level = require("noice.config").options.format.level.icons
+t.check(
+  "the last message and the history show the kit's status icons",
+  level.error == err.glyph and level.warn == icons.diagnostic("warn").glyph and level.info == info.glyph,
+  vim.inspect(level)
+)
 
 -- Language server progress is plain text: no spinner and no tick glyph.
 local progress = require("noice.config").options.lsp.progress

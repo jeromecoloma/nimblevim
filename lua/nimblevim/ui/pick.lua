@@ -3,7 +3,7 @@
 -- show here.
 --
 --   ┌──────────────────────────────────────────────────┐
---   │  Code actions                              4 of 4│
+--   │  <icon> Code actions                       4 of 4│
 --   │                                                  │
 --   │▎ 1  Add PHPDoc                                   │   selected row
 --   │  2  Extract method                               │
@@ -34,6 +34,7 @@ end
 
 -- Opens the list. opts:
 --   title       header text
+--   icon        an icon role or name before the title (ui/icons.lua)
 --   count       header text at the right (default "<n> of <n>")
 --   format(item) -> string or { { text, hl }, ... } (default tostring)
 --   confirm     the word after enter in the key row (default "choose")
@@ -94,6 +95,7 @@ function M.open(items, opts, on_choice)
   local f = frame.open({
     width = opts.width or math.max(M.width, nw + M.gap + widest + 2 * frame.pad + 2),
     title = opts.title or "",
+    icon = opts.icon,
     count = opts.count or ("%d of %d"):format(n, n),
     body_height = n + 1,
     keys = keys,
@@ -186,6 +188,7 @@ function M.select(items, opts, on_choice)
     title = prompt ~= "" and prompt or "Choose",
     format = opts.format_item,
     confirm = opts.kind == "codeaction" and "apply" or nil,
+    icon = opts.kind == "codeaction" and "ui.code_action" or nil,
   }, on_choice)
 end
 

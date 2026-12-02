@@ -31,6 +31,18 @@ end
 local function lines(buf)
   return vim.api.nvim_buf_get_lines(buf, 0, -1, false)
 end
+local icons = require("nimblevim.ui.icons")
+-- The title row starts with the role's icon, in its group, two cells in, and a space.
+local function title_icon(buf, name)
+  local role = icons.get(name)
+  local line = lines(buf)[1] or ""
+  local ns = vim.api.nvim_get_namespaces()["nimblevim.frame"]
+  local hl
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, ns, { 0, 2 }, { 0, 2 }, { details = true })) do
+    hl = m[4].hl_group
+  end
+  return vim.startswith(line, "  " .. role.glyph .. " ") and hl == role.hl, line .. " " .. tostring(hl)
+end
 
 local mine = function() end
 vim.ui.input, vim.ui.select = mine, mine
@@ -63,7 +75,8 @@ for _, w in ipairs(floats()) do
 end
 local fb = vim.api.nvim_win_get_buf(fr)
 local text = lines(fb)
-check("the title is Rename", vim.startswith(text[1], "  Rename"), text[1])
+check("the title is Rename", vim.startswith(text[1], "  " .. icons.get("ui.rename").glyph .. " Rename"), text[1])
+check("after the muted rename icon", title_icon(fb, "ui.rename"))
 check("the key row says enter rename and esc cancel", text[6]:match("^  enter rename%s+esc cancel  $") ~= nil, text[6])
 check("a rule over the key row", text[5] == string.rep("─", 44), text[5])
 local fc = vim.api.nvim_win_get_config(fr)
@@ -172,7 +185,14 @@ check("the list hides the cursor", vim.o.guicursor:find("NimbleCursorHidden", 1,
 local pwin = vim.api.nvim_get_current_win()
 local pbuf = vim.api.nvim_get_current_buf()
 text = lines(pbuf)
-check("the title and the count", text[1]:match("^  Code actions%s+4 of 4$") ~= nil and #text[1] == 48, text[1])
+local glyph = icons.get("ui.code_action").glyph
+check(
+  "the title and the count",
+  text[1]:match("^  " .. glyph .. " Code actions%s+4 of 4$") ~= nil
+    and vim.api.nvim_strwidth(text[1]) == 48,
+  text[1]
+)
+check("after the muted code action icon", title_icon(pbuf, "ui.code_action"))
 check(
   "numbered rows from the third",
   text[3] == "  1  Add PHPDoc" and text[6] == "  4  Extract expression",
@@ -238,7 +258,12 @@ check(
   vim.deep_equal({ l.outer.row, l.outer.col, l.outer.width, l.outer.height }, { 5, 14, 122, 32 })
 )
 text = lines(tf.buf)
-check("Terminal and 1 of 1", text[1]:match("^  Terminal%s+1 of 1$") and #text[1] == 118 ~= nil, text[1])
+check(
+  "Terminal and 1 of 1",
+  text[1]:match("^  " .. icons.get("ui.terminal").glyph .. " Terminal%s+1 of 1$")
+    and vim.api.nvim_strwidth(text[1]) == 118,
+  text[1]
+)
 check("Ctrl-/ hide", vim.trim(text[#text]) == "Ctrl-/ hide", text[#text])
 local box = vim.api.nvim_buf_get_extmarks(tf.buf, -1, { 2, 0 }, { 2, -1 }, { details = true })
 check("the box starts under the header's blank row", #box > 0 and box[1][4].hl_group == "NimbleTerm", vim.inspect(box))
