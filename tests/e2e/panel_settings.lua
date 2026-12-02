@@ -13,6 +13,7 @@ for _, name in ipairs({ "intelephense", "pint" }) do
 end
 local panel = require("nimblevim.panel")
 local state = require("nimblevim.state")
+local icons = require("nimblevim.ui.icons")
 
 -- What Intelephense reads when it asks for its settings.
 local pulled = {}
@@ -30,7 +31,7 @@ end
 
 local function row(label)
   for i, line in ipairs(panel.lines()) do
-    if line:match("^   " .. vim.pesc(label) .. "  ") then
+    if line:match("^    " .. vim.pesc(label) .. "  ") then
       return i, line
     end
   end
@@ -90,13 +91,13 @@ local line = press("PHP version", "<CR>")
 t.check(
   "narrow, Enter opens the details under the row",
   line
-    and line:match("^   PHP version%s+8%.4  ▾$") ~= nil
-    and table.concat(panel.details(), "\n"):find("● 8.4", 1, true),
+    and line:match("^    PHP version%s+8%.4  " .. vim.pesc(icons.get("chevron.open").glyph) .. " $") ~= nil
+    and table.concat(panel.details(), "\n"):find(icons.get("mark.chosen").glyph .. " 8.4", 1, true),
   line
 )
 t.keys("<CR>")
 line = press("PHP version", "<Space>")
-t.check("Space makes it 8.5, in use now", line and line:match("^   PHP version%s+8%.5$") ~= nil, line)
+t.check("Space makes it 8.5, in use now", line and line:match("^    PHP version%s+8%.5$") ~= nil, line)
 t.check("saved", vim.tbl_get(state.read(), "settings", "lang.php", "php_version") == "8.5", vim.inspect(state.read()))
 t.check("the message says so", message() == "PHP version is 8.5, in use now", message())
 t.check(
@@ -135,7 +136,11 @@ t.check(
 )
 t.keys(",m3")
 line = press("Format on save", "<Space>")
-t.check("Space switches it on, in use now", line and line:match("Format on save%s+yes$") ~= nil, line)
+t.check(
+  "Space switches it on, in use now",
+  line and line:match("Format on save%s+" .. vim.pesc(icons.get("mark.on").glyph) .. " yes$") ~= nil,
+  line
+)
 t.check(
   "saved",
   vim.deep_equal(state.read().settings["editor.format"], { format_on_save = true }),

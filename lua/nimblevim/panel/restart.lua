@@ -187,15 +187,15 @@ end
 -- waits for the restart, which programs it ends, R to restart, esc back to the panel.
 --
 --   ┌────────────────────────────────────────────────────────────────────┐
---   │  Restart                                                  2 pending│
+--   │  * Restart                                              2 pending  │   * the restart icon
 --   │                                                                    │
---   │  Multi-cursor: off after restart                                   │   value in Value
---   │  PHP version: 8.3                                                  │
+--   │  * Multi-cursor: off after restart                                 │   * pending, value in Value
+--   │  * PHP version: 8.3                                                │
 --   │                                                                    │
---   │  zsh still running in a terminal: R again restarts and ends it     │   in Warn
+--   │  * zsh still running in a terminal: R again restarts and ends it   │   * warning, in its colour
 --   │                                                                    │
---   │────────────────────────────────────────────────────────────────────│
---   │  R restart and end zsh                                    esc close│
+--   ├────────────────────────────────────────────────────────────────────┤
+--   │  R restart and end zsh                                  esc close  │
 --   └────────────────────────────────────────────────────────────────────┘
 M.width = 70
 
@@ -205,6 +205,7 @@ local dialog -- the open window's frame
 -- after the window has closed. Esc, q and Ctrl-c close it and go back to the panel.
 function M.ask(jobs, on_restart)
   local frame = require("nimblevim.ui.frame")
+  local icons = require("nimblevim.ui.icons")
   if dialog then
     dialog:close()
   end
@@ -217,19 +218,23 @@ function M.ask(jobs, on_restart)
     body[#body + 1] = line
     widest = math.max(widest, width)
   end
+  local clock = icons.chunk("mark.pending")
   for _, text in ipairs(pending) do
     local label, value = text:match("^(.-: )(.+)$")
-    add(label and { { label }, { value, "NimblePanelValue" } } or text, vim.api.nvim_strwidth(text))
+    local line = label and { clock, { label }, { value, "NimblePanelValue" } } or { clock, { text } }
+    add(line, vim.api.nvim_strwidth(clock[1] .. text))
   end
+  local warn = icons.get("diagnostic.warning")
   local warning = ("%s still running in a terminal: R again restarts and ends it"):format(names)
   add("", 0)
-  add({ { warning, "NimblePanelWarn" } }, vim.api.nvim_strwidth(warning))
+  add({ icons.chunk(warn), { warning, warn.hl } }, vim.api.nvim_strwidth(warn.glyph .. " " .. warning))
   add("", 0)
 
   local show_cursor, leaving
   local f = frame.open({
     width = math.max(M.width, widest + 2 * frame.pad + 2),
     title = "Restart",
+    title_icon = "ui.restart",
     count = #pending .. " pending",
     body = body,
     body_height = #body,

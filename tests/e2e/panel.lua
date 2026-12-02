@@ -7,6 +7,8 @@ local modules = require("nimblevim.modules")
 local panel = require("nimblevim.panel")
 local state = require("nimblevim.state")
 local Config = require("lazy.core.config")
+local icons = require("nimblevim.ui.icons")
+local ON, OFF = icons.get("mark.on").glyph, icons.get("mark.off").glyph
 
 local function find(pattern)
   for i, line in ipairs(panel.lines()) do
@@ -33,7 +35,7 @@ t.check(",m opens the panel", panel.is_open() and panel.info().tab == "modules")
 t.check("the panel is a float", vim.api.nvim_win_get_config(panel.info().win).relative == "editor")
 t.check("outline is off at start", not modules.is_on("editor.outline") and Config.plugins["nimblevim-outline"] == nil)
 local _, row = find("Outline sidebar")
-t.check("its row reads off", row and row:match("^   ○ Outline sidebar%s+off$") ~= nil, row)
+t.check("its row reads off", row and row:match("^  " .. OFF .. " Outline sidebar%s+off$") ~= nil, row)
 t.check(
   "at " .. vim.o.columns .. " columns the panel is one column",
   panel.info().narrow == (vim.o.columns < 120),
@@ -48,7 +50,7 @@ t.check("live", message() == "Outline sidebar is on", message())
 _, row = find("Outline sidebar")
 t.check(
   "its row reads on, with its key count when narrow",
-  row and row:match("^   ● Outline sidebar[%d keys]*$") and restart_state("editor.outline") == "on, live",
+  row and row:match("^  " .. ON .. " Outline sidebar[%d keys]*$") and restart_state("editor.outline") == "on, live",
   row
 )
 if panel.info().narrow then
@@ -73,10 +75,10 @@ t.check("its key is set", vim.fn.maparg(" o", "n") ~= "")
 t.keys("2")
 t.check("2 shows Keys", panel.info().tab == "keys")
 t.keys("/space o<CR>")
-local _, key = find("^   space o ")
+local _, key = find("^    space o ")
 t.check(
   "its key is active in the Keys tab",
-  key and key:match("^   space o%s+Outline sidebar$") ~= nil,
+  key and key:match("^    space o%s+Outline sidebar$") ~= nil,
   vim.inspect(panel.lines())
 )
 
@@ -92,7 +94,7 @@ _, row = find("Floating terminal")
 t.check(
   "its row reads off after restart",
   row
-    and row:match("^   ○ Floating terminal%s+restart$") ~= nil
+    and row:match("^  " .. OFF .. " Floating terminal%s+restart$") ~= nil
     and restart_state("editor.terminal") == "off after restart",
   row
 )
@@ -134,7 +136,7 @@ t.check("Ctrl-u empties the filter, Backspace takes off a letter", panel.info().
 t.keys("/<C-u>xyzzy<CR>")
 t.check(
   "a filter that matches nothing says so",
-  vim.deep_equal(panel.lines(), { '   Nothing matches "xyzzy"' }),
+  vim.deep_equal(panel.lines(), { '  Nothing matches "xyzzy"' }),
   vim.inspect(panel.lines())
 )
 t.keys("/<BS><BS><BS><BS><BS><CR>")

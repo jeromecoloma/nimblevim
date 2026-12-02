@@ -55,6 +55,30 @@ M.order = {
   "ai.claudecode",
 }
 
+-- A language module's file-type icon, beside its name wherever the panel lists it.
+M.icons = {
+  ["lang.php"] = "file.php",
+  ["lang.web"] = "file.js",
+  ["lang.python"] = "file.python",
+  ["lang.dart"] = "file.dart",
+  ["lang.rust"] = "file.rust",
+  ["lang.markdown"] = "file.markdown",
+  ["lang.data"] = "file.docker",
+  ["lang.shell"] = "file.shell",
+  ["lang.lua"] = "file.lua",
+}
+
+-- The module's name as pieces, after its icon when it has one.
+function M.name_pieces(id, hl)
+  local mod = modules.get(id)
+  local out = {}
+  if M.icons[id] then
+    out[1] = ui.icon(M.icons[id])
+  end
+  out[#out + 1] = { mod and mod.name or id, hl }
+  return out
+end
+
 -- { { name = "Editor", list = { mod, ... } }, ... } in the plan's order.
 function M.grouped()
   local rank = {}
@@ -134,8 +158,8 @@ local function count(n, one, many)
   return ("%d %s"):format(n, n == 1 and one or many)
 end
 
--- "● Finder" with the state at the right when it is not plain on. Narrow: the key count there, or
--- "▾" on the row whose details are open.
+-- A checkbox and the name, with the state at the right when it is not plain on. Narrow: the key
+-- count there, or an open chevron on the row whose details are open.
 -- The state as the list shows it, short enough to leave the longest name whole: the dot already
 -- says on or off, the details say the rest. Nothing for a module that is simply on.
 M.short = {
@@ -150,20 +174,17 @@ local function row(ctx, mod, s)
   local item = { id = mod.id }
   local right
   if ctx.narrow and ctx.is_open(item) then
-    right = { { "▾", "NimblePanelSelPlain", false } }
+    right = { ui.icon("chevron.open") }
   elseif M.short[s] then
     right = { M.short[s] }
   elseif ctx.narrow and #labels > 0 then
     right = { { count(#labels, "key", "keys"), "NimblePanelDim" } }
   end
-  local lead = checked(s) and { ui.ON .. " ", "NimblePanelOn" } or { ui.OFF .. " ", "NimblePanelOff", false }
-  local line = {
-    lead,
-    { mod.name, s == "off" and "NimblePanelDim" or nil },
-    right = right,
-    item = item,
-    search = table.concat({ mod.name, mod.id, mod.group, table.concat(labels, " ") }, " "),
-  }
+  local line = { ui.check(checked(s)) }
+  vim.list_extend(line, M.name_pieces(mod.id, s == "off" and "NimblePanelDim" or nil))
+  line.right = right
+  line.item = item
+  line.search = table.concat({ mod.name, mod.id, mod.group, table.concat(labels, " ") }, " ")
   return line
 end
 
@@ -229,7 +250,7 @@ local function plugin_names(mod)
 end
 
 -- The keys the registry took, with "(not built yet)" on the ones nothing is behind.
-local function key_rows(mod, w)
+local function key_rows(mod, w, indent)
   local built = {}
   for _, key in ipairs(mod.keys or {}) do
     if type(key) == "table" and type(key[2]) == "string" and (key[3] ~= nil or key.builtin) then
@@ -239,6 +260,7 @@ local function key_rows(mod, w)
   local out = {}
   for _, r in ipairs(require("nimblevim.panel.keys").registry(mod.id)) do
     out[#out + 1] = {
+      { indent },
       { ui.pad(r.label, w), "NimblePanelKey" },
       { r.desc, not built[r.lhs] and "NimblePanelDim" or nil },
       { built[r.lhs] and "" or "  (not built yet)", "NimblePanelDim" },
@@ -281,7 +303,7 @@ function M.details(_, item)
   local lines = {
     {
       { mod.name, "NimblePanelHeading" },
-      right = { { on and ui.ON or ui.OFF, STATE_HL[s] }, { " " .. s, STATE_HL[s] } },
+      right = { ui.check(on), { s, STATE_HL[s] } },
     },
     { ("%s · %s · %s by default"):format(mod.id, mod.group, mod.default and "on" or "off"), hl = "NimblePanelDim" },
   }
@@ -289,7 +311,7 @@ function M.details(_, item)
   if type(about) == "string" and about ~= "" then
     lines[#lines + 1] = { about, hl = "NimblePanelDim" }
   end
-  local keys = key_rows(mod, LABEL_W)
+  local keys = key_rows(mod, LABEL_W, ui.INDENT)
   lines[#lines + 1] = ""
   lines[#lines + 1] = ui.title("Keys", #keys)
   vim.list_extend(lines, keys)
@@ -320,10 +342,10 @@ function M.details(_, item)
   lines[#lines + 1] = ""
   lines[#lines + 1] = ui.title("Plugins", #plugins)
   if #plugins == 0 then
-    lines[#lines + 1] = { "none", hl = "NimblePanelDim" }
+    lines[#lines + 1] = { { ui.INDENT }, { "none", "NimblePanelDim" } }
   end
   for _, p in ipairs(plugins) do
-    lines[#lines + 1] = { p, hl = "NimblePanelDim" }
+    lines[#lines + 1] = { { ui.INDENT }, { p, "NimblePanelDim" } }
   end
   return lines
 end
@@ -342,7 +364,7 @@ function M.inline(_, item)
   if type(about) == "string" and about ~= "" then
     lines[#lines + 1] = { about, hl = "NimblePanelDim" }
   end
-  vim.list_extend(lines, key_rows(mod, LABEL_W))
+  vim.list_extend(lines, key_rows(mod, LABEL_W, ""))
   local needs = vim.tbl_map(name_of, mod.needs or {})
   local tools = mod.tools or {}
   lines[#lines + 1] = {
@@ -356,7 +378,7 @@ function M.inline(_, item)
   return lines
 end
 
-M.list_width = 52
+M.list_width = 50
 M.render = list
 
 local function module_id(_, item)

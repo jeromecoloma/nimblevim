@@ -2,6 +2,7 @@
 -- A setting is { label, desc, default, choices?, apply?, live? }. apply(value) puts a change into
 -- effect in this session; live = true means the setting is read each time it is used. Without
 -- either, a change waits for a restart.
+local icons = require("nimblevim.ui.icons")
 local modules = require("nimblevim.modules")
 local restart = require("nimblevim.panel.restart")
 local state = require("nimblevim.state")
@@ -132,10 +133,16 @@ local function row(ctx, group, s, value, when)
     or "NimblePanelValue"
   local item = { id = group.id .. ":" .. s.key, module = group.id, key = s.key }
   local right = { { shown, hl } }
+  -- A yes/no setting is a checkbox too: "no" muted beside the empty one.
+  if type(value) == "boolean" then
+    right = { ui.check(value), { shown, value and hl or "NimblePanelDim" } }
+  end
   if ctx.narrow and ctx.is_open(item) then
-    right[2] = { "  ▾", "NimblePanelSelPlain", false }
+    right[#right + 1] = { "  " }
+    right[#right + 1] = ui.icon("chevron.open")
   end
   return {
+    { ui.INDENT },
     { label, when == "off" and "NimblePanelDim" or nil },
     right = right,
     item = item,
@@ -161,7 +168,14 @@ function M.render(ctx)
   end
   local lines = {}
   for _, g in ipairs(groups) do
-    ui.section(lines, g.name, not running(g.id, snap) and "module is off" or nil, ctx.width)
+    local mod = modules.get(g.id)
+    ui.section(
+      lines,
+      g.name,
+      not running(g.id, snap) and "module is off" or nil,
+      ctx.width,
+      mod and icons.heading(mod.group)
+    )
     local values = M.values(g.id)
     for _, s in ipairs(g.settings) do
       lines[#lines + 1] = row(ctx, g, s, values[s.key], M.when(g.id, s.key, snap))
@@ -172,8 +186,9 @@ end
 
 local LABEL_W = 14
 
--- The choices with the one in use marked, or the value when there are no choices.
-local function choice_lines(ctx, def, value)
+-- The choices with the one in use marked, or the value when there are no choices. Each row starts
+-- after indent.
+local function choice_lines(ctx, def, value, indent)
   local lines = {}
   local kind = M.kind(def)
   local choices = kind == "cycle" and def.choices or kind == "flip" and { true, false } or nil
@@ -196,9 +211,10 @@ local function choice_lines(ctx, def, value)
       notes[#notes + 1] = "the default"
     end
     lines[#lines + 1] = {
-      { (chosen and ui.ON or ui.OFF) .. " ", chosen and "NimblePanelChosen" or "NimblePanelDim" },
+      { indent },
+      ui.icon(chosen and "mark.chosen" or "mark.not_chosen"),
       { ui.pad(M.show(choice), LABEL_W), chosen and "NimblePanelHeading" or nil },
-      { #notes > 0 and (" " .. table.concat(notes, " · ")) or "", "NimblePanelDim" },
+      { table.concat(notes, " · "), "NimblePanelDim" },
     }
   end
   return lines, true
@@ -237,9 +253,9 @@ function M.details(ctx, item)
     lines[#lines + 1] = { def.desc, hl = "NimblePanelDim" }
   end
   lines[#lines + 1] = ""
-  local rows, choices = choice_lines(ctx, def, value)
+  local rows, choices = choice_lines(ctx, def, value, ui.INDENT)
   if choices then
-    lines[#lines + 1] = { "Choices", hl = "NimblePanelHeading" }
+    lines[#lines + 1] = ui.title("Choices")
   end
   vim.list_extend(lines, rows)
   lines[#lines + 1] = ""
@@ -259,7 +275,7 @@ function M.inline(ctx, item)
   if type(def.desc) == "string" and def.desc ~= "" then
     lines[#lines + 1] = { def.desc, hl = "NimblePanelDim" }
   end
-  vim.list_extend(lines, (choice_lines(ctx, def, value)))
+  vim.list_extend(lines, (choice_lines(ctx, def, value, "")))
   local where = ("takes effect %s · saved in %s"):format(effect_of(item, def), saved_in(item))
   lines[#lines + 1] = { where, hl = "NimblePanelDim" }
   return lines
@@ -407,6 +423,6 @@ function M.keys(ctx)
 end
 
 M.footer = { "<Space>", "<CR>", "d", "/", "[" }
-M.list_width = 52
+M.list_width = 50
 
 return M

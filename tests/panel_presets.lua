@@ -42,6 +42,10 @@ local modules = require("nimblevim.modules")
 local panel = require("nimblevim.panel")
 local presets = require("nimblevim.panel.presets")
 local builtin = require("nimblevim.presets")
+local icons = require("nimblevim.ui.icons")
+local ICON = "[\192-\255][\128-\191]*"
+local ON, OFF = icons.get("mark.on").glyph, icons.get("mark.off").glyph
+local OPEN = icons.get("chevron.open").glyph
 
 local function json()
   return state.read()
@@ -71,7 +75,7 @@ local function body()
 end
 local function row_of(name)
   for i, line in ipairs(lines()) do
-    if line:match("^   " .. vim.pesc(name) .. " ") then
+    if line:match("^    " .. vim.pesc(name) .. " ") then
       return i, line
     end
   end
@@ -87,6 +91,15 @@ local function footer()
 end
 local function details()
   return table.concat(panel.details(), "\n")
+end
+-- The highlight group over a details cell, row and col from 0.
+local function details_hl(row, col)
+  local buf = panel.info().details_buf
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, { row, 0 }, { row, -1 }, { details = true })) do
+    if m[3] <= col and col < (m[4].end_col or 0) and m[4].hl_group then
+      return m[4].hl_group
+    end
+  end
 end
 local function message()
   return panel.info().message or ""
@@ -196,33 +209,35 @@ check(
 
 panel.open("presets")
 check("open('presets') shows Presets", panel.info().tab == "presets")
-check("the first line is the heading", lines()[1] == "   PRESETS", lines()[1])
+check("the first line is the heading", lines()[1]:match("^  " .. ICON .. " PRESETS$") ~= nil, lines()[1])
 local _, php = row_of("PHP / Laravel")
-check("a row reads name, then the count at the right", php and php:match("^   PHP / Laravel%s+3 on, 3 off$"), php)
+check("a row reads name, then the count at the right", php and php:match("^    PHP / Laravel%s+3 on, 3 off$"), php)
 check("the header names the preset in use", vim.endswith(panel.header(), "Defaults in use"), panel.header())
 on_row("PHP / Laravel")
 local function sel_group(col)
   local ns = vim.api.nvim_create_namespace("nimblevim.panel.sel")
   for _, m in ipairs(vim.api.nvim_buf_get_extmarks(panel.info().buf, ns, 0, -1, { details = true })) do
-    if m[2] == row_of("PHP / Laravel") - 1 and m[3] <= col and col < m[4].end_col then
+    if m[2] == row_of("PHP / Laravel") - 1 and m[4].end_col and m[3] <= col and col < m[4].end_col then
       return m[4].hl_group
     end
   end
 end
 check(
   "on the selected row the name is bold, the count bright and not bold",
-  sel_group(3) == "NimblePanelSel"
+  sel_group(4) == "NimblePanelSel"
     and sel_group(#php - 1) == "NimblePanelSelPlain"
     and not vim.api.nvim_get_hl(0, { name = "NimblePanelSelPlain", link = false }).bold
     and not vim.api.nvim_get_hl(0, { name = "NimblePanelCursorLine", link = false }).bold,
-  vim.inspect({ sel_group(3), sel_group(#php - 1) })
+  vim.inspect({ sel_group(4), sel_group(#php - 1) })
 )
 local _, min_row = row_of("Minimal")
 check("Minimal counts 20 off", min_row and min_row:match("%s20 off%s*$"), min_row)
 local _, def = row_of("Defaults")
 check("Defaults is marked in use", def and def:match("%sin use%s*$"), def)
 check("Defaults comes before yours", row_of("Defaults") < row_of("Fixture set"))
-check("your presets are under YOURS", vim.list_contains(lines(), "   YOURS") and row_of("Fixture set") > 0)
+check("your presets are under YOURS", vim.iter(lines()):any(function(l)
+  return l:match("^  " .. ICON .. " YOURS$") ~= nil
+end) and row_of("Fixture set") > 0)
 local skipped = vim.iter(ipairs(lines())):find(function(_, l)
   return l:find("preset 5 has no name", 1, true) ~= nil
 end)
@@ -245,22 +260,29 @@ local notes_before = #notes
 on_row("Minimal")
 check("the details show what it will do", panel.details()[1] == "Minimal", details())
 check("it lists the switch-offs", details():find("Switches off, after a restart  20", 1, true) ~= nil, details())
-check("by name", details():find("\n- PHP / Laravel / Blade\n", 1, true) ~= nil, details())
 check(
-  "the marks are bold leaf and bold warn",
-  vim.api.nvim_get_hl(0, { name = "NimblePanelPlus", link = false }).bold
-    and vim.api.nvim_get_hl(0, { name = "NimblePanelMinus", link = false }).bold,
-  vim.inspect(vim.api.nvim_get_hl(0, { name = "NimblePanelMinus", link = false }))
+  "by name, after an empty checkbox and the language's icon",
+  details():find("\n  " .. vim.pesc(OFF) .. " " .. ICON .. " PHP / Laravel / Blade\n") ~= nil,
+  details()
 )
-check("and what it leaves alone", details():find("Leaves alone    the other ", 1, true) ~= nil, details())
+local off_at = vim.iter(ipairs(panel.details())):find(function(_, l)
+  return l:find("Switches off", 1, true) ~= nil
+end)
+local name_at = panel.details()[off_at + 1]:find("PHP", 1, true) - 1
+check(
+  "a switch-off's checkbox is muted, its name too",
+  details_hl(off_at, 2) == icons.get("mark.off").hl and details_hl(off_at, name_at) == "NimblePanelDim",
+  vim.inspect({ details_hl(off_at, 2), details_hl(off_at, name_at) })
+)
+check("and what it leaves alone", details():find("Leaves alone  the other ", 1, true) ~= nil, details())
 panel.press("<CR>")
 check("Enter asks once", details():find("Apply Minimal? enter yes, esc no", 1, true) ~= nil, details())
-check("footer offers yes and no", footer():find("enter yes   esc no", 1, true) ~= nil, footer())
+check("footer offers yes and no", footer():find("enter yes    esc no", 1, true) ~= nil, footer())
 check("and no filter while it asks", not footer():find("filter", 1, true), footer())
 check("nothing changed yet", vim.deep_equal(json(), {}), vim.inspect(json()))
 panel.press("<Esc>")
 check("Esc says no, the panel stays", not details():find("Apply Minimal?", 1, true) and panel.is_open(), details())
-check("on the same row", vim.api.nvim_get_current_line():match("^   Minimal ") ~= nil)
+check("on the same row", vim.api.nvim_get_current_line():match("^    Minimal ") ~= nil)
 panel.press("<CR>")
 panel.press("j")
 on_row("Minimal")
@@ -288,12 +310,16 @@ check("no notification", #notes == notes_before, vim.inspect(notes))
 -- Your preset with an unknown module: one warning, the rest applied.
 
 on_row("Fixture set")
-check("details show the switch-on", details():find("Switches on, now  1\n+ Base", 1, true) ~= nil, details())
+check(
+  "details show the switch-on",
+  details():find("Switches on, now  1\n  " .. ON .. " Base", 1, true) ~= nil,
+  details()
+)
 check(
   "details show the switch-off",
-  details():find("Switches off, after a restart  1\n- On by default", 1, true) ~= nil
+  details():find("Switches off, after a restart  1\n  " .. OFF .. " On by default", 1, true) ~= nil
 )
-check("details show the unknown id", details():find("Not a module, skipped  1\nfixture.nope", 1, true) ~= nil)
+check("details show the unknown id", details():find("Not a module, skipped  1\n  fixture.nope", 1, true) ~= nil)
 panel.press("<CR>")
 panel.press("y")
 check(
@@ -316,7 +342,7 @@ check("Fixture set reads in use", fixture_row and fixture_row:match("in use%s*$"
 on_row("Keep on")
 check(
   "details say what stays on and why",
-  details():find("Stays on, another module needs it  1\n= Base  needed by On by default", 1, true) ~= nil,
+  details():find("Stays on, another module needs it  1\n  " .. ON .. " Base  needed by On by default", 1, true) ~= nil,
   details()
 )
 panel.press("<CR>")
@@ -409,16 +435,16 @@ check(
 on_row("Minimal")
 panel.press("<CR>")
 check("asks at 60x15, under the row", details():find("Apply Minimal? enter yes, esc no", 1, true) ~= nil, details())
-check("the asking row is marked open", select(2, row_of("Minimal")):match("▾%s*$") ~= nil, body())
+check("the asking row is marked open", select(2, row_of("Minimal")):match(vim.pesc(OPEN) .. "%s*$") ~= nil, body())
 check(
   "the block under it is compact: the question first",
   panel.details()[1] == "Apply Minimal? enter yes, esc no",
   details()
 )
-check("then one row per module", details():find("\n%+ Finder\n") ~= nil, details())
+check("then one row per module", details():find("\n" .. vim.pesc(ON) .. " Finder\n") ~= nil, details())
 check(
   "and what the marks mean on one line, cut to the width",
-  details():find("\n%+ on now · %- off after a restart · leaves"),
+  details():find("\n" .. vim.pesc(ON) .. " on now · " .. vim.pesc(OFF) .. " off after a restart · leaves"),
   details()
 )
 on_row("Python")

@@ -48,6 +48,11 @@ vim.notify = function(msg)
   notes[#notes + 1] = msg
 end
 
+local icons = require("nimblevim.ui.icons")
+-- The checkboxes that lead a module's row, and any one icon.
+local ON, OFF = icons.get("mark.on").glyph, icons.get("mark.off").glyph
+local ICON = "[\192-\255][\128-\191]*"
+
 local state = require("nimblevim.state")
 -- fixture.on starts off, so fixture.base is not needed by anything.
 state.write({ modules = { ["fixture.on"] = false } })
@@ -66,9 +71,26 @@ local function find(text, from)
     end
   end
 end
+-- A heading's row and its text after the icon.
+local function heading_of(title)
+  for i, line in ipairs(lines()) do
+    local rest = line:match("^  " .. ICON .. " (.*)$")
+    if rest and vim.startswith(rest, title) then
+      return i, rest
+    end
+  end
+end
+local function starts_with_heading(title)
+  return heading_of(title) == 1
+end
+-- A details line's text after its icon, or after the two cells that stand in for one.
+local function after_icon(line)
+  return line and (line:match("^" .. ICON .. " (.*)$") or line:match("^  (.*)$"))
+end
 local function row_of(name)
   for i, line in ipairs(lines()) do
-    local rest = line:match("^   ● (.*)$") or line:match("^   ○ (.*)$")
+    local rest = line:match("^  " .. ON .. " (.*)$") or line:match("^  " .. OFF .. " (.*)$")
+    rest = rest and rest:gsub("^" .. ICON .. " ", "")
     if rest and (rest == name or vim.startswith(rest, name .. "  ")) then
       return i, line
     end
@@ -164,13 +186,20 @@ local title = panel.header()
 check("the header names Nimble Vim", vim.startswith(title, "Nimble Vim   "), title)
 check(
   "the header is the tab bar",
-  title:find("1 Modules    2 Keys   3 Settings   4 Presets   5 Health", 1, true) ~= nil,
+  title:find("1 Modules    " .. ICON .. " 2 Keys   " .. ICON .. " 3 Settings   " .. ICON .. " 4 Presets   " .. ICON .. " 5 Health")
+    ~= nil,
   title
 )
 check("the header sums up the tab", title:find("%d+ of %d+ on$") ~= nil, title)
 local head = vim.api.nvim_buf_get_lines(info.frame_buf, 1, 2, false)[1]
 local chip = head:find(" 1 Modules ", 1, true)
 check("the tab shown is a chip", vim.list_contains(frame_groups(1, chip), "NimblePanelTabActive"), head)
+local tab_icon = head:find(icons.get("ui.keys").glyph, 1, true)
+check(
+  "each tab has its muted icon",
+  tab_icon and vim.list_contains(frame_groups(1, tab_icon - 1), "NimbleIconMuted"),
+  head
+)
 local foot = panel.footer()
 for _, hint in ipairs({
   "space toggle",
@@ -182,10 +211,28 @@ for _, hint in ipairs({
 }) do
   check("footer lists " .. hint, foot:find(hint, 1, true) ~= nil, foot)
 end
-check("help and close sit at the right", foot:match("%s%s%s%? help   q close$") ~= nil, foot)
+check("help and close sit at the right", foot:match("%s%s%s%? help    q close$") ~= nil, foot)
 check("footer has no restart while nothing waits", not foot:find("restart", 1, true), foot)
-check("the filter field invites a filter", panel.field() == "/ type to filter", panel.field())
-check("the details show the row under the cursor", panel.details()[1]:match("^Finder%s+● on$") ~= nil, details())
+local FILTER = icons.get("ui.filter").glyph
+local MORE = vim.pesc(icons.get("mark.more_below").glyph)
+local OPEN = icons.get("chevron.open").glyph
+check("the filter field invites a filter", panel.field() == FILTER .. " type to filter", panel.field())
+local field_row, field_line = vim.iter(ipairs(vim.api.nvim_buf_get_lines(panel.info().frame_buf, 0, -1, false))):find(
+  function(_, l)
+    return l:find(FILTER, 1, true) ~= nil
+  end
+)
+check(
+  "with the filter icon in its colour",
+  field_row
+    and vim.list_contains(frame_groups(field_row - 1, field_line:find(FILTER, 1, true) - 1), icons.get("ui.filter").hl),
+  field_line
+)
+check(
+  "the details show the row under the cursor",
+  panel.details()[1]:match("^Finder%s+" .. ON .. " on$") ~= nil,
+  details()
+)
 panel.press("q")
 local after = snapshot()
 check("q closes the panel", not panel.is_open())
@@ -210,14 +257,14 @@ panel.open("modules")
 local order = {}
 for _, h in ipairs({ "EDITOR", "LANGUAGES", "GIT", "LOOK", "TOOLS", "AI", "FIXTURE" }) do
   local i = vim.iter(ipairs(lines())):find(function(_, l)
-    return l:match("^   " .. h .. "  %d+ of %d+ on$") ~= nil
+    return l:match("^  " .. ICON .. " " .. h .. "  %d+ of %d+ on$") ~= nil
   end)
   order[#order + 1] = i or -1
 end
 local sorted = vim.deepcopy(order)
 table.sort(sorted)
 check("group headings in the plan's order", order[1] == 1 and vim.deep_equal(order, sorted), vim.inspect(order))
-check("Finder is the first module", lines()[2] == "   ● Finder", lines()[2])
+check("Finder is the first module", lines()[2] == "  " .. ON .. " Finder", lines()[2])
 local php = row_of("PHP / Laravel / Blade")
 local python, lua = row_of("Python"), row_of("Lua")
 check("Languages rows in the plan's order", php and python and lua and order[2] < php and php < python and python < lua)
@@ -225,12 +272,58 @@ local fugitive, diffview, signs =
   row_of("Git commands (fugitive)"), row_of("Diff viewer"), row_of("Change markers, preview, blame")
 check("Git rows in the plan's order", signs and fugitive and diffview and signs < fugitive and fugitive < diffview)
 
+-- Icons: from ui/icons.lua, in their own groups.
+local function list_groups(row, col)
+  local out = {}
+  local buf = panel.info().buf
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, { row - 1, 0 }, { row - 1, -1 }, { details = true })) do
+    if m[3] <= col and col < (m[4].end_col or m[3]) and m[4].hl_group then
+      out[#out + 1] = m[4].hl_group
+    end
+  end
+  return out
+end
+check(
+  "a heading's icon is muted",
+  vim.list_contains(list_groups(1, 2), "NimbleIconMuted"),
+  vim.inspect(list_groups(1, 2))
+)
+local fixture_h = vim.iter(ipairs(lines())):find(function(_, l)
+  return l:find("FIXTURE", 1, true) ~= nil
+end)
+check(
+  "a group without an icon of its own takes the module icon",
+  vim.startswith(lines()[fixture_h], "  " .. icons.get("ui.module").glyph .. " FIXTURE"),
+  lines()[fixture_h]
+)
+check(
+  "an on module's checkbox is checked, in leaf",
+  vim.list_contains(list_groups(2, 2), icons.get("mark.on").hl),
+  vim.inspect(list_groups(2, 2))
+)
+local lang = icons.get("file.php")
+local lang_at = 2 + #ON + 1
+check(
+  "a language shows its file type's icon, in its colour",
+  lines()[php]:sub(lang_at + 1, lang_at + #lang.glyph) == lang.glyph
+    and vim.list_contains(list_groups(php, lang_at), lang.hl),
+  lines()[php]
+)
+local off_at, off_line = row_of("Off by default")
+check(
+  "an off module's checkbox is empty and muted, the row muted",
+  off_line:find("^  " .. OFF)
+    and vim.list_contains(list_groups(off_at, 2), icons.get("mark.off").hl)
+    and vim.list_contains(list_groups(off_at, 2 + #OFF + 1), "NimblePanelDim"),
+  vim.inspect({ list_groups(off_at, 2), list_groups(off_at, 2 + #OFF + 1) })
+)
+
 local _, finder = row_of("Finder")
-check("an on row reads a dot and the name", finder == "   ● Finder", finder)
+check("an on row reads a dot and the name", finder == "  " .. ON .. " Finder", finder)
 local _, repl = row_of("Python REPL")
-check("an off row reads a ring, and off at the right", repl:match("^   ○ Python REPL%s+off$") ~= nil, repl)
+check("an off row reads a ring, and off at the right", repl:match("^  " .. OFF .. " Python REPL%s+off$") ~= nil, repl)
 local _, base = row_of("Base")
-check("a module no key belongs to reads the same", base:match("^   ○ Base%s+off$") ~= nil, base)
+check("a module no key belongs to reads the same", base:match("^  " .. OFF .. " Base%s+off$") ~= nil, base)
 on_row("Plain keys")
 check(
   "the details list the keys the registry took, not one it skipped",
@@ -263,6 +356,10 @@ check(
 )
 
 -- The state sits against the right edge, two cells in; a plain "on" shows none.
+local function lang_icon(id)
+  local name = require("nimblevim.panel.modules").icons[id]
+  return name and icons.get(name).glyph .. " " or ""
+end
 local function state_ends()
   local width = config().width
   for _, mod in ipairs(require("nimblevim.modules").all()) do
@@ -270,7 +367,7 @@ local function state_ends()
     local st = (require("nimblevim.panel.modules").short[restart.module_state(mod.id)] or {})[1]
     if not l then
       return false, mod.name .. " is not shown"
-    elseif not st and l ~= "   ● " .. mod.name then
+    elseif not st and l ~= "  " .. ON .. " " .. lang_icon(mod.id) .. mod.name then
       return false, l
     elseif st and (not vim.endswith(l, "  " .. st) or vim.fn.strdisplaywidth(l) ~= width - 2) then
       return false, l
@@ -295,9 +392,9 @@ panel.press("<Space>")
 check("Space switches an off module on", json().modules["fixture.plain"] == true, vim.inspect(json()))
 check("and says so", panel.info().message == "Plain keys is on", panel.info().message)
 local _, plain = row_of("Plain keys")
-check("its row reads on, nothing more", plain == "   ● Plain keys", plain)
+check("its row reads on, nothing more", plain == "  " .. ON .. " Plain keys", plain)
 check("its state is on, live", restart.module_state("fixture.plain") == "on, live")
-check("the details say on, live", panel.details()[1]:match("● on, live$") ~= nil, details())
+check("the details say on, live", panel.details()[1]:match(ON .. " on, live$") ~= nil, details())
 check("its key is set", vim.fn.maparg(" zp", "n") ~= "")
 check("the cursor stays on the row", vim.api.nvim_get_current_line() == plain)
 
@@ -324,8 +421,8 @@ check(
 )
 check("its key is still set", vim.fn.maparg(" zp", "n") ~= "")
 _, plain = row_of("Plain keys")
-check("its row reads a ring and restart", plain:match("^   ○ Plain keys%s+restart$") ~= nil, plain)
-check("the details say off after restart", panel.details()[1]:match("○ off after restart$") ~= nil, details())
+check("its row reads a ring and restart", plain:match("^  " .. OFF .. " Plain keys%s+restart$") ~= nil, plain)
+check("the details say off after restart", panel.details()[1]:match(OFF .. " off after restart$") ~= nil, details())
 check(
   "the message says so",
   (panel.info().message or ""):find("off after restart", 1, true) ~= nil,
@@ -355,7 +452,7 @@ check("Space again keeps it on", json().off_after_restart == nil and json().modu
 _, plain = row_of("Plain keys")
 check(
   "its row reads on again",
-  plain == "   ● Plain keys" and restart.module_state("fixture.plain") == "on, live",
+  plain == "  " .. ON .. " Plain keys" and restart.module_state("fixture.plain") == "on, live",
   plain
 )
 next_key()
@@ -383,7 +480,7 @@ check(
   panel.info().message
 )
 local _, off = row_of("Off by default")
-check("its row reads a dot and restart", off:match("^   ● Off by default%s+restart$") ~= nil, off)
+check("its row reads a dot and restart", off:match("^  " .. ON .. " Off by default%s+restart$") ~= nil, off)
 next_key()
 foot = panel.footer()
 check(
@@ -399,7 +496,7 @@ check(
   panel.info().message
 )
 local _, extra = row_of("Extra")
-check("its row reads on", extra == "   ● Extra", extra)
+check("its row reads on", extra == "  " .. ON .. " Extra", extra)
 
 -- Restart refuses plainly when it cannot be done.
 panel.press("R")
@@ -444,21 +541,32 @@ check(
   vim.api.nvim_win_get_config(ask.win).zindex > vim.api.nvim_win_get_config(list_win).zindex
 )
 local ask_text = vim.api.nvim_buf_get_lines(ask.buf, 0, -1, false)
-local want_text = { "  Restart" .. string.rep(" ", 66 - 9 - #(#waiting .. " pending")) .. #waiting .. " pending", "" }
+local ask_width = vim.api.nvim_win_get_width(ask.win)
+local warning = "sleep still running in a terminal: R again restarts and ends it"
+local clock, warn_icon = icons.get("mark.pending"), icons.get("diagnostic.warning")
+local count = #waiting .. " pending"
+local want_text = {
+  "  " .. icons.get("ui.restart").glyph .. " Restart" .. string.rep(" ", ask_width - 4 - 9 - #count) .. count,
+  "",
+}
 for _, w in ipairs(waiting) do
-  want_text[#want_text + 1] = "  " .. w
+  want_text[#want_text + 1] = "  " .. clock.glyph .. " " .. w
 end
-vim.list_extend(want_text, { "", "  sleep still running in a terminal: R again restarts and ends it", "" })
+vim.list_extend(want_text, { "", "  " .. warn_icon.glyph .. " " .. warning, "" })
 for i, want in ipairs(want_text) do
   check("restart window row " .. i, ask_text[i]:gsub("%s+$", "") == want, vim.inspect(ask_text))
 end
 check(
   "then the rule and the keys",
-  ask_text[#ask_text - 1] == string.rep("─", 68)
+  ask_text[#ask_text - 1] == string.rep("─", ask_width)
     and ask_text[#ask_text]:match("^  R restart and end sleep%s+esc close  $") ~= nil,
   vim.inspect(ask_text)
 )
-check("it is 70 wide", vim.api.nvim_win_get_width(ask.win) == 68, vim.api.nvim_win_get_width(ask.win))
+check(
+  "it grows to its longest line and padding",
+  ask_width == math.max(restart.width - 2, 2 + #warning + 2 * 2),
+  ask_width
+)
 local function hl_at(row, col)
   for _, m in ipairs(vim.api.nvim_buf_get_extmarks(ask.buf, -1, { row, 0 }, { row, -1 }, { details = true })) do
     local d = m[4]
@@ -467,9 +575,16 @@ local function hl_at(row, col)
     end
   end
 end
-local value_col = #(waiting[1]:match("^.-: ")) + 2
+local value_col = 2 + #clock.glyph + 1 + #(waiting[1]:match("^.-: "))
 check("a pending value is in the value colour", hl_at(2, value_col) == "NimblePanelValue", hl_at(2, value_col))
-check("the warning in the warn colour", hl_at(#waiting + 3, 2) == "NimblePanelWarn", hl_at(#waiting + 3, 2))
+check("a pending row starts with the muted clock", hl_at(2, 2) == "NimbleIconMuted", hl_at(2, 2))
+local warn_col = 2 + #warn_icon.glyph + 1
+check(
+  "the warning and its icon in the warning colour",
+  hl_at(#waiting + 3, warn_col) == warn_icon.hl and hl_at(#waiting + 3, 2) == warn_icon.hl,
+  hl_at(#waiting + 3, warn_col)
+)
+check("the title has the muted restart icon", hl_at(0, 2) == "NimbleIconMuted", hl_at(0, 2))
 feed("<Esc>")
 check(
   "esc goes back to the panel",
@@ -496,13 +611,13 @@ restart.set_code(nil)
 panel.filter("finder")
 check(
   "filter keeps the matching row and its heading",
-  vim.startswith(lines()[1], "   EDITOR") and row_of("Finder") ~= nil and row_of("Python REPL") == nil,
+  starts_with_heading("EDITOR") and row_of("Finder") ~= nil and row_of("Python REPL") == nil,
   table.concat(lines(), "\n")
 )
 panel.filter("ctrl-p")
 check("filter matches a module's keys", row_of("Finder") ~= nil and #lines() == 2, table.concat(lines(), "\n"))
 panel.filter("zzz")
-check("no match says so", lines()[1] == '   Nothing matches "zzz"', lines()[1])
+check("no match says so", lines()[1] == '  Nothing matches "zzz"', lines()[1])
 panel.press("<Esc>")
 check("Esc clears the filter first", panel.is_open() and panel.info().query == "" and row_of("Python REPL") ~= nil)
 
@@ -539,7 +654,7 @@ panel.press("1")
 on_row("Off by default")
 panel.press("s")
 check("s opens Settings for the module", panel.info().tab == "settings", panel.info().tab)
-check("Settings starts with the core options", lines()[1] == "   CORE OPTIONS", lines()[1])
+check("Settings starts with the core options", lines()[1]:match("^  " .. ICON .. " CORE OPTIONS$") ~= nil, lines()[1])
 
 -- Tabs.
 panel.press("<Tab>")
@@ -548,7 +663,7 @@ panel.press("<S-Tab>")
 panel.press("<S-Tab>")
 check("Shift-Tab goes back", panel.info().tab == "keys")
 panel.press("5")
-check("5 is Health", panel.info().tab == "health" and lines()[1]:match("^   NEEDS A LOOK") ~= nil, lines()[1])
+check("5 is Health", panel.info().tab == "health" and starts_with_heading("NEEDS A LOOK"), lines()[1])
 panel.press("1")
 check("1 is Modules", panel.info().tab == "modules")
 
@@ -557,13 +672,17 @@ panel.close()
 panel.open("keys")
 check("open('keys') shows Keys", panel.info().tab == "keys")
 title = panel.header()
-check("the tab bar marks Keys", title:find("1 Modules    2 Keys    3 Settings", 1, true) ~= nil, title)
+check(
+  "the tab bar marks Keys",
+  title:gsub(ICON, ""):gsub("%s+", " "):find("1 Modules 2 Keys 3 Settings", 1, true) ~= nil,
+  title
+)
 check("the header says which keys show", vim.endswith(title, "keys that work now"), title)
-check("Core comes first", lines()[1]:match("^   CORE  %d+ keys, always on$") ~= nil, lines()[1])
-check("the filter field says what to type", panel.field() == "/ type a key or what it does", panel.field())
+check("Core comes first", lines()[1]:match("^  " .. ICON .. " CORE  %d+ keys, always on$") ~= nil, lines()[1])
+check("the filter field says what to type", panel.field() == FILTER .. " type a key or what it does", panel.field())
 local function key_row(label, desc)
   for i, line in ipairs(lines()) do
-    if line:match("^   " .. vim.pesc(label) .. " ") and line:find(desc, 1, true) then
+    if line:match("^    " .. vim.pesc(label) .. " ") and line:find(desc, 1, true) then
       return i, line
     end
   end
@@ -571,7 +690,7 @@ end
 local _, dup = key_row(",v", "Duplicate the line")
 check(
   "a key row has key and description, no mode for normal",
-  dup and dup:match("^   ,v%s+Duplicate the line$") ~= nil,
+  dup and dup:match("^    ,v%s+Duplicate the line$") ~= nil,
   dup
 )
 local _, dup_x = key_row(",v", "Duplicate the selection")
@@ -581,7 +700,7 @@ vim.api.nvim_win_set_cursor(panel.info().win, { dup_x_at, 0 })
 vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
 check(
   "on the selected row the key and description are bold, the tag is not",
-  list_bold(dup_x_at, 3) and list_bold(dup_x_at, dup_x:find("Duplicate", 1, true) - 1) and not list_bold(
+  list_bold(dup_x_at, 4) and list_bold(dup_x_at, dup_x:find("Duplicate", 1, true) - 1) and not list_bold(
     dup_x_at,
     #dup_x - 1
   ),
@@ -633,7 +752,7 @@ for _, hidden in ipairs({
     table.concat(lines(), "\n")
   )
 end
-check("an off module's heading is left out too", find("   PYTHON REPL") == nil)
+check("an off module's heading is left out too", heading_of("PYTHON REPL") == nil)
 
 panel.press("a")
 next_key()
@@ -652,27 +771,27 @@ check(
   fixture_key and fixture_key:match("after restart$") ~= nil,
   fixture_key
 )
-local plain_h = find("   PLAIN KEYS")
+local plain_h = heading_of("PLAIN KEYS")
 check("module headings use the module's name", plain_h ~= nil)
 local _, zq = key_row("space zq", "Plain key not built yet")
 check("a declared key with nothing behind it says not built yet", zq and zq:match("not built yet$") ~= nil, zq)
-local _, repl_head = find("   PYTHON REPL")
-check("an off module's heading says off", repl_head == "   PYTHON REPL  off", repl_head)
+local _, repl_head = heading_of("PYTHON REPL")
+check("an off module's heading says off", repl_head == "PYTHON REPL  off", repl_head)
 local _, repl_key = key_row("space rr", "REPL")
 check("a key of a module that is off says off", repl_key and repl_key:match("%s%s+off$") ~= nil, repl_key)
-local yours = find("   YOURS")
+local yours = heading_of("YOURS")
 check("your keys are under Yours", yours ~= nil)
 
 panel.filter("duplicate")
 check(
   "filter narrows keys by description",
-  key_row(",v", "Duplicate the line") ~= nil and key_row("H", "User H") == nil and vim.startswith(lines()[1], "   CORE"),
+  key_row(",v", "Duplicate the line") ~= nil and key_row("H", "User H") == nil and starts_with_heading("CORE"),
   table.concat(lines(), "\n")
 )
 panel.filter("space zp")
 check(
   "filter narrows keys by key",
-  #lines() == 2 and vim.startswith(lines()[1], "   PLAIN KEYS"),
+  #lines() == 2 and starts_with_heading("PLAIN KEYS"),
   table.concat(lines(), "\n")
 )
 panel.filter("<leader>zp")
@@ -693,11 +812,11 @@ check(
   key_details[1] == ",v"
     and key_details[2] == "Duplicate the line"
     and key_details[3] == ""
-    and key_details[4] == "Mode      normal"
-    and key_details[5] == "From      Core"
-    and key_details[6] == "Works     yes, nothing of yours replaces it"
+    and after_icon(key_details[4]) == "Mode          normal"
+    and after_icon(key_details[5]) == "From          Core"
+    and after_icon(key_details[6]) == "Works         yes, nothing of yours replaces it"
     and key_details[7] == ""
-    and key_details[8]:match("^More from Core  %d+$") ~= nil,
+    and (after_icon(key_details[8]) or ""):match("^More from Core  %d+$") ~= nil,
   details()
 )
 local title_marks = vim.api.nvim_buf_get_extmarks(panel.info().details_buf, -1, { 0, 0 }, { 0, -1 }, { details = true })
@@ -709,7 +828,8 @@ check(
 on_key("space zp", "Plain fixture key")
 check(
   "a module's key says which module, with its state",
-  panel.details()[5] == "From      Plain keys  ● on, live" and details():find("More from Plain keys  2", 1, true),
+  after_icon(panel.details()[5]) == "From          Plain keys  " .. ON .. " on, live"
+    and details():find("More from Plain keys  2", 1, true),
   details()
 )
 panel.press("gg")
@@ -720,7 +840,7 @@ local keys_more = vim.api.nvim_buf_get_lines(
   info.layout.list + info.layout.list_rows + 1,
   false
 )[1]
-check("the list ends in more, without a count", keys_more:match("^│   ↓ more%s+│") ~= nil, keys_more)
+check("the list ends in more, without a count", keys_more:match("^│  " .. MORE .. " more%s+│") ~= nil, keys_more)
 on_key("space zp", "Plain fixture key")
 panel.press("<CR>")
 check(
@@ -746,18 +866,18 @@ local frame_lines = vim.api.nvim_buf_get_lines(info.frame_buf, 0, -1, false)
 local L = info.layout
 check("the frame window is not focusable", frame_config().focusable == false)
 check("the details window is not focusable", vim.api.nvim_win_get_config(info.details).focusable == false)
-check("the list is 52 cells wide beside the details", config().width == 52, config().width)
+check("the list is 50 cells wide beside the details", config().width == 50, config().width)
 check(
   "the top rule joins the sides and the divider",
-  frame_lines[3] == "├" .. ("─"):rep(52) .. "┬" .. ("─"):rep(L.iw - 53) .. "┤",
+  frame_lines[3] == "├" .. ("─"):rep(50) .. "┬" .. ("─"):rep(L.iw - 51) .. "┤",
   frame_lines[3]
 )
 check(
   "the bottom rule too",
-  frame_lines[#frame_lines - 2] == "├" .. ("─"):rep(52) .. "┴" .. ("─"):rep(L.iw - 53) .. "┤",
+  frame_lines[#frame_lines - 2] == "├" .. ("─"):rep(50) .. "┴" .. ("─"):rep(L.iw - 51) .. "┤",
   frame_lines[#frame_lines - 2]
 )
-check("the divider runs down the body", vim.fn.strcharpart(frame_lines[10], 53, 1) == "│", frame_lines[10])
+check("the divider runs down the body", vim.fn.strcharpart(frame_lines[10], 51, 1) == "│", frame_lines[10])
 check(
   "the corners are square",
   vim.startswith(frame_lines[1], "┌")
@@ -766,7 +886,16 @@ check(
   frame_lines[1]
 )
 local more_row = frame_lines[L.list + L.list_rows + 1]
-check("a list longer than the window ends in N more", more_row:match("^│   ↓ %d+ more%s+│") ~= nil, more_row)
+check(
+  "a list longer than the window ends in N more",
+  more_row:match("^│  " .. MORE .. " %d+ more%s+│") ~= nil,
+  more_row
+)
+check(
+  "with the muted arrow",
+  vim.list_contains(frame_groups(L.list + L.list_rows, #"│  "), icons.get("mark.more_below").hl),
+  vim.inspect(frame_groups(L.list + L.list_rows, #"│  "))
+)
 check(
   "the list window leaves that row to the frame",
   config().height == L.list_rows - 1,
@@ -790,7 +919,7 @@ panel.press("G")
 local more_after = vim.api.nvim_buf_get_lines(info.frame_buf, L.list + L.list_rows, L.list + L.list_rows + 1, false)[1]
 check("at the end nothing more", not more_after:find("more", 1, true), more_after)
 panel.press("gg")
-check("gg goes back to the first module", vim.api.nvim_get_current_line() == "   ● Finder")
+check("gg goes back to the first module", vim.api.nvim_get_current_line() == "  " .. ON .. " Finder")
 local sel = vim.api.nvim_buf_get_extmarks(
   info.buf,
   vim.api.nvim_create_namespace("nimblevim.panel.sel"),
@@ -803,8 +932,16 @@ for _, m in ipairs(sel) do
   sel_groups[#sel_groups + 1] = m[4].hl_group
 end
 check(
-  "the selected row's name is bright, its dot keeps its colour",
+  "the selected row's name is bright, its checkbox keeps its colour",
   #sel > 0 and sel[1][2] == 1 and vim.list_contains(sel_groups, "NimblePanelSel"),
+  vim.inspect(sel)
+)
+local bar = vim.iter(sel):find(function(m)
+  return m[4].virt_text and m[4].virt_text[1][1] == require("nimblevim.ui.mark").bar
+end)
+check(
+  "the selected row has the leaf bar in its first cell",
+  bar and bar[2] == 1 and bar[4].virt_text[1][2] == "NimbleSelectBar" and bar[4].virt_text_win_col == 0,
   vim.inspect(sel)
 )
 check(
@@ -826,7 +963,7 @@ check(
 panel.press("[")
 check(
   "and again to the group before",
-  vim.api.nvim_get_current_line() == "   ● Finder",
+  vim.api.nvim_get_current_line() == "  " .. ON .. " Finder",
   vim.api.nvim_get_current_line()
 )
 vim.o.lines = 20
@@ -841,7 +978,7 @@ check("Ctrl-u scrolls them back", vim.fn.getwininfo(info.details)[1].topline == 
 vim.o.lines = 45
 vim.api.nvim_exec_autocmds("VimResized", {})
 panel.press("?")
-check("? shows the help in the details", panel.details()[1] == "Keys in Modules", details())
+check("? shows the help in the details", after_icon(panel.details()[1]) == "Keys in Modules", details())
 check(
   "the help lists the tab's keys and the frame's",
   details():find("space%s+toggle") and details():find("%[ %]%s+previous, next group"),
@@ -873,13 +1010,13 @@ panel.press("<CR>")
 local _, open_row = row_of("Finder")
 check(
   "Enter opens the details under the row",
-  open_row:match("▾$") ~= nil and panel.details()[1] == "editor.finder · on by default",
+  open_row:match(vim.pesc(OPEN) .. " $") ~= nil and panel.details()[1] == "editor.finder · on by default",
   details()
 )
 local open_at = row_of("Finder")
 check(
-  "the open row's name is bold and its ▾ is not",
-  list_bold(open_at, open_row:find("Finder", 1, true) - 1) and not list_bold(open_at, #open_row - #"▾"),
+  "the open row's name is bold and its chevron is not",
+  list_bold(open_at, open_row:find("Finder", 1, true) - 1) and not list_bold(open_at, #open_row - #OPEN - 1),
   open_row
 )
 local first_block = vim.fn.line(".", info.win) + 1
@@ -901,7 +1038,7 @@ check(
 )
 panel.press("k")
 panel.press("<CR>")
-check("Enter again closes it", #panel.details() == 0 and not select(2, row_of("Finder")):find("▾", 1, true))
+check("Enter again closes it", #panel.details() == 0 and not select(2, row_of("Finder")):find(OPEN, 1, true))
 vim.o.columns = 160
 vim.api.nvim_exec_autocmds("VimResized", {})
 check("wide again", not panel.info().narrow and vim.api.nvim_win_get_config(info.details).hide == false)
@@ -939,10 +1076,10 @@ state.write({ modules = all_off })
 ok, err = pcall(panel.open, "modules")
 check("Modules shows with every module off", ok and row_of("Finder") ~= nil, err)
 check("no row reads on", not vim.iter(lines()):any(function(l)
-  return l:match("^   ●") ~= nil
+  return l:match("^  " .. ON) ~= nil
 end), table.concat(lines(), "\n"))
 ok, err = pcall(panel.open, "keys")
-check("Keys shows with every module off", ok and vim.startswith(lines()[1], "   CORE"), err)
+check("Keys shows with every module off", ok and starts_with_heading("CORE"), err)
 panel.close()
 
 -- A broken nimble.json: the panel opens, says what is wrong, and never writes the file.

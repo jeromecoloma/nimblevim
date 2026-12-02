@@ -5,17 +5,18 @@ The Nimble panel: a framed window that shows one tab at a time.
   require("nimblevim.panel").close()
 
   ┌──────────────────────────────────────────────────────────────────────┐
-  │   Nimble Vim    1 Modules    2 Keys   3 Settings ...    37 of 45 on   │  header: tabs, summary
-  ├──────────────────────────┬───────────────────────────────────────────┤
-  │  ▒/ type to filter▒▒▒▒▒  │    Finder                            ● on  │  filter | details
-  │                          │    editor.finder · Editor · on by default  │
-  │   EDITOR  15 of 15 on    │                                           │
-  │   ● Finder               │    Keys  7                                │  list   | the row under
-  │   ● File tree            │    ...                                    │           the cursor
-  │   ↓ 16 more              │                                           │
-  ├──────────────────────────┴───────────────────────────────────────────┤
-  │   space toggle   s settings   / filter            ? help   q close   │  footer
+  │  Nimble Vim   ▒* 1 Modules▒   * 2 Keys   * 3 Settings ...   37 of 45 on  │  header: tabs, summary
+  ├───────────────────────────┬──────────────────────────────────────────┤
+  │  ▒▒* type to filter▒▒▒▒▒  │  Finder                          [x] on  │  filter | details
+  │                           │  editor.finder · Editor · on by default  │
+  │  * EDITOR  15 of 15 on    │                                          │
+  │▎ [x] Finder               │  * Keys  7                               │  list   | the row under
+  │  [x] File tree            │    ...                                   │           the cursor
+  │  * 16 more                │                                          │
+  ├───────────────────────────┴──────────────────────────────────────────┤
+  │  space toggle    s settings    / filter              ? help    q close  │  footer
   └──────────────────────────────────────────────────────────────────────┘
+  (* an icon, [x] a checkbox: ui/icons.lua; ▎ marks the cursor row)
 
 Three windows over a fading backdrop: the frame (border, header, rules, filter field, "N more" line
 and footer, drawn as text), the list (the only one that takes the cursor) and the details. When
@@ -41,7 +42,8 @@ TABS. lua/nimblevim/panel/<id>.lua returns:
     list_width = 52,                 -- optional: the list column's width when details show beside it
     list_min = 60,                   -- optional: narrower list column allowed to keep the details
     placeholder = "type to filter",  -- optional: the filter field's text while it is empty
-    more = "↓ %d more",              -- optional: the line under a list that goes on, %d the items
+    more = "%d more",                -- optional: the line under a list that goes on, after its arrow
+                                     -- icon; %d the items
   }
 
 render(ctx) returns the list's lines, top to bottom. A line is a string, or a table:
@@ -65,7 +67,8 @@ text. Details lines (from details() and inline()) take the same form, without it
 pane gives them ctx.details_width cells.
 
 The cursor row is shown selected: its pieces in NimblePanelSel (bright, bold), key pieces
-(NimblePanelKey) in NimblePanelSelKey, coloured marks (On, Live, Pending, Warn, Chosen) as they are.
+(NimblePanelKey) in NimblePanelSelKey, icons (NimbleIcon*) and coloured marks (On, Live, Pending,
+Warn, Chosen) as they are, and the leaf bar in its first cell.
 A piece's third value overrides that: a group, or false to keep the piece as it is.
 
 opts (optional): { filter = false } shows these lines unfiltered. The query is kept and applies
@@ -92,7 +95,10 @@ filter" is added when the list does not name it, unless the list sets filter = f
 
 Rows: build item rows with ui.row(width, { lead?, name, detail, state }), or lay out a tab's rows
 together with ui.rows(width, lines) (each row given as { row = { ... } }), and headings with
-ui.section(lines, title, summary). Details: ui.title("Keys", 7), ui.field(label, width, value).
+ui.section(lines, title, summary, width, icon?). Headings, titles and fields take their muted icon
+from ui/icons.lua (icons.heading), or the role given. Details: ui.title("Keys", 7),
+ui.field(label, width, value); rows under a title start after ui.INDENT. ui.check(on) is the
+on/off checkbox, ui.icon(role) any icon, each with its space cell.
 lhs is written as in vim.keymap.set: "<Space>", "<CR>", "s", "R". A tab key wins over a frame key
 with the same lhs.
 
@@ -146,11 +152,13 @@ M.tabs = { "modules", "keys", "settings", "presets", "health" }
 
 -- The panel's largest size, and the cells the details need to show beside the list.
 M.max_width, M.max_height = 150, 44
-M.details_min = 56
+M.details_min = 55
 
-local LIST_WIDTH = 52
-local LEFT, RIGHT = 3, 2 -- list padding
-local DETAILS_PAD = 4
+local LIST_WIDTH = 50
+local LEFT, RIGHT = 2, 2 -- list padding
+local DETAILS_PAD = 2
+local PAD = 2 -- header and footer padding
+local INLINE = "    " -- what the details open under a row start after
 
 local READ_ONLY = vim.split("x X d D c C s S r J u U p P o O i I a A ~ > < = <Del> <Insert> <C-r>", " ")
 
@@ -379,7 +387,7 @@ end
 local function layout(tab)
   local cols = vim.o.columns
   local rows = vim.o.lines - vim.o.cmdheight
-  local mc = cols >= 40 and math.max(1, math.min(5, math.floor((cols - 80) / 4))) or 0
+  local mc = cols >= 40 and math.max(1, math.min(6, math.floor((cols - 80) / 4))) or 0
   local mr = rows >= 20 and 1 or 0
   local w = math.max(math.min(3, cols), math.min(cols - 2 * mc, M.max_width))
   local h = math.max(math.min(3, rows), math.min(rows - 2 * mr, M.max_height))
@@ -490,17 +498,23 @@ local function summary()
     return "", nil
   end
   local ok, text, hl = pcall(tab.summary, ctx)
-  if not ok or type(text) ~= "string" then
-    return "", nil
+  if not ok or (type(text) ~= "string" and type(text) ~= "table") then
+    return {}
   end
-  return text, hl
+  return pieces(text, hl or "NimblePanelDim")
 end
 
--- The header: "Nimble Vim", the tabs (the current one as a chip), the tab's summary at the right.
--- On a narrow panel the name goes first, then the summary, then the names of the other tabs.
+-- The header: "Nimble Vim", the tabs with their icons (the current one as a chip), the tab's
+-- summary at the right. On a narrow panel the name goes first, then the summary, then the names of
+-- the other tabs.
 local function header(iw)
+  local icons = require("nimblevim.ui.icons")
   local cur = tab_index(P.tab)
-  local text, hl = summary()
+  local right = summary()
+  local right_w = 0
+  for _, c in ipairs(right) do
+    right_w = right_w + ui.width(c[1])
+  end
   local function build(pad, gap, name, full, with_summary)
     local chunks, w = {}, 0
     local function add(s, group)
@@ -517,30 +531,41 @@ local function header(iw)
         add(spaces(gap))
       end
       local title = tab_module(id).title or id
+      local icon = full and icons.heading(title)
       if i == cur then
-        add((" %d %s "):format(i, title), "NimblePanelTabActive")
+        add(" " .. (icon and icon.glyph .. " " or "") .. ("%d %s "):format(i, title), "NimblePanelTabActive")
       else
+        if icon then
+          add(icon.glyph .. " ", icon.hl)
+        end
         add(tostring(i), "NimblePanelKey")
         if full then
           add(" " .. title, "NimblePanelTab")
         end
       end
     end
-    if with_summary and text ~= "" then
-      local room = iw - pad - w - ui.width(text)
+    if with_summary and right_w > 0 then
+      local room = iw - pad - w - right_w
       if room < gap then
         return nil
       end
       add(spaces(room))
-      add(text, hl or "NimblePanelDim")
+      for _, c in ipairs(right) do
+        add(c[1], c[2])
+      end
     end
     return w + pad <= iw and chunks or nil
   end
-  local gap = P.l.wide and 3 or 2
-  return build(3, gap, true, true, true)
-    or build(3, gap, false, true, true)
-    or build(3, gap, false, true, false)
-    or build(1, 1, false, true, false)
+  -- The tabs come closer together before the name goes, then the summary.
+  for _, want in ipairs({ { true, true }, { false, true }, { false, false } }) do
+    for _, gap in ipairs({ 3, 2 }) do
+      local chunks = build(PAD, gap, want[1], true, want[2])
+      if chunks then
+        return chunks
+      end
+    end
+  end
+  return build(1, 1, false, true, false)
     or build(1, 1, false, false, false)
     or { { ui.trunc((" %d %s "):format(cur, tab_module(P.tab).title or P.tab), iw), "NimblePanelTabActive" } }
 end
@@ -567,16 +592,15 @@ local FRAME_HINTS = {
 local function footer(iw)
   local tab = tab_module(P.tab)
   local keys = tab_keys(tab)
-  local gap = P.l.wide and 3 or 2
   local right = {}
   right[#right + 1] = { "?", "help", right = true, keep = true }
   if not keys.q then
     right[#right + 1] = { "q", "close", right = true, keep = true }
   end
-  local opts = { gap = gap, pad = 3, key_hl = "NimblePanelKey", label_hl = "NimblePanelDim" }
+  local opts = { gap = keyrow.gap, pad = PAD, key_hl = "NimbleKey", label_hl = "NimblePanelDim" }
   local items = {}
   local function note(text, hl)
-    local room = iw - keyrow.width(right, opts) - gap
+    local room = iw - keyrow.width(right, opts) - opts.gap
     items[#items + 1] = { text = ui.trunc(text, room), hl = hl, keep = true }
   end
   if P.message then
@@ -620,7 +644,12 @@ local function footer(iw)
         { text = ("%d pending: quit and start again"):format(pending), hl = "NimblePanelPending", keep = true }
     end
   end
-  return keyrow.chunks(vim.list_extend(items, right), iw, opts)
+  items = vim.list_extend(items, right)
+  -- Closer together on a narrow panel, before any key is left out.
+  if keyrow.width(items, opts) > iw then
+    opts.gap = 2
+  end
+  return keyrow.chunks(items, iw, opts)
 end
 
 -- Pieces filled or cut to exactly w cells.
@@ -656,7 +685,7 @@ local function draw_frame()
       elseif P.query == "" then
         text, hl = P.placeholder, "NimblePanelDim"
       end
-      local field = fill({ { " " }, { "/", "NimblePanelKey" }, { " " }, { text, hl } }, fw)
+      local field = fill({ { "  " }, ui.icon("ui.filter"), { text, hl } }, fw)
       for _, c in ipairs(field) do
         c[3] = true
       end
@@ -666,8 +695,11 @@ local function draw_frame()
       return fill(out, lw)
     elseif r == overflow then
       local n = more()
-      local text = (tab_module(P.tab).more or "↓ %d more"):format(n)
-      return fill({ { spaces(LEFT) }, { n > 0 and text or "", "NimblePanelDim" } }, lw)
+      if n == 0 then
+        return { { spaces(lw) } }
+      end
+      local text = (tab_module(P.tab).more or "%d more"):format(n)
+      return fill({ { spaces(LEFT) }, ui.icon("mark.more_below"), { text, "NimblePanelDim" } }, lw)
     end
     return { { spaces(lw) } }
   end
@@ -736,13 +768,19 @@ local function select_row(row)
     if group == nil then
       group = SELECTED[h[3] or ""]
       if group == nil then
-        group = "NimblePanelSel"
+        group = not vim.startswith(h[3] or "", "NimbleIcon") and "NimblePanelSel"
       end
     end
     if group then
       vim.api.nvim_buf_set_extmark(P.buf, ns_sel, row - 1, h[1], { end_col = h[2], hl_group = group, priority = 150 })
     end
   end
+  vim.api.nvim_buf_set_extmark(P.buf, ns_sel, row - 1, 0, {
+    virt_text = { { require("nimblevim.ui.mark").bar, "NimbleSelectBar" } },
+    virt_text_pos = "overlay",
+    virt_text_win_col = 0,
+    priority = 10000,
+  })
 end
 
 local function help_lines()
@@ -750,7 +788,7 @@ local function help_lines()
   local keys = tab_keys(tab)
   local lines = { ui.title("Keys in " .. (tab.title or P.tab)), "" }
   local function add(label, desc)
-    lines[#lines + 1] = { { ui.pad(label, 16), "NimblePanelKey" }, { desc } }
+    lines[#lines + 1] = { { ui.INDENT }, { ui.pad(label, 16), "NimblePanelKey" }, { desc } }
   end
   local order = vim.tbl_keys(keys)
   table.sort(order)
@@ -978,7 +1016,7 @@ local function draw()
   ctx.width = math.max(1, l.list_w - LEFT - RIGHT)
   ctx.height = l.list_rows
   ctx.narrow = not l.wide
-  ctx.details_width = l.wide and l.details.width or math.max(1, l.list_w - LEFT - RIGHT - 3)
+  ctx.details_width = l.wide and l.details.width or math.max(1, l.list_w - LEFT - RIGHT - #INLINE)
 
   local lines
   if P.help and not l.wide then
@@ -1007,7 +1045,7 @@ local function draw()
         end
         local block = normalise(res)
         for _, b in ipairs(block) do
-          table.insert(b.chunks, 1, { "   " })
+          table.insert(b.chunks, 1, { INLINE })
           b.block = true
         end
         local next_line = lines[i + 1]
@@ -1513,7 +1551,7 @@ function M.details()
   local text = vim.api.nvim_buf_get_lines(P.buf, 0, -1, false)
   for i, line in ipairs(P.lines) do
     if line.block then
-      out[#out + 1] = text[i]:sub(LEFT + 4)
+      out[#out + 1] = text[i]:sub(LEFT + #INLINE + 1)
     end
   end
   return out

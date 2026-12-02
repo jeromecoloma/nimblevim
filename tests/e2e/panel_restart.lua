@@ -63,7 +63,14 @@ t.check("R opens the restart window", ask and ask:valid() and panel.is_open() an
 vim.cmd.redraw()
 local cfg = vim.api.nvim_win_get_config(ask.win)
 local top, left = cfg.row, cfg.col
-t.check("70 wide, in the middle", cfg.width == 68 and left == 40, vim.inspect(cfg))
+local warning = "sleep still running in a terminal: R again restarts and ends it"
+t.check(
+  "70 wide or as wide as its longest line, in the middle",
+  cfg.width == math.max(restart.width - 2, 2 + #warning + 2 * 2)
+    and left == math.floor((vim.o.columns - cfg.width - 2) / 2),
+  vim.inspect(cfg)
+)
+local edge = cfg.width - 2
 local c = t.cell(top, left)
 t.check(
   "a square border on its fill",
@@ -71,23 +78,30 @@ t.check(
   vim.inspect(c)
 )
 c = t.cell(top + 1, left + 3)
+t.check("the title's restart icon, muted", c.fg == t.hex("NimbleIconMuted"), vim.inspect(c))
+c = t.cell(top + 1, left + 5)
 t.check("Restart bold and bright", c.char == "R" and c.fg == p.fg_bright and c.bold and c.bg == p.bg)
-c = t.cell(top + 1, left + 66)
+c = t.cell(top + 1, left + edge)
 t.check("1 pending ends 3 cells from the edge", c.char == "g" and c.fg == p.muted, vim.inspect(c))
 local label = "Floating terminal: "
 c = t.cell(top + 3, left + 3)
+t.check("a pending change has the muted clock", c.fg == t.hex("NimbleIconMuted"), vim.inspect(c))
+c = t.cell(top + 3, left + 5)
 t.check("the pending change", c.char == "F" and c.fg == p.fg, vim.inspect(c))
-c = t.cell(top + 3, left + 3 + #label)
+c = t.cell(top + 3, left + 5 + #label)
 t.check("its state in the value colour", c.char == "o" and c.fg == p.number, vim.inspect(c))
+local warn = t.hex(require("nimblevim.ui.icons").get("diagnostic.warning").hl)
 c = t.cell(top + 5, left + 3)
-t.check("then which program a restart ends", c.char == "s" and c.fg == p.constant, vim.inspect(c))
+t.check("then the warning icon", c.fg == warn, vim.inspect(c))
+c = t.cell(top + 5, left + 5)
+t.check("and which program a restart ends, in its colour", c.char == "s" and c.fg == warn, vim.inspect(c))
 c = t.cell(top + 7, left + 1)
 t.check("the rule", c.char == "─" and c.fg == p.rule, vim.inspect(c))
 c = t.cell(top + 8, left + 3)
 t.check("R in the key colour", c.char == "R" and c.fg == p.type and c.bold, vim.inspect(c))
 c = t.cell(top + 8, left + 5)
 t.check("restart and end sleep", c.char == "r" and c.fg == p.muted, vim.inspect(c))
-c = t.cell(top + 8, left + 66)
+c = t.cell(top + 8, left + edge)
 t.check("esc close ends 3 cells from the edge", c.char == "e" and c.fg == p.muted, vim.inspect(c))
 t.keys("<Esc>")
 t.check(

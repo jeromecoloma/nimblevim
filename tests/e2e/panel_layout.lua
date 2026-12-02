@@ -8,6 +8,10 @@ t.check("lazy.nvim has nothing left to install", t.wait_lazy(300000))
 local modules = require("nimblevim.modules")
 local panel = require("nimblevim.panel")
 local restart = require("nimblevim.panel.restart")
+local icons = require("nimblevim.ui.icons")
+local ON, OFF = icons.get("mark.on").glyph, icons.get("mark.off").glyph
+local ICON = "[\192-\255][\128-\191]*"
+local MORE = vim.pesc(icons.get("mark.more_below").glyph)
 
 local function lines()
   return panel.lines()
@@ -36,9 +40,21 @@ local function resize(cols, rows)
   vim.o.columns, vim.o.lines = cols, rows
   vim.api.nvim_exec_autocmds("VimResized", {})
 end
+-- A details text with each line's icon, or the two cells standing in for one, left out.
+local function after_icons(text)
+  return (
+    table.concat(
+      vim.tbl_map(function(l)
+        return l:match("^" .. ICON .. " (.*)$") or l:match("^  (.*)$") or l
+      end, vim.split(text, "\n")),
+      "\n"
+    )
+  )
+end
 local function module_row(mod)
   for _, line in ipairs(lines()) do
-    local rest = line:match("^   ● (.*)$") or line:match("^   ○ (.*)$")
+    local rest = line:match("^  " .. ON .. " (.*)$") or line:match("^  " .. OFF .. " (.*)$")
+    rest = rest and rest:gsub("^" .. ICON .. " ", "")
     if rest and (rest == mod.name or vim.startswith(rest, mod.name .. "  ")) then
       return line
     end
@@ -72,7 +88,7 @@ for _, size in ipairs({ { 160, 45 }, { 100, 30 }, { 80, 24 } }) do
   t.check("the state ends two cells from the edge at " .. at, misplaced == nil, misplaced)
   t.check(
     "the details sit beside the list from 150 columns on, at " .. at,
-    narrow == (size[1] < 120) and (narrow or width == 52),
+    narrow == (size[1] < 120) and (narrow or width == 50),
     vim.inspect({ narrow, width })
   )
   t.check("no line is wider than the panel at " .. at, wide == nil, wide)
@@ -101,29 +117,29 @@ t.check(
   find("not built yet$") == nil and find("  off$") == nil and find("replaced by yours$") == nil,
   table.concat(lines(), "\n")
 )
-t.check("an off module is left out", find("   PYTHON REPL", true) == nil)
+t.check("an off module is left out", find("^  " .. ICON .. " PYTHON REPL") == nil)
 if mac and modules.running(mac.id) and vim.fn.has("mac") == 1 then
-  local _, grep = find("^   Shift%-Option%-F ")
+  local _, grep = find("^    Shift%-Option%-F ")
   t.check("Shift-Option-F, with its desc", grep and grep:match("Search text in files") ~= nil, grep)
-  local _, go1 = find("^   Option%-1 ")
+  local _, go1 = find("^    Option%-1 ")
   t.check("Option-1", go1 and go1:find("Go to buffer 1", 1, true) and not go1:find("(Option", 1, true), go1)
 end
 local typed = vim
   .iter({ "Ï", "∏", "¨", "€", "¡", "™", "£", "¢", "∞", "§", "¶", "•", "ª", "º", "”", "’" })
   :find(function(ch)
-    return find("   " .. ch .. " ", true) ~= nil
+    return find("    " .. ch .. " ", true) ~= nil
   end)
 t.check("no key reads as the character macOS types", typed == nil, typed)
 t.check("no Ctrl-_ row: the twins are folded", find("Ctrl-_", true) == nil and find("<C-_>", true) == nil)
-local _, hide = find("^   Ctrl%-/ .*Hide the floating terminal")
+local _, hide = find("^    Ctrl%-/ .*Hide the floating terminal")
 t.check("the terminal's Ctrl-/ key is there", hide ~= nil, table.concat(lines(), "\n"))
 
 t.keys("a")
 t.keys("gg")
 t.check("a shows them all", footer():find("a only keys that work", 1, true) ~= nil, footer())
-t.check("an off module's keys are back, marked", find("   PYTHON REPL  off", true) ~= nil)
+t.check("an off module's keys are back, marked", find("^  " .. ICON .. " PYTHON REPL  off") ~= nil)
 t.keys("a")
-t.check("a again: active only", find("   PYTHON REPL", true) == nil)
+t.check("a again: active only", find("^  " .. ICON .. " PYTHON REPL") == nil)
 
 -- The Keys drawing at 150x42: space g under Finder, its details beside the list, enter to Finder.
 resize(150, 42)
@@ -131,14 +147,14 @@ t.keys("gg")
 t.check("the Keys header sums up", vim.endswith(panel.header(), "keys that work now"), panel.header())
 local L = panel.info().layout
 local more = vim.api.nvim_buf_get_lines(panel.info().frame_buf, L.list + L.list_rows, L.list + L.list_rows + 1, false)[1]
-t.check("the Keys list ends in more, without a count", more:match("^│   ↓ more%s+│") ~= nil, more)
-local _, finder = find("^   FINDER  %d+ keys$")
+t.check("the Keys list ends in more, without a count", more:match("^│  " .. MORE .. " more%s+│") ~= nil, more)
+local _, finder = find("^  " .. ICON .. " FINDER  %d+ keys$")
 t.check("Finder's keys sit under FINDER  N keys", finder ~= nil, table.concat(lines(), "\n"))
-local grep = details_of("Search text in files")
+local grep = after_icons(details_of("Search text in files"))
 t.check(
-  "space g's details: mode, owner with its dot, works, more from Finder",
-  vim.startswith(grep, "space g\nSearch text in files\n\nMode      normal\nFrom      Finder  ● on\n")
-    and grep:find("\nWorks     yes, nothing of yours replaces it\n\nMore from Finder  %d+\n") ~= nil,
+  "space g's details: mode, owner with its checkbox, works, more from Finder",
+  vim.startswith(grep, "space g\nSearch text in files\n\nMode          normal\nFrom          Finder  " .. ON .. " on\n")
+    and grep:find("\nWorks         yes, nothing of yours replaces it\n\nMore from Finder  %d+\n") ~= nil,
   grep
 )
 local dpos = vim.api.nvim_win_get_position(panel.info().details)
@@ -147,7 +163,7 @@ t.check("the key on top is the key colour, bold", title.char == "s" and title.bo
 t.keys("<CR>")
 t.check(
   "enter goes to Finder on the Modules tab",
-  panel.info().tab == "modules" and vim.api.nvim_get_current_line() == "   ● Finder",
+  panel.info().tab == "modules" and vim.api.nvim_get_current_line() == "  " .. ON .. " Finder",
   vim.api.nvim_get_current_line()
 )
 t.check(
@@ -155,17 +171,17 @@ t.check(
   panel.header():match("%d+ of " .. #modules.all() .. " on$") ~= nil,
   panel.header()
 )
-local fdetails = table.concat(panel.details(), "\n")
+local fdetails = after_icons(table.concat(panel.details(), "\n"))
 t.check(
   "Finder's details as drawn",
-  fdetails:match("^Finder%s+● on\neditor%.finder · Editor · on by default\n\nKeys  %d+\nCtrl%-p        Find a file\n") ~= nil
+  fdetails:match("^Finder%s+" .. ON .. " on\neditor%.finder · Editor · on by default\n\nKeys  %d+\nCtrl%-p        Find a file\n") ~= nil
     and fdetails:find("\nNeeds         nothing else\nInstalls      no tools\nSettings      none\n\nPlugins  %d+\n") ~= nil,
   fdetails
 )
 t.check(
   "the wide footer as drawn",
-  vim.startswith(footer(), "space toggle   s settings   d default   / filter   [ ] group   Ctrl-d Ctrl-u scroll details")
-    and vim.endswith(footer(), "? help   q close"),
+  vim.startswith(footer(), "space toggle    s settings    d default    / filter    [ ] group    Ctrl-d Ctrl-u scroll details")
+    and vim.endswith(footer(), "? help    q close"),
   footer()
 )
 -- The border meets the fill: every border cell on the panel's fill, so the half cell inside the

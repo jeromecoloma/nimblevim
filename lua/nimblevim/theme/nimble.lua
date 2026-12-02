@@ -249,7 +249,7 @@ function M.groups(p)
     NimblePanelCursorLine = { bg = p.selection },
     NimblePanelSel = { fg = p.fg_bright, bold = true },
     NimblePanelSelPlain = { fg = p.fg_bright },
-    NimblePanelSelKey = { fg = p.key_bright, bold = true },
+    NimblePanelSelKey = { fg = p.type, bold = true },
     NimblePanelHeading = { fg = p.fg_bright, bold = true },
     NimblePanelField = { fg = p.fg, bg = p.bg_deep },
     NimblePanelKey = { fg = p.type },

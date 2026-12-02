@@ -23,7 +23,7 @@ t.check("tokyonight is not loaded", package.loaded["tokyonight"] == nil)
 
 local function row(label)
   for i, line in ipairs(panel.lines()) do
-    if line:match("^   " .. vim.pesc(label) .. "  ") then
+    if line:match("^    " .. vim.pesc(label) .. "  ") then
       return i, line
     end
   end

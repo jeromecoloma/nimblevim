@@ -22,6 +22,13 @@ local modules = require("nimblevim.modules")
 local panel = require("nimblevim.panel")
 local registry = require("nimblevim.keys")
 local ORDER = require("nimblevim.panel.modules").order
+local icons = require("nimblevim.ui.icons")
+local ON, OFF = icons.get("mark.on").glyph, icons.get("mark.off").glyph
+-- A module's name as its row shows it: after its file type's icon, for a language.
+local function row_name(id, name)
+  local icon = require("nimblevim.panel.modules").icons[id]
+  return (icon and icons.get(icon).glyph .. " " or "") .. name
+end
 
 t.check("lazy.nvim has nothing left to install", t.wait_lazy(300000))
 t.check("45 modules", #modules.all() == 45 and #ORDER == 45, #modules.all())
@@ -61,7 +68,8 @@ local function open()
 end
 local function row_of(name)
   for i, line in ipairs(panel.lines()) do
-    local rest = line:match("^   ● (.*)$") or line:match("^   ○ (.*)$")
+    local rest = line:match("^  " .. ON .. " (.*)$") or line:match("^  " .. OFF .. " (.*)$")
+    rest = rest and rest:gsub("^[\192-\255][\128-\191]* ", "")
     if rest and (rest == name or vim.startswith(rest, name .. "  ")) then
       return i, line
     end
@@ -176,7 +184,8 @@ local function keys_tab(mod)
   local lines = panel.lines()
   local head
   for i, line in ipairs(lines) do
-    if line:match("^   " .. vim.pesc(mod.name:upper()) .. "  ") or line == "   " .. mod.name:upper() then
+    local title = line:match("^  [\192-\255][\128-\191]* (.*)$")
+    if title and (vim.startswith(title, mod.name:upper() .. "  ") or title == mod.name:upper()) then
       head = i
       break
     end
@@ -209,12 +218,12 @@ for _, id in ipairs(vim.list_extend(first, rest)) do
     pulled[#pulled + 1] = id
     t.check(
       name .. " was pulled in by an earlier module's needs",
-      line:match("^   ● " .. vim.pesc(name) .. "[%d keys]*$")
+      line:match("^  " .. ON .. " " .. vim.pesc(row_name(id, name)) .. "[%d keys]*$")
         and require("nimblevim.panel.restart").module_state(id) == "on, live",
       line
     )
   else
-    t.check(name .. " reads off", line:match("^   ○ .*%soff$") ~= nil, line)
+    t.check(name .. " reads off", line:match("^  " .. OFF .. " .*%soff$") ~= nil, line)
     vim.api.nvim_win_set_cursor(panel.info().win, { i, 0 })
     t.keys(" ")
     local closed = not panel.is_open()
@@ -228,7 +237,7 @@ for _, id in ipairs(vim.list_extend(first, rest)) do
   t.check(
     name .. ": its row reads on, live",
     line
-      and line:match("^   ● " .. vim.pesc(name) .. "[%d keys]*$")
+      and line:match("^  " .. ON .. " " .. vim.pesc(row_name(id, name)) .. "[%d keys]*$")
       and require("nimblevim.panel.restart").module_state(id) == "on, live",
     line or vim.inspect(panel.lines())
   )
@@ -256,7 +265,7 @@ for _, id in ipairs(vim.list_extend(first, rest)) do
     t.check(name .. ": the Keys tab lists it as on, live", head and head:match("on, live$") ~= nil, head)
     for _, r in ipairs(active) do
       local shown = vim.iter(body):any(function(l)
-        return vim.startswith(l, "   " .. r.label .. " ")
+        return vim.startswith(l, "    " .. r.label .. " ")
       end)
       t.check(("%s: the Keys tab shows %s"):format(name, r.label), shown, vim.inspect(body))
     end

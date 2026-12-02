@@ -7,6 +7,9 @@ vim.o.swapfile = false
 local modules = require("nimblevim.modules")
 local panel = require("nimblevim.panel")
 local state = require("nimblevim.state")
+local icons = require("nimblevim.ui.icons")
+local ON, OFF = vim.pesc(icons.get("mark.on").glyph), vim.pesc(icons.get("mark.off").glyph)
+local LANG = vim.pesc(icons.get("file.php").glyph)
 local minimal
 
 for _, p in ipairs(require("nimblevim.presets")) do
@@ -50,16 +53,16 @@ end
 t.keys(",m")
 t.keys("4")
 t.check("4 shows Presets", panel.is_open() and panel.info().tab == "presets")
-local _, row = find("^   Minimal ")
+local _, row = find("^    Minimal ")
 t.check("Minimal counts 1 on, 21 off", row and row:match("%s1 on, 21 off$") ~= nil, row)
-_, row = find("^   Defaults ")
+_, row = find("^    Defaults ")
 t.check("Defaults counts 1 on, 1 off", row and row:match("%s1 on, 1 off$") ~= nil, row)
 
 t.keys("/minimal<CR>")
 t.check("the filter finds Minimal", #panel.lines() == 2, vim.inspect(panel.lines()))
 t.keys("<CR>")
 t.check("Enter asks first", details():find("Apply Minimal? enter yes, esc no", 1, true) ~= nil, details())
-t.check("and lists the outline to switch on", details():find("\n%+ Outline sidebar\n") ~= nil, details())
+t.check("and lists the outline to switch on", details():find("\n%s*" .. ON .. " Outline sidebar\n") ~= nil, details())
 t.check(
   "nothing saved yet",
   vim.deep_equal(state.read().modules, { ["editor.outline"] = false, ["git.fugitive"] = true })
@@ -81,7 +84,7 @@ end
 t.check("after a restart, only Minimal's switch-offs are saved", vim.deep_equal(after_restart(), { modules = expect }))
 t.check("the outline is running now", modules.running("editor.outline") and vim.fn.maparg(" o", "n") ~= "")
 t.check("nothing is torn down", modules.running("lang.php"))
-_, row = find("^   Minimal ")
+_, row = find("^    Minimal ")
 t.check("Minimal reads in use", row and row:match("%sin use$") ~= nil, row)
 
 t.keys("1")
@@ -90,7 +93,7 @@ _, row = find("PHP / Laravel / Blade")
 t.check(
   "the Modules tab agrees",
   row
-    and row:match("^   ○ PHP / Laravel / Blade%s+restart$") ~= nil
+    and row:match("^  " .. OFF .. " " .. LANG .. " PHP / Laravel / Blade%s+restart$") ~= nil
     and require("nimblevim.panel.restart").module_state("lang.php") == "off after restart",
   row
 )
@@ -101,7 +104,7 @@ t.keys("<CR>")
 t.check(
   "Defaults lists 20 to switch on",
   #vim.tbl_filter(function(l)
-    return vim.startswith(l, "+ ") and not l:find(" · ", 1, true)
+    return l:find("^%s*" .. ON .. " ") and not l:find(" · ", 1, true)
   end, panel.details()) == 20,
   details()
 )
@@ -114,7 +117,7 @@ t.check(
 )
 t.check("nimble.json is {} once the pending switch-off is counted", vim.deep_equal(after_restart(), {}))
 t.keys("<Esc>")
-_, row = find("^   Defaults ")
+_, row = find("^    Defaults ")
 t.check("Defaults reads in use", row and row:match("%sin use$") ~= nil, row)
 t.keys("q")
 t.check("q closes", not panel.is_open())

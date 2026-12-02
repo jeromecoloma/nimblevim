@@ -151,7 +151,7 @@ The list is on the left and the details of the row under the cursor on the right
 
 The same keys do the same thing on every tab. Space switches or changes the row, `d` puts it back to its default.
 
-- **Modules** (`1`): every module by group, on (●) or off (○); the details show its state ("on", "on, live" switched on this session, "on, needed" another module needs it, "on after restart", "off", "off after restart"), keys, what it needs, installs and sets, and its plugins. `s` opens its settings.
+- **Modules** (`1`): every module by group, on (a checked box) or off (an empty one); the details show its state ("on", "on, live" switched on this session, "on, needed" another module needs it, "on after restart", "off", "off after restart"), keys, what it needs, installs and sets, and its plugins. `s` opens its settings.
 - **Keys** (`2`): the keys that work now, by owner. `a` shows every key Nimble Vim knows, marked when it does nothing (module off, or replaced by yours). Enter goes to the key's module.
 - **Settings** (`3`): colour theme, indent width, PHP version, format on save, Sidekick's AI tool. Saved in `nimble.json` and put to use at once where the setting allows. The details show the choices and when a change takes effect. In a narrow terminal Enter opens them under the row and Space changes the setting.
 - **Presets** (`4`): PHP / Laravel, Python, Flutter, Writing, Minimal and Defaults, plus yours from `lua/user/presets.lua`. The details show what a preset changes; Enter asks once, a second Enter applies it.
