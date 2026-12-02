@@ -132,7 +132,8 @@ local function right_items(s)
     items[#items + 1] = { id = "diagnostics", chunks = d }
   end
   if s.branch and s.branch ~= "" then
-    items[#items + 1] = { id = "branch", chunks = { { s.branch, "NimbleBarBranch" } } }
+    local icon = require("nimblevim.ui.icons").chunk("git.branch")
+    items[#items + 1] = { id = "branch", chunks = { icon, { s.branch, "NimbleBarBranch" } } }
   end
   local c = s.changes
   if c then

@@ -77,7 +77,9 @@ local function state(over)
 end
 
 local LEFT = "  NORMAL     1  CartService.php      2  web.php      3  Product.php   "
-local RIGHT = "   main   +2 ~1 -1   26:9   "
+-- The branch with its icon (ui/icons.lua) and the icon's space cell.
+local MAIN = require("nimblevim.ui.icons").get("git.branch").glyph .. " main"
+local RIGHT = "   " .. MAIN .. "   +2 ~1 -1   26:9   "
 local function spaces(n)
   return (" "):rep(n)
 end
@@ -85,7 +87,7 @@ end
 -- 1. Normal: the Edit drawing's row 1.
 local normal = bar.layout(state(), 150)
 check("normal: 150 cells", vim.api.nvim_strwidth(text(normal)) == 150, #text(normal))
-check("normal: text as drawn", text(normal) == LEFT .. spaces(52) .. RIGHT, "[" .. text(normal) .. "]")
+check("normal: text as drawn", text(normal) == LEFT .. spaces(50) .. RIGHT, "[" .. text(normal) .. "]")
 check("normal: the mode block is cols 1-10", group(normal, 1, 10) == "NimbleBarModeNormal")
 check("normal: the current tab is cols 11-34 on the editor background", group(normal, 11, 13) == "NimbleBarTabCurrent")
 check("normal: its number is leaf and bold", group(normal, 14) == "NimbleBarTabNumberCurrent")
@@ -94,10 +96,10 @@ check(
   "normal: the other tabs are muted",
   group(normal, 35, 50) == "NimbleBarTab" and group(normal, 51, 70) == "NimbleBarTab"
 )
-check("normal: the fill is the bar", group(normal, 71, 125) == "NimbleBar")
+check("normal: the fill is the bar", group(normal, 71, 123) == "NimbleBar")
 check(
-  "normal: the branch is at col 126",
-  text(normal):sub(126, 129) == "main" and group(normal, 126, 129) == "NimbleBarBranch"
+  "normal: the branch icon at col 124, muted, and the branch at col 126",
+  group(normal, 124, 125) == "NimbleIconMuted" and group(normal, 126, 129) == "NimbleBarBranch"
 )
 check(
   "normal: the counts are added, changed, removed",
@@ -107,7 +109,7 @@ check(
 )
 check(
   "normal: the position ends 3 cells from the edge",
-  text(normal):sub(144, 147) == "26:9" and group(normal, 144, 147) == "NimbleBarPos"
+  vim.endswith(text(normal), "26:9   ") and group(normal, 144, 147) == "NimbleBarPos"
 )
 check("normal: clicking a tab knows its buffer", cells(normal)[20].buf == 101 and cells(normal)[40].buf == 102)
 
@@ -136,7 +138,7 @@ check(
   "insert: INSERT on func",
   text(insert):sub(1, 10) == "  INSERT  " and group(insert, 1, 10) == "NimbleBarModeInsert"
 )
-check("insert: the position", vim.endswith(text(insert), "   27:46   ") and #text(insert) == 150)
+check("insert: the position", vim.endswith(text(insert), "   27:46   ") and vim.api.nvim_strwidth(text(insert)) == 150)
 check("INSERT is func", hex("NimbleBarModeInsert", "bg") == p.func)
 
 -- 3. Visual: the position becomes the size of the selection.
@@ -147,7 +149,7 @@ check(
 )
 check(
   "visual: 4 lines in place of the position",
-  vim.endswith(text(visual), "   main   +2 ~1 -1   4 lines   "),
+  vim.endswith(text(visual), "   " .. MAIN .. "   +2 ~1 -1   4 lines   "),
   text(visual)
 )
 check(
@@ -170,7 +172,7 @@ check(
   group(rec, 11, 28) == "NimbleBarRecording" and hex("NimbleBarRecording", "fg") == p.error
 )
 check("recording: the tabs follow", text(rec):sub(29, 52) == "   1  CartService.php   ")
-check("recording: still 150 cells, right group kept", #text(rec) == 150 and vim.endswith(text(rec), RIGHT))
+check("recording: still 150 cells, right group kept", vim.api.nvim_strwidth(text(rec)) == 150 and vim.endswith(text(rec), RIGHT))
 
 -- 5. Unsaved changes: a yellow dot after the name, inside the tab.
 local three = tabs(THREE)
@@ -201,9 +203,9 @@ check(
 
 -- 6. Errors and warnings in this file, before the branch.
 local diag = bar.layout(state({ errors = 2, warnings = 1 }), 150)
-local DIAG = "   2 errors  1 warning   main   +2 ~1 -1   26:9   "
+local DIAG = "   2 errors  1 warning   " .. MAIN .. "   +2 ~1 -1   26:9   "
 check("diagnostics: before the branch", vim.endswith(text(diag), DIAG), text(diag))
-local at = 150 - #DIAG + 4
+local at = 150 - vim.api.nvim_strwidth(DIAG) + 4
 check(
   "diagnostics: errors red, warnings number",
   group(diag, at, at + 7) == "NimbleBarError" and group(diag, at + 10, at + 18) == "NimbleBarWarn"
@@ -211,11 +213,11 @@ check(
 check("diagnostics: colours", hex("NimbleBarError", "fg") == p.error and hex("NimbleBarWarn", "fg") == p.number)
 check(
   "one error alone is singular",
-  vim.endswith(text(bar.layout(state({ errors = 1 }), 150)), "   1 error   main   +2 ~1 -1   26:9   ")
+  vim.endswith(text(bar.layout(state({ errors = 1 }), 150)), "   1 error   " .. MAIN .. "   +2 ~1 -1   26:9   ")
 )
 check(
   "warnings alone",
-  vim.endswith(text(bar.layout(state({ warnings = 3 }), 150)), "   3 warnings   main   +2 ~1 -1   26:9   ")
+  vim.endswith(text(bar.layout(state({ warnings = 3 }), 150)), "   3 warnings   " .. MAIN .. "   +2 ~1 -1   26:9   ")
 )
 
 -- 7. Eight open files: the three that do not fit collapse into +3.
@@ -236,7 +238,7 @@ check(
   "eight files: +3 is text colour",
   group(eight, #shown - 4, #shown - 3) == "NimbleBarMore" and hex("NimbleBarMore", "fg") == p.fg
 )
-check("eight files: the right group stays", vim.endswith(text(eight), RIGHT) and #text(eight) == 150)
+check("eight files: the right group stays", vim.endswith(text(eight), RIGHT) and vim.api.nvim_strwidth(text(eight)) == 150)
 local late = bar.layout(state({ tabs = tabs(EIGHT, 8) }), 150)
 check(
   "the current file stays in view when it is past the fit",
@@ -261,8 +263,8 @@ check(
   text(narrow_diag) == LEFT .. "   26:9   ",
   text(narrow_diag)
 )
-local mid = bar.layout(state(), 87)
-check("the counts go before the branch", text(mid) == LEFT .. "   main   26:9   ", text(mid))
+local mid = bar.layout(state(), 89)
+check("the counts go before the branch", text(mid) == LEFT .. "   " .. MAIN .. "   26:9   ", text(mid))
 local tight = bar.layout(state(), 60)
 check(
   "then the tabs fold into +N",
@@ -301,7 +303,7 @@ check("operator pending and terminal-normal are NORMAL", bar.mode("no") == "NORM
 local quiet = bar.layout(state({ branch = nil, changes = { added = 0, changed = 0, removed = 0 } }), 150)
 check("no branch and no changes: only the position on the right", vim.endswith(text(quiet), "   26:9   "), text(quiet))
 local some = bar.layout(state({ changes = { added = 3, changed = 0, removed = 0 } }), 150)
-check("only the counts that are not zero", vim.endswith(text(some), "   main   +3   26:9   "), text(some))
+check("only the counts that are not zero", vim.endswith(text(some), "   " .. MAIN .. "   +3   26:9   "), text(some))
 local no_status = bar.layout({ tabs = tabs(THREE), numbered = true }, 150)
 check(
   "ui.statusline off: tabs only",
@@ -315,7 +317,7 @@ check(
 )
 check(
   "no files: mode, fill, right group",
-  text(bar.layout(state({ tabs = {} }), 150)) == "  NORMAL  " .. spaces(112) .. RIGHT
+  text(bar.layout(state({ tabs = {} }), 150)) == "  NORMAL  " .. spaces(110) .. RIGHT
 )
 local pct = bar.layout(state({ tabs = tabs({ "100%.txt" }) }), 150)
 check("render-safe names: layout keeps the % as text", text(pct):find("100%.txt", 1, true))
