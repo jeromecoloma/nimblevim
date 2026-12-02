@@ -18,13 +18,10 @@ end
 local p = {
   -- Backgrounds
   bg = "#19212f", -- editor, window bar, the current tab
-  bg_deep = "#141b27", -- top bar, split bands, command line, side bars, input fields
+  bg_deep = "#141b27", -- top bar, split bands, command line, side bars, input fields, diff lines
   bg_raised = "#212b3c", -- the popup menu, inline code, folded lines
   band = "#1f2838", -- the current line, gutter included
-  selection = "#2a3a52", -- Visual, the selected row of any list
-  search = "#4a4630", -- search matches (the text keeps its colour)
-  add_bg = "#24382e", -- an added line
-  delete_bg = "#3a2530", -- a deleted line
+  selection = "#2a3a52", -- Visual, the selected row of any list, search matches
   backdrop = "#0e131c", -- float shadows
 
   -- Lines
@@ -45,18 +42,21 @@ local p = {
   keyword = "#b69cff", -- keywords
   type = "#6fd7e3", -- types, modules, key names
   key_bright = "#9be5ee", -- key names on a selected row
-  param = "#ebc3b5", -- parameters
+  param = "#ebc3b5", -- parameters, jump labels
   property = "#7fd7bc", -- fields and properties
-  number = "#ffd479", -- numbers, warnings, changed
+  number = "#ffd479", -- numbers, warnings, changed, the text of search matches
   error = "#ff7a85", -- errors, deleted
-  constant = "#ffa77f", -- constants, builtins, jump labels, things to look at
+  constant = "#ffa77f", -- constants, builtins, things to look at
 }
 
 -- Old names kept where the meaning holds.
 p.cursor_line = p.band
 p.line = p.rule -- separators, dividers
+p.add_bg = p.bg_deep -- an added line, its text in the added colour
+p.delete_bg = p.bg_deep -- a deleted line, its text in the deleted colour
 p.diff_add = p.add_bg
 p.diff_delete = p.delete_bg
+p.search = p.selection
 
 -- Quieter text, mixed on the editor background.
 p.muted2 = mix(p.muted, p.bg, 0.85) -- secondary labels, table rows (4:1)
@@ -76,11 +76,12 @@ p.info_bg = mix(p.info, p.bg, 0.1)
 p.hint_bg = mix(p.hint, p.bg, 0.1)
 p.ok_bg = mix(p.ok, p.bg, 0.1)
 
--- Git: marks, then the changed-line tints, which no drawing shows.
+-- Git: marks; a changed line is on the deep background as an added one, the changed text in it on
+-- a tint no drawing shows.
 p.git_add = p.leaf
 p.git_change = p.number
 p.git_delete = p.error
-p.diff_change = mix(p.git_change, p.bg, 0.08)
+p.diff_change = p.bg_deep
 p.diff_text = mix(p.git_change, p.bg, 0.15)
 
 -- More backgrounds that are not drawn.

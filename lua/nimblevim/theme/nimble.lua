@@ -48,8 +48,8 @@ function M.groups(p)
     NimbleSplitEdge = { fg = p.border, bg = p.bg },
     Visual = { bg = p.selection },
     VisualNOS = "Visual",
-    Search = { bg = p.search },
-    CurSearch = { fg = p.bg, bg = p.number, bold = true },
+    Search = { fg = p.number, bg = p.search },
+    CurSearch = { fg = p.bg_deep, bg = p.number, bold = true },
     NimbleSearchCount = { fg = p.muted },
     IncSearch = "CurSearch",
     Substitute = { fg = p.bg_deep, bg = p.error },
@@ -123,10 +123,11 @@ function M.groups(p)
     SpellLocal = { undercurl = true, sp = mix(p.info, p.bg, 0.45) },
     SpellRare = { undercurl = true, sp = mix(p.hint, p.bg, 0.45) },
 
-    -- Diff
+    -- Diff: changed lines on the deep background, the filler hatched in the rule colour (the diff
+    -- viewer also colours the text of each side).
     DiffAdd = { bg = p.diff_add },
     DiffChange = { bg = p.diff_change },
-    DiffDelete = { bg = p.diff_delete },
+    DiffDelete = { fg = p.rule, bg = p.bg },
     DiffText = { bg = p.diff_text },
     Added = { fg = p.git_add },
     Changed = { fg = p.git_change },
@@ -134,9 +135,9 @@ function M.groups(p)
     diffAdded = "Added",
     diffChanged = "Changed",
     diffRemoved = "Removed",
-    -- The git change preview's removed and added lines.
-    NimbleHunkAdd = { fg = p.git_add, bg = p.add_bg },
-    NimbleHunkDelete = { fg = p.git_delete, bg = p.delete_bg },
+    -- The git change preview's removed and added lines: the text only, as drawn.
+    NimbleHunkAdd = { fg = p.git_add },
+    NimbleHunkDelete = { fg = p.git_delete },
     diffFile = { fg = p.func, bold = true },
     diffOldFile = { fg = p.git_delete },
     diffNewFile = { fg = p.git_add },
@@ -203,8 +204,8 @@ function M.groups(p)
     NvimInternalError = { fg = p.bg_deep, bg = p.error },
     RedrawDebugNormal = { reverse = true },
     RedrawDebugClear = { bg = p.search },
-    RedrawDebugComposed = { bg = p.diff_add },
-    RedrawDebugRecompose = { bg = p.diff_delete },
+    RedrawDebugComposed = { bg = p.ok_bg },
+    RedrawDebugRecompose = { bg = p.error_bg },
 
     -- Nimble Vim's own, shared by its windows; M.links gives each one under another scheme.
     -- The backdrop fades what is behind a window toward the editor colour (ui/frame.lua).

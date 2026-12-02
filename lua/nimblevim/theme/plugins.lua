@@ -151,6 +151,10 @@ function M.by_plugin(p)
   local signs = {
     GitSignsCurrentLineBlame = { fg = p.muted, italic = true },
     GitSignsDiffStaged = { fg = p.muted },
+    -- Its own previews, the inline one too, as the change preview (gp): the text in its colour.
+    GitSignsAddPreview = "NimbleHunkAdd",
+    GitSignsDeletePreview = "NimbleHunkDelete",
+    GitSignsDeleteVirtLn = "NimbleHunkDelete",
   }
   for kind, c in pairs({
     Add = t.staged_add,
@@ -166,12 +170,12 @@ function M.by_plugin(p)
   end
   g["gitsigns.nvim"] = signs
 
-  -- Diff viewer: every changed line is on the delete tint on the left and the add tint on the
-  -- right (git.diffview maps the diff groups per side), filler hatched, a rule between the sides.
+  -- Diff viewer: every changed line is on the deep background, its text red on the left and green
+  -- on the right (git.diffview maps the diff groups per side and colours the text), filler hatched
+  -- in the rule colour, a rule between the sides.
   g["diffview-plus.nvim"] = {
-    DiffviewDiffAddAsDelete = { bg = p.diff_delete },
     DiffviewDiffAdd = { bg = p.diff_add },
-    DiffviewDiffDeleteDim = { fg = p.band, bg = p.bg },
+    DiffviewDiffDeleteDim = { fg = p.rule, bg = p.bg },
     DiffviewWinSeparator = { fg = p.rule, bg = p.bg },
     DiffviewFilePanelTitle = { fg = p.fg_bright, bold = true },
     DiffviewFilePanelCounter = { fg = p.muted },
@@ -322,9 +326,9 @@ function M.by_plugin(p)
     MasonMutedBlockBold = { fg = p.muted, bg = p.bg_deep, bold = true },
   }
 
-  -- Jump on screen: the labels on a constant block, the typed pair bright (editor.jump dims the rest).
+  -- Jump on screen: the labels dark on a peach block, the typed pair bright (editor.jump dims the rest).
   g["leap.nvim"] = {
-    LeapLabel = { fg = p.bg, bg = p.constant, bold = true, nocombine = true },
+    LeapLabel = { fg = p.bg_deep, bg = p.param, bold = true, nocombine = true },
     LeapMatch = { fg = p.fg_bright, bold = true, nocombine = true },
   }
 

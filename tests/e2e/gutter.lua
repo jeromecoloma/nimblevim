@@ -81,8 +81,8 @@ t.check("the selection colour", t.hex("Visual", "bg") == p.selection)
 t.keys("<Esc>")
 t.check("gone after Visual mode", band.visual_row(main) == nil)
 
--- Search: matches in the search colour, the current one in the number colour, the count at the end
--- of the line while the cursor is on a match, gone with the highlight.
+-- Search: matches in the number colour on the selection colour, the current one dark on the number
+-- colour, the count at the end of the line while the cursor is on a match, gone with the highlight.
 local count = require("nimblevim.ui.search_count")
 vim.api.nvim_win_set_cursor(main, { 10, 0 })
 t.keys("/lines<CR>")
@@ -95,8 +95,8 @@ t.check(
 )
 t.check("on the match line", vim.api.nvim_win_get_cursor(0)[1] == 14)
 t.check("in the muted colour", t.hex("NimbleSearchCount") == p.muted, t.hex("NimbleSearchCount"))
-t.check("matches on the search colour", t.hex("Search", "bg") == p.search)
-t.check("the current match", t.hex("CurSearch", "bg") == p.number and t.hex("CurSearch") == p.bg)
+t.check("matches amber on the selection colour", t.hex("Search") == p.number and t.hex("Search", "bg") == p.selection)
+t.check("the current match", t.hex("CurSearch", "bg") == p.number and t.hex("CurSearch") == p.bg_deep)
 t.keys("n")
 t.check("n counts on", t.wait(3000, function()
   return count.text() == "3 of 4"

@@ -273,8 +273,8 @@ do
 end
 t.check(
   "every change is removed on the left",
-  vim.wo[left].winhighlight:find("DiffChange:DiffviewDiffAddAsDelete", 1, true)
-    and vim.wo[left].winhighlight:find("DiffAdd:DiffviewDiffAddAsDelete", 1, true),
+  vim.wo[left].winhighlight:find("DiffChange:NimbleDiffRemovedLine", 1, true)
+    and vim.wo[left].winhighlight:find("DiffAdd:NimbleDiffRemovedLine", 1, true),
   vim.wo[left].winhighlight
 )
 t.check(
@@ -283,15 +283,41 @@ t.check(
     and vim.wo[right].winhighlight:find("DiffText:DiffviewDiffAdd,", 1, true),
   vim.wo[right].winhighlight
 )
-t.check("removed tint", t.hex("DiffviewDiffAddAsDelete", "bg") == p.delete_bg)
-t.check("added tint", t.hex("DiffviewDiffAdd", "bg") == p.add_bg)
+t.check(
+  "both on the deep background",
+  t.hex("NimbleDiffRemovedLine", "bg") == p.bg_deep and t.hex("DiffviewDiffAdd", "bg") == p.bg_deep
+)
 t.check("filler hatched", vim.wo[left].fillchars:find("diff:╱", 1, true) ~= nil, vim.wo[left].fillchars)
-t.check("in the band colour", t.hex("DiffviewDiffDeleteDim") == p.band)
+t.check(
+  "in the rule colour on the editor colour",
+  t.hex("DiffviewDiffDeleteDim") == p.rule and t.hex("DiffviewDiffDeleteDim", "bg") == p.bg
+)
 t.check("a rule after the left side", vim.wo[left].fillchars:find("vert:│", 1, true) ~= nil)
 t.check("in the rule colour", t.hex("DiffviewWinSeparator") == p.rule and t.hex("DiffviewWinSeparator", "bg") == p.bg)
 local removed = t.text_cell(left, 26, 0)
-t.check("removed text is red, not syntax coloured", removed.fg == p.error, vim.inspect(removed))
+t.check(
+  "removed text is red on the deep background, not syntax coloured",
+  removed.fg == p.error and removed.bg == p.bg_deep,
+  vim.inspect(removed)
+)
 t.check("lines that did not change keep their colours", t.text_cell(left, 25, 0).fg ~= p.error)
+local added = t.text_cell(right, 27, 4)
+t.check(
+  "added text is green on the deep background",
+  added.char == "$" and added.fg == p.leaf and added.bg == p.bg_deep,
+  vim.inspect(added)
+)
+t.check("unchanged lines on the right keep their colours", t.text_cell(right, 25, 0).fg ~= p.leaf)
+local changed, plain = t.gutter(27, right), t.gutter(25, right)
+t.check(
+  "the gutter of a changed line is on its background, the rest on the editor's",
+  changed.text == "    27    "
+    and changed.at(5) == "NimbleDiffGutter"
+    and t.hex("NimbleDiffGutter", "bg") == p.bg_deep
+    and t.hex("NimbleDiffGutter") == p.gutter
+    and plain.at(5) == "LineNr",
+  changed.text .. " " .. tostring(changed.at(5)) .. " " .. tostring(plain.at(5))
+)
 local view = vim.api.nvim_win_call(left, vim.fn.winsaveview)
 t.check("a file that fits shows from its first line", view.topline == 1, vim.inspect(view))
 t.check("under a blank row", view.topfill >= 1, vim.inspect(view))

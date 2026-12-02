@@ -190,6 +190,7 @@ do
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, before)
 end
 check("blank band between windows", vim.opt.fillchars:get().vert == " " and vim.opt.fillchars:get().horiz == " ")
+check("a diff's filler hatched", vim.opt.fillchars:get().diff == "╱", vim.opt.fillchars:get().diff)
 check("hidden command line", o.cmdheight == 0)
 check("persistent undo", o.undofile and o.undodir == vim.fn.stdpath("state") .. "/undo//", o.undodir)
 check(

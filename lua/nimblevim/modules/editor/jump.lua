@@ -30,7 +30,7 @@ local function colours()
       NimbleJumpDim = { fg = p.muted, bg = p.bg, nocombine = true },
       NimbleJumpDimLine = { fg = p.muted, bg = p.band, nocombine = true },
       NimbleJumpTyped = { fg = p.fg_bright, bold = true },
-      NimbleJumpLabel = { fg = p.constant, bold = true },
+      NimbleJumpLabel = { fg = p.param, bold = true },
     }
   end)
 end
