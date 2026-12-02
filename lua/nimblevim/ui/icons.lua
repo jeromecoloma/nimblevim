@@ -19,6 +19,8 @@
 --                             conflict, or a git status letter (A M D R ? ! U); nil for clean
 --   icons.heading(text)       the muted icon of a section heading (KIT.md "Heading icons"); nil
 --                             when the heading has none
+--   icons.filetype(name)      a filetype or code block language's file.* role; file.text when
+--                             unknown
 --   icons.chunk(role)         { glyph .. " ", hl }: the icon and its one space cell, for a row's
 --                             chunk list; role is a role or a name
 local M = {}
@@ -436,6 +438,29 @@ end
 function M.chunk(role)
   role = type(role) == "string" and by_name[role] or role
   return { role.glyph .. " ", role.hl }
+end
+
+-- A filetype or a code block's language ("python", "sh", "javascript") to its file.* role, as
+-- icons.file() gives it for a file of that type; file.text when unknown.
+local FILETYPES = {
+  python = "python",
+  javascript = "js",
+  javascriptreact = "js",
+  typescript = "ts",
+  typescriptreact = "ts",
+  markdown = "markdown",
+  rust = "rust",
+  dockerfile = "docker",
+  gitignore = "git",
+  gitattributes = "git",
+  gitconfig = "git",
+  blade = "blade",
+  text = "text",
+}
+
+function M.filetype(name)
+  name = (name or ""):lower()
+  return by_name["file." .. (FILETYPES[name] or EXTENSIONS[name] or "text")]
 end
 
 return M

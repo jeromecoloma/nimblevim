@@ -19,6 +19,11 @@ local function hl_groups(buf)
     if m[4].hl_group then
       out[#out + 1] = m[4].hl_group
     end
+    for _, chunk in ipairs(m[4].virt_text or {}) do
+      if type(chunk[2]) == "string" then
+        out[#out + 1] = chunk[2]
+      end
+    end
   end
   return out
 end
@@ -216,16 +221,43 @@ t.check(
   end),
   vim.inspect(hl_groups(buf))
 )
-local swatch = vim.iter(hl_groups(buf)):find(function(g)
-  return g:lower():find("ff0000") ~= nil
+local swatch = vim.iter(vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })):find(function(m)
+  local chunk = (m[4].virt_text or {})[1]
+  return chunk and type(chunk[2]) == "string" and chunk[2]:lower():find("ff0000") ~= nil
 end)
-local swatch_fg = swatch and vim.api.nvim_get_hl(0, { name = swatch, link = false }).fg
+local chunk = swatch and swatch[4].virt_text[1] or {}
+local swatch_fg = chunk[2] and vim.api.nvim_get_hl(0, { name = chunk[2], link = false }).fg
 local palette = require("nimblevim.theme.palette")
 t.check(
-  "its text is the deep background or the bright text",
-  swatch_fg and vim.tbl_contains({ palette.bg_deep, palette.fg_bright }, ("#%06x"):format(swatch_fg)),
+  "a swatch in its colour just before the value, the text left as it is",
   swatch
+    and swatch[2] == 1
+    and swatch[3] == lines[2]:find("#", 1, true) - 1
+    and swatch[4].virt_text_pos == "inline"
+    and vim.startswith(chunk[1], require("nimblevim.ui.icons").get("markdown.swatch").glyph)
+    and swatch_fg == 0xff0000
+    and not vim.iter(vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })):any(function(m)
+      return (m[4].hl_group or ""):lower():find("ff0000") ~= nil
+    end),
+  vim.inspect(swatch)
 )
+local notes = dir .. "/notes.md"
+vim.fn.writefile({ "Red is #ff0000." }, notes)
+local md = t.edit(notes)
+local md_group
+t.wait(3000, function()
+  md_group = vim.iter(vim.api.nvim_buf_get_extmarks(md, -1, 0, -1, { details = true })):find(function(m)
+    return (m[4].hl_group or ""):lower():find("ff0000") ~= nil
+  end)
+  return md_group
+end)
+local md_fg = md_group and vim.api.nvim_get_hl(0, { name = md_group[4].hl_group, link = false }).fg
+t.check(
+  "in Markdown the value sits on its colour, its text the deep background or the bright text",
+  md_fg and vim.tbl_contains({ palette.bg_deep, palette.fg_bright }, ("#%06x"):format(md_fg)),
+  md_group and vim.inspect(md_group)
+)
+vim.api.nvim_win_set_buf(win, buf)
 
 on("ui.rainbow")
 t.check(

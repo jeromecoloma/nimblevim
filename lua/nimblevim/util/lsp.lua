@@ -494,8 +494,8 @@ local function at_cursor(buf, win)
 end
 
 -- The error popup under the line, its text lined up with the start of the problem: a header
--- with the severity and the source and code, the message, and a key row. Again from the same
--- place: go into it.
+-- with the severity's icon and name and the source and code, the message, and a key row. Again
+-- from the same place: go into it.
 function M.diagnostic_popup(diag)
   local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
   if not diag and enter_popup("diagnostic") then
@@ -517,6 +517,7 @@ function M.diagnostic_popup(diag)
     return v ~= ""
   end, { diag.source or "", diag.code and tostring(diag.code) or "" })
   local f = open_popup("diagnostic", col, {
+    icon = require("nimblevim.ui.icons").diagnostic(diag.severity),
     title = SEVERITY[diag.severity] or "Error",
     title_hl = SEVERITY_HL[diag.severity],
     count = table.concat(meta, " "),

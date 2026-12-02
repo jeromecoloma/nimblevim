@@ -215,22 +215,23 @@ function M.by_plugin(p)
     DropBarIconUISeparator = "NimbleCrumb",
   }
 
-  -- Markdown rendering: each heading's marker in its own colour and its text bright, code on the deep
-  -- background, the table's head in the function colour and its body muted.
+  -- Markdown rendering: each heading's icon and text in its level's colour (the board kit's for
+  -- levels 1 to 3), code on the deep background, the table's head in the function colour and its
+  -- body muted.
   local md = {
     RenderMarkdownCode = { bg = p.bg_deep },
     RenderMarkdownCodeInfo = { fg = p.muted },
-    RenderMarkdownCodeInline = { fg = p.fg, bg = p.bg_raised },
+    RenderMarkdownCodeInline = { fg = p.fg, bg = p.bg_deep },
     RenderMarkdownBullet = { fg = p.keyword },
     RenderMarkdownDash = { fg = p.line },
     RenderMarkdownTableHead = { fg = p.func },
     RenderMarkdownTableRow = { fg = p.muted },
   }
-  local levels = { p.func, p.keyword, p.type, p.leaf, p.number, p.constant }
+  local levels = { p.func, p.type, p.property, p.leaf, p.number, p.constant }
   for i = 1, 6 do
     md["RenderMarkdownH" .. i .. "Bg"] = { bg = t["h" .. i .. "_bg"] }
     md["RenderMarkdownH" .. i] = { fg = levels[i], bold = true }
-    md["@markup.heading." .. i .. ".markdown"] = { fg = p.fg_bright, bold = true }
+    md["@markup.heading." .. i .. ".markdown"] = { fg = levels[i], bold = true }
   end
   g["render-markdown.nvim"] = md
 

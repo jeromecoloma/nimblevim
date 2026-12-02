@@ -3,9 +3,9 @@ local function has_words_before()
   return col ~= 0 and vim.api.nvim_buf_get_lines(0, line - 1, line, true)[1]:sub(col, col):match("%s") == nil
 end
 
--- The menu as drawn: the label in its kind's colour, the kind as a word on the right, a bar on the
--- selected row, a key row under a rule, and the details box beside it.
-local LABEL_WIDTH = 14
+-- The menu as drawn: the kind's icon in its colour, the label, the kind as a word on the right, a
+-- bar on the selected row, a key row under a rule, and the details box beside it.
+local LABEL_WIDTH = 12
 local KIND_WIDTH = 11
 
 -- The menu's border has no bottom edge: the key row's window below it closes the frame.
@@ -13,11 +13,14 @@ local MENU_BORDER = require("nimblevim.ui.frame").border_without("bottom")
 local KEYS_BORDER = require("nimblevim.ui.frame").border_without("top")
 local KEYS = { { "<Tab>", "next" }, { "<CR>", "accept" } }
 
--- Label in its kind's colour (a Tailwind colour item in its colour), kind as a lowercase word
--- pushed to the right, no source name.
+-- The kind's icon after a blank cell (the selected row's bar goes there), then the label, then the
+-- kind as a lowercase word pushed to the right, no source name. A Tailwind colour item shows a
+-- swatch in its colour.
 local function format(entry, item)
+  local icons = require("nimblevim.ui.icons")
   local kind = item.kind or ""
-  item.abbr_hl_group = "CmpItemKind" .. kind
+  local icon = icons.kind(kind, true)
+  local icon_hl = icon.hl
   local doc = entry.completion_item.documentation
   if kind == "Color" and type(doc) == "string" then
     local _, _, r, g, b = doc:find("^rgb%((%d+), (%d+), (%d+)")
@@ -27,23 +30,25 @@ local function format(entry, item)
       if vim.fn.hlID(group) < 1 then
         vim.api.nvim_set_hl(0, group, { fg = "#" .. color })
       end
-      item.abbr_hl_group = group
+      icon, icon_hl = icons.get("markdown.swatch"), group
     end
   end
   local abbr = item.abbr:match("^%s*(.-)%s*$")
   item.abbr = abbr .. string.rep(" ", LABEL_WIDTH - vim.api.nvim_strwidth(abbr))
+  item.abbr_hl_group = nil
+  item.kind = " " .. icon.glyph
+  item.kind_hl_group = icon_hl
   kind = kind:lower()
-  item.kind = string.rep(" ", KIND_WIDTH - #kind) .. kind
-  item.kind_hl_group = "CmpItemKind"
-  item.menu = nil
+  item.menu = string.rep(" ", KIND_WIDTH - #kind) .. kind .. " "
+  item.menu_hl_group = "CmpItemKind"
   return item
 end
 
--- The selected row: the bar in the first cell, the label bright and bold, the kind bright, on the
--- selection colour ('cursorline' as Visual: a background only, so the kind is not bold). cmp
+-- The selected row: the bar in the first cell, the icon in its colour, the label bright and bold,
+-- the kind bright, on the selection colour ('cursorline' as Visual: a background only, so the kind is not bold). cmp
 -- turns 'cursorline' on only while an item is selected, on that item's row.
 local select_ns = vim.api.nvim_create_namespace("nimblevim.completion.select")
-local menu = { win = nil, keys_win = nil, keys_buf = nil }
+local menu = { win = nil, keys_win = nil, keys_buf = nil, joins = nil }
 
 local function draw_selected(_, win, buf)
   if win ~= menu.win or not vim.wo[win].cursorline then
@@ -51,7 +56,8 @@ local function draw_selected(_, win, buf)
   end
   local row = vim.api.nvim_win_get_cursor(win)[1] - 1
   local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ""
-  local label = line:match("^ (.-)%s+%S+%s*$") or ""
+  local start = line:match("^%s*%S+ ()") or 2
+  local label = line:sub(start):match("^(.-)%s+%S+%s*$") or ""
   local mark = require("nimblevim.ui.mark")
   vim.api.nvim_buf_set_extmark(buf, select_ns, row, 0, {
     virt_text = { { mark.bar, "NimbleSelectBar" } },
@@ -60,14 +66,14 @@ local function draw_selected(_, win, buf)
     ephemeral = true,
     priority = 10000,
   })
-  pcall(vim.api.nvim_buf_set_extmark, buf, select_ns, row, 1, {
+  pcall(vim.api.nvim_buf_set_extmark, buf, select_ns, row, start - 1, {
     end_col = #line,
     hl_group = "CmpItemSelected",
     ephemeral = true,
     priority = 5000,
   })
-  pcall(vim.api.nvim_buf_set_extmark, buf, select_ns, row, 1, {
-    end_col = 1 + #label,
+  pcall(vim.api.nvim_buf_set_extmark, buf, select_ns, row, start - 1, {
+    end_col = start - 1 + #label,
     hl_group = "NimbleSelect",
     ephemeral = true,
     priority = 5001,
@@ -79,11 +85,13 @@ local function hide_keys()
   if menu.keys_win and vim.api.nvim_win_is_valid(menu.keys_win) then
     vim.api.nvim_win_close(menu.keys_win, true)
   end
+  menu.joins = require("nimblevim.ui.frame").place_joins(menu.joins, {})
   menu.keys_win = nil
   menu.win = nil
 end
 
--- The rule and key row under the menu, in a window of their own that closes the menu's frame.
+-- The rule and key row under the menu, in a window of their own that closes the menu's frame, the
+-- rule joined to its sides.
 -- A menu above the cursor's line moves up to make room for them; one below gets shorter when they
 -- would go past the screen.
 local function show_keys(view)
@@ -111,6 +119,7 @@ local function show_keys(view)
     if menu.keys_win and vim.api.nvim_win_is_valid(menu.keys_win) then
       vim.api.nvim_win_close(menu.keys_win, true)
     end
+    menu.joins = require("nimblevim.ui.frame").place_joins(menu.joins, {})
     menu.keys_win = nil
     return
   end
@@ -149,6 +158,11 @@ local function show_keys(view)
     menu.keys_win = vim.api.nvim_open_win(buf, false, config)
     vim.wo[menu.keys_win].winhighlight = "Normal:NimbleFrame,FloatBorder:NimbleFrameBorder"
   end
+  menu.joins = require("nimblevim.ui.frame").place_joins(
+    menu.joins,
+    { { config.row, config.col, "├" }, { config.row, config.col + width + 1, "┤" } },
+    (config.zindex or 50) + 1
+  )
 end
 
 -- The details box beside the menu, one blank column to its right (left of it when there is no
@@ -223,13 +237,14 @@ local function opts()
       entries = { name = "custom", selection_order = "near_cursor" },
     },
     window = {
-      -- The label lines up with the word being typed: one border cell and one padding cell.
+      -- The label lines up with the word being typed: the border, the padding and the icon's three
+      -- cells are left of it.
       completion = {
         border = MENU_BORDER,
         winhighlight = "Normal:NimbleFrame,FloatBorder:NimbleFrameBorder,CursorLine:Visual,Search:None",
         scrollbar = false,
         side_padding = 1,
-        col_offset = -2,
+        col_offset = -4,
       },
       documentation = {
         border = require("nimblevim.ui.frame").border,
@@ -238,7 +253,7 @@ local function opts()
       },
     },
     formatting = {
-      fields = { "abbr", "kind" },
+      fields = { "kind", "abbr", "menu" },
       format = format,
     },
     mapping = {

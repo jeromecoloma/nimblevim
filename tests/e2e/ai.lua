@@ -294,9 +294,11 @@ t.check(
 local row = sidebar.text() or ""
 local alt = vim.fn.has("mac") == 1 and "Option" or "Alt"
 t.check(
-  "with the title and the four keys",
+  "with the copilot icon, the title and the four keys",
   row:find(
-    "^   Copilot suggestion    Ctrl%-e accept    Ctrl%-%] dismiss    "
+    "^  "
+      .. require("nimblevim.ui.icons").get("ui.copilot").glyph
+      .. " Copilot suggestion    Ctrl%-e accept    Ctrl%-%] dismiss    "
       .. alt
       .. "%-right accept one word    "
       .. alt

@@ -132,11 +132,25 @@ local pos = vim.api.nvim_win_get_position(win)
 local text_col = vim.fn.screenpos(0, 2, 23).col - 1
 check("under the line", pos[1] == vim.fn.screenpos(0, 2, 1).row, vim.inspect(pos))
 check("its text lined up with the problem", pos[2] + 3 == text_col, pos[2] .. " " .. text_col)
+local icons = require("nimblevim.ui.icons")
+local error_icon = icons.get("diagnostic.error")
 check(
-  "header: severity left, source and code right",
-  lines[1]:match("^  Error%s+intelephense P1009%s*$") ~= nil,
+  "header: severity's icon and name left, source and code right",
+  vim.startswith(lines[1], "  " .. error_icon.glyph .. " Error")
+    and lines[1]:sub(#error_icon.glyph + 4):match("^Error%s+intelephense P1009%s*$") ~= nil,
   lines[1]
 )
+local function hl_at(w, row, byte)
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(vim.api.nvim_win_get_buf(w), -1, { row, 0 }, { row, -1 }, {
+    details = true,
+  })) do
+    if m[3] <= byte and byte < (m[4].end_col or m[3]) and m[4].hl_group then
+      return m[4].hl_group
+    end
+  end
+end
+check("the icon in the error colour", hl_at(win, 0, 2) == "NimbleIconRed", hl_at(win, 0, 2))
+check("the name in the error colour, bold", hl_at(win, 0, #error_icon.glyph + 3) == "NimbleFrameError")
 check("a blank row, then the message", lines[2] == "" and lines[3]:find("Undefined type", 1, true) == 3, lines[3])
 check("width: the message, the padding and the drawn room", vim.api.nvim_win_get_width(win) == 44 + 4 + 3)
 check("a rule above the keys", lines[4] ~= "" and lines[4]:gsub("─", "") == "", lines[4])
@@ -154,10 +168,18 @@ vim.api.nvim_win_set_cursor(0, { 2, 22 })
 lsp.diagnostic_jump(1)
 win, lines = popup()
 check("]d goes to the next one", vim.api.nvim_win_get_cursor(0)[1] == 4)
-check("and opens its popup", lines and lines[1]:match("^  Warning") ~= nil, lines and lines[1])
+check(
+  "and opens its popup, with the warning icon",
+  lines and vim.startswith(lines[1], "  " .. icons.get("diagnostic.warning").glyph .. " Warning"),
+  lines and lines[1]
+)
+check("in the warning colour", hl_at(win, 0, 2) == "NimbleIconAmber", hl_at(win, 0, 2))
 lsp.diagnostic_popup()
 check("again: go into it", vim.api.nvim_get_current_win() == win)
 lsp.diagnostic_jump(-1)
 win, lines = popup()
 check("[d from inside goes back to the file and the previous one", vim.api.nvim_get_current_win() ~= win)
-check("its popup", lines and lines[1]:match("^  Error") ~= nil and vim.api.nvim_win_get_cursor(0)[2] == 22)
+check(
+  "its popup",
+  lines and vim.startswith(lines[1], "  " .. error_icon.glyph .. " Error") and vim.api.nvim_win_get_cursor(0)[2] == 22
+)

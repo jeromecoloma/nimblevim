@@ -1,6 +1,6 @@
 -- Jump on screen with leap: two characters, then the label of the match. While it asks, the
--- window's text is dimmed, the typed pair stands out in every match, and the bottom row says what
--- was typed, how many matches there are and which keys go where:
+-- window's text is dimmed, the typed pair stands out in every match, and the bottom row says, after
+-- the jump icon, what was typed, how many matches there are and which keys go where:
 --
 --   Jump back  in                          7 more matches    s f n jump there    esc stay here
 
@@ -50,6 +50,7 @@ local function bar()
     {
       active.backward and "Jump back" or "Jump",
       typed,
+      icon = "ui.jump",
       key_hl = "NimbleKeyLabel",
       label_hl = "NimbleJumpTyped",
       keep = true,

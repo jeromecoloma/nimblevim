@@ -34,7 +34,7 @@ end
 local function items(spec)
   local out = {}
   if spec.title then
-    out[1] = { text = spec.title, hl = spec.title_hl or "NimbleKeyTitle", keep = true }
+    out[1] = { text = spec.title, hl = spec.title_hl or "NimbleKeyTitle", icon = spec.icon, keep = true }
   end
   return vim.list_extend(out, spec.keys or {})
 end
@@ -89,9 +89,10 @@ local function draw()
   end
 end
 
--- Shows the owner's row, on top of any other. spec: { title?, title_hl?, keys, hl?, pad? } where
--- keys are key row items (ui/keyrow.lua), title_hl defaults to NimbleKeyTitle, hl, the row's own
--- group, to NimbleKeyRow and pad, the blank cells at each end, to M.pad. Showing again replaces the owner's spec and brings it to the top.
+-- Shows the owner's row, on top of any other. spec: { title?, title_hl?, icon?, keys, hl?, pad? }
+-- where keys are key row items (ui/keyrow.lua), title_hl defaults to NimbleKeyTitle, icon is shown
+-- before the title, hl, the row's own group, to NimbleKeyRow and pad, the blank cells at each end,
+-- to M.pad. Showing again replaces the owner's spec and brings it to the top.
 ---@param owner string
 function M.show(owner, spec)
   local i = find(owner)

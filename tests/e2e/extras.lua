@@ -71,18 +71,21 @@ t.check(
 )
 local panel = mc.panel()
 local text = panel and vim.api.nvim_buf_get_lines(panel.buf, 0, -1, false) or {}
+local icons = require("nimblevim.ui.icons")
+local add_icon = icons.heading("Add selections")
 t.check(
-  "titled with the count, in sections",
-  text[1] and text[1]:find("^  Multi%-cursor +2 selections$")
-    and text[3] == "  Add selections"
-    and text[4] == "  n       find next"
-    and text[#text] == "  esc     exit",
+  "titled with its icon and the count, in sections with heading icons",
+  text[1] and text[1]:find("^  " .. icons.get("ui.multi_cursor").glyph .. " Multi%-cursor +2 selections$")
+    and add_icon
+    and text[3] == "  " .. add_icon.glyph .. " Add selections"
+    and text[4] == "    n       find next"
+    and text[#text] == "    esc     exit",
   vim.inspect(text)
 )
 local outer = panel and panel.layout.outer or {}
 t.check(
-  "4 cells from the right edge, centred top to bottom",
-  outer.width == 38 and outer.col == 150 - 38 - 4 and outer.row == math.floor((42 - outer.height) / 2),
+  "3 cells from the right edge, centred top to bottom",
+  outer.width == 39 and outer.col == 150 - 39 - 3 and outer.row == math.floor((42 - outer.height) / 2),
   vim.inspect(outer)
 )
 t.check(

@@ -79,6 +79,26 @@ local function look()
   return out
 end
 
+-- The menu's first row as drawn, cell by cell from its left border, the screen column of the word
+-- being typed, and the corners of the key row's rule.
+local function cells()
+  local win = cmp().core.view.custom_entries_view.entries_win.win
+  local pos = vim.api.nvim_win_get_position(win)
+  local width = vim.api.nvim_win_get_width(win)
+  local row = {}
+  for c = pos[2], pos[2] + width + 1 do
+    row[#row + 1] = (t.cell(pos[1] + 1, c) or {}).char or "?"
+  end
+  local l = look()
+  return {
+    row = row,
+    width = width,
+    word = vim.fn.screenpos(0, vim.fn.line("."), 1).col - 1,
+    left = pos[2],
+    rule = l.keys_row and { t.cell(l.keys_row, pos[2]).char, t.cell(l.keys_row, pos[2] + width + 1).char },
+  }
+end
+
 local words = t.edit(dir .. "/words.txt")
 vim.api.nvim_buf_set_lines(words, 0, -1, false, { "hello_world", "" })
 vim.api.nvim_win_set_cursor(0, { 2, 0 })
@@ -110,6 +130,7 @@ insert("i", {
     run = function()
       seen.menu = true
       seen.look = look()
+      seen.cells = cells()
       return "<Tab>"
     end,
   },
@@ -175,10 +196,49 @@ t.check(
   vim.deep_equal(l.border, require("nimblevim.ui.frame").border_without("bottom")),
   vim.inspect(l.border)
 )
+local icons = require("nimblevim.ui.icons")
+local text_icon = icons.get("kind.text").glyph
 t.check(
-  "no icon, no source: the label, then the kind as a word",
-  l.first and l.first:match("^ hello_world%s+text%s*$"),
+  "the kind's icon, the label, then the kind as a word, no source",
+  l.first and l.first:match("^  " .. text_icon .. " hello_world%s+text%s*$"),
   l.first
+)
+local c = seen.cells or { row = {} }
+t.check(
+  "as drawn: two blank cells, the icon, a blank, the label",
+  c.row[1] == "│" and c.row[2] == " " and c.row[3] == " " and c.row[4] == text_icon and c.row[5] == " "
+    and c.row[6] == "h",
+  vim.inspect(c)
+)
+t.check("the label lines up with the word being typed", c.left and c.left + 5 == c.word, vim.inspect(c))
+t.check(
+  "the kind word ends two cells before the border",
+  c.width and c.row[c.width - 1] == "t" and c.row[c.width] == " " and c.row[c.width + 1] == " "
+    and c.row[c.width + 2] == "│",
+  vim.inspect(c)
+)
+t.check("the key row's rule joins the border", vim.deep_equal(c.rule, { "├", "┤" }), vim.inspect(c.rule))
+local format = cmp().get_config().formatting.format
+local property = format({ completion_item = {} }, { abbr = "price", kind = "Property" })
+t.check(
+  "a property: its icon in the member colour, the label in the text colour, the kind muted",
+  property.kind == " " .. icons.get("kind.property").glyph
+    and property.kind_hl_group == "NimbleIconTeal"
+    and property.abbr_hl_group == nil
+    and vim.trim(property.menu) == "property"
+    and property.menu_hl_group == "CmpItemKind",
+  vim.inspect(property)
+)
+t.check(
+  "a method: blue",
+  format({ completion_item = {} }, { abbr = "inStock", kind = "Method" }).kind_hl_group == "NimbleIconBlue"
+)
+local colour = format({ completion_item = { documentation = "rgb(143, 214, 148)" } }, { abbr = "leaf", kind = "Color" })
+t.check(
+  "a Tailwind colour: a swatch in its colour",
+  colour.kind == " " .. icons.get("markdown.swatch").glyph
+    and t.hex(colour.kind_hl_group) == ("#%02x%02x%02x"):format(143, 214, 148),
+  vim.inspect(colour)
 )
 t.check("a key row under the menu", l.keys and l.keys:find("tab next   enter accept", 1, true), l.keys)
 t.check("right under it", l.keys_row == l.menu_bottom, vim.inspect(l))
