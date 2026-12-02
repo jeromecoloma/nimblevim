@@ -54,7 +54,6 @@ local plan = {
   bg_raised = "#212b3c",
   band = "#1f2838",
   selection = "#2a3a52",
-  search = "#4a4630",
   add_bg = "#24382e",
   delete_bg = "#3a2530",
   backdrop = "#0e131c",
@@ -85,6 +84,7 @@ local same = {
   line = "rule",
   diff_add = "add_bg",
   diff_delete = "delete_bg",
+  search = "selection",
   warn = "number",
   git_add = "leaf",
   git_change = "number",
@@ -184,7 +184,14 @@ check(
     return vim.deep_equal(hl(g), hl("Comment"))
   end)
 )
-check("search matches keep the text colour", hl("Search").fg == nil and hex(hl("Search").bg) == p.search)
+check(
+  "search matches are amber on the selection colour, not bold",
+  hex(hl("Search").fg) == p.number and hex(hl("Search").bg) == p.selection and not hl("Search").bold
+)
+check(
+  "the current match is dark on amber, bold",
+  hex(hl("CurSearch").fg) == p.bg_deep and hex(hl("CurSearch").bg) == p.number and hl("CurSearch").bold
+)
 check("keywords are not italic", hl("@keyword").italic == nil)
 check("titles are bold", hl("Title").bold == true)
 
@@ -213,7 +220,7 @@ at_least(3, { "gutter", "muted2", "muted3" }, { "bg", "bg_raised", "bg_deep", "b
 at_least(
   3,
   { "muted" },
-  { "selection", "reference", "rule", "add_bg", "delete_bg", "diff_change", "search" },
+  { "selection", "reference", "rule", "add_bg", "delete_bg", "diff_change" },
   "comments on highlights"
 )
 at_least(
@@ -224,12 +231,9 @@ at_least(
 )
 -- The rule colour is a line, not a background; only buttons put plain text on it.
 at_least(4.5, { "fg", "fg_bright" }, { "rule" }, "text on buttons")
--- Search matches keep their syntax colour on the drawn tint, where keyword (4.16), func (4.47) and
--- error (3.79) fall short of 4.5: the drawing's pick, so the rule for syntax there is 3.
-at_least(4.5, { "fg", "fg_bright" }, { "search" }, "text on search")
-at_least(3, text, { "search" }, "syntax colours on search")
+at_least(4.5, { "number" }, { "search" }, "search matches")
 at_least(4.5, { "fg", "func", "leaf", "type", "number" }, { "diff_text" }, "text on changed text")
-at_least(4.5, { "bg" }, { "number" }, "dark text on the current search")
+at_least(4.5, { "bg_deep" }, { "number" }, "dark text on the current search")
 at_least(
   4.5,
   { "bg_deep" },

@@ -21,8 +21,7 @@ local p = {
   bg_deep = "#141b27", -- top bar, split bands, command line, side bars, input fields
   bg_raised = "#212b3c", -- the popup menu, inline code, folded lines
   band = "#1f2838", -- the current line, gutter included
-  selection = "#2a3a52", -- Visual, the selected row of any list
-  search = "#4a4630", -- search matches (the text keeps its colour)
+  selection = "#2a3a52", -- Visual, the selected row of any list, search matches
   add_bg = "#24382e", -- an added line
   delete_bg = "#3a2530", -- a deleted line
   backdrop = "#0e131c", -- float shadows
@@ -47,7 +46,7 @@ local p = {
   key_bright = "#9be5ee", -- key names on a selected row
   param = "#ebc3b5", -- parameters
   property = "#7fd7bc", -- fields and properties
-  number = "#ffd479", -- numbers, warnings, changed
+  number = "#ffd479", -- numbers, warnings, changed, the text of search matches
   error = "#ff7a85", -- errors, deleted
   constant = "#ffa77f", -- constants, builtins, jump labels, things to look at
 }
@@ -57,6 +56,7 @@ p.cursor_line = p.band
 p.line = p.rule -- separators, dividers
 p.diff_add = p.add_bg
 p.diff_delete = p.delete_bg
+p.search = p.selection
 
 -- Quieter text, mixed on the editor background.
 p.muted2 = mix(p.muted, p.bg, 0.85) -- secondary labels, table rows (4:1)
