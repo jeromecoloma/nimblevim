@@ -204,6 +204,38 @@ t.check(
 t.check("names its folder", t.hex("DiffviewFolderName") == p.func)
 t.check("modified in the number colour", t.hex("DiffviewStatusModified") == p.number)
 
+-- The selected row's band runs on over the panel's separator, right up to the left side, as drawn.
+local edge = require("nimblevim.ui.band_edge")
+local function edge_cell()
+  vim.cmd.redraw()
+  local cell = edge.cell(panel)
+  if not cell then
+    return nil
+  end
+  local hl = vim.wo[cell].winhighlight:match("^Normal:([^,]+)")
+  return { pos = vim.api.nvim_win_get_position(cell), bg = t.hex(hl, "bg") }
+end
+local function cursor_row()
+  return vim.fn.screenpos(panel, vim.api.nvim_win_get_cursor(panel)[1], 1).row - 1
+end
+t.check(
+  "the selected row's band runs over the separator",
+  t.wait(2000, function()
+    local c = edge_cell()
+    return c ~= nil and c.pos[1] == cursor_row() and c.pos[2] == 39 and c.bg == p.selection
+  end),
+  vim.inspect({ edge_cell(), cursor_row() })
+)
+vim.api.nvim_win_set_cursor(panel, { cart + 1, 0 })
+t.check(
+  "and follows it",
+  t.wait(2000, function()
+    local c = edge_cell()
+    return c ~= nil and c.pos[1] == cursor_row() and c.pos[2] == 39
+  end),
+  vim.inspect({ edge_cell(), cursor_row() })
+)
+
 -- The sides.
 local lbar, rbar = t.winbar(left), t.winbar(right)
 t.check(

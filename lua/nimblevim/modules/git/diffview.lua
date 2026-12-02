@@ -376,6 +376,7 @@ local function setup(_, opts)
       panes[tonumber(ev.match)] = nil
     end,
   })
+  require("nimblevim.ui.band_edge").add("DiffviewFiles")
   require("nimblevim.ui.sidebar").watch("diffview", {
     filetype = "DiffviewFiles",
     title = "Diff viewer",
