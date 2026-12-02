@@ -52,16 +52,26 @@ local function pick(wins)
 end
 
 -- Once a file is open the tree has done its job. neo-tree also reports "opened" after a pick that
--- was cancelled or failed, so those are noted. Scheduled: neo-tree is still in the open.
+-- was cancelled or failed, so those are noted. Scheduled: neo-tree is still in the open. A refresh
+-- that started just before (on a git or file event) draws the tree again when its scan ends, which
+-- opens a closed tree again: the close waits for that draw (state._ready), up to a second.
 local nothing_opened = false
 local function close_tree()
   if nothing_opened then
     nothing_opened = false
     return
   end
-  vim.schedule(function()
+  local waited = 0
+  local function close()
+    local ok, state = pcall(require("neo-tree.sources.manager").get_state, "filesystem")
+    if ok and state._ready == false and waited < 1000 then
+      waited = waited + 20
+      vim.defer_fn(close, 20)
+      return
+    end
     require("neo-tree.command").execute({ action = "close" })
-  end)
+  end
+  vim.schedule(close)
 end
 
 local function open_requested(args)
@@ -404,6 +414,7 @@ local function setup(_, opts)
     desc = "Mark the file shown in the editor in the file tree",
     callback = track,
   })
+  require("nimblevim.ui.band_edge").add("neo-tree")
   require("nimblevim.ui.sidebar").watch("tree", {
     filetype = "neo-tree",
     hide_cursor = true,

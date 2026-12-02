@@ -216,10 +216,85 @@ t.check(
   end),
   sidebar.current()
 )
+
+-- The cursor row's band runs on over the separator, the 40th column, right up to the editor, as
+-- drawn. The file shown in the editor keeps its leaf bar and no band while the cursor is elsewhere.
+local edge = require("nimblevim.ui.band_edge")
+local function screen_row(lnum)
+  return vim.fn.screenpos(win, lnum, 1).row - 1
+end
+-- The cell over the separator at row as drawn, or nil. Read from the cell window, not t.cell():
+-- headless, the file's scrollbar float (no track, it shows what is under it) can land on this
+-- column, and t.cell() reads the highest float.
+local function edge_at(row)
+  local cell = edge.cell(win)
+  if not cell or vim.api.nvim_win_get_position(cell)[1] ~= row or vim.api.nvim_win_get_position(cell)[2] ~= 39 then
+    return nil
+  end
+  local hl = vim.wo[cell].winhighlight:match("^Normal:([^,]+)")
+  return { char = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(cell), 0, 1, false)[1], bg = t.hex(hl, "bg") }
+end
+local function edge_on(lnum)
+  local cell = edge_at(screen_row(lnum))
+  return cell ~= nil and vim.trim(cell.char) == "" and cell.bg == p.selection and t.text_cell(win, lnum, 38).bg == p.selection
+end
+vim.api.nvim_set_current_win(win)
+vim.api.nvim_win_set_cursor(win, { readme, 0 })
+t.check(
+  "the band runs over the separator on the cursor row",
+  t.wait(2000, function()
+    vim.cmd.redraw()
+    return edge_on(readme)
+  end),
+  vim.inspect(edge_at(screen_row(readme)))
+)
+local here_row = line_of("alpha.lua")
+t.check("not on other rows", edge_at(screen_row(here_row)) == nil)
+t.check(
+  "the file in the editor keeps its leaf bar and no band",
+  t.text_cell(win, here_row, 0).char == "▎" and t.text_cell(win, here_row, 1).bg == p.bg_deep,
+  vim.inspect(t.text_cell(win, here_row, 1))
+)
+t.keys("k")
+t.check(
+  "it follows the cursor",
+  t.wait(2000, function()
+    vim.cmd.redraw()
+    return edge_on(readme - 1) and edge_at(screen_row(readme)) == nil
+  end),
+  vim.inspect(edge_at(screen_row(readme - 1)))
+)
+vim.api.nvim_set_current_win(vim.fn.bufwinid(file))
+vim.cmd.redraw()
+t.check("and stays with the focus in the editor", edge_on(readme - 1))
+t.check("it is no window to go to", vim.api.nvim_win_get_config(edge.cell(win)).focusable == false)
+vim.cmd.tabnew()
+vim.cmd.redraw()
+t.check(
+  "not in another tab page",
+  t.wait(2000, function()
+    return edge.cell(win) == nil
+  end)
+)
+vim.cmd.tabclose()
+t.check(
+  "back again",
+  t.wait(2000, function()
+    vim.cmd.redraw()
+    return edge_on(readme - 1)
+  end)
+)
+local cell = edge.cell(win)
 t.keys("<leader>e")
 t.wait(3000, function()
   return tree_win() == nil
 end)
+t.check(
+  "it goes with the tree",
+  t.wait(2000, function()
+    return not vim.api.nvim_win_is_valid(cell)
+  end)
+)
 
 -- Enter opens a file in a window picked by its letter (F, J, D... from the left) when more than one
 -- window could take it, and straight away when only one can.
