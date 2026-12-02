@@ -54,7 +54,8 @@ end
 -- Once a file is open the tree has done its job. neo-tree also reports "opened" after a pick that
 -- was cancelled or failed, so those are noted. Scheduled: neo-tree is still in the open. A refresh
 -- that started just before (on a git or file event) draws the tree again when its scan ends, which
--- opens a closed tree again: the close waits for that draw (state._ready), up to a second.
+-- opens a closed tree again: the close waits for that draw (state._ready), up to a second. neo-tree
+-- closes the tree of the tab page shown, so not once another one is.
 local nothing_opened = false
 local function close_tree()
   if nothing_opened then
@@ -62,7 +63,11 @@ local function close_tree()
     return
   end
   local waited = 0
+  local tab = vim.api.nvim_get_current_tabpage()
   local function close()
+    if vim.api.nvim_get_current_tabpage() ~= tab then
+      return
+    end
     local ok, state = pcall(require("neo-tree.sources.manager").get_state, "filesystem")
     if ok and state._ready == false and waited < 1000 then
       waited = waited + 20
