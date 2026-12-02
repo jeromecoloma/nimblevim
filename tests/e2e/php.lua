@@ -72,7 +72,8 @@ end
 
 local function float_text()
   for _, win in ipairs(vim.api.nvim_list_wins()) do
-    if vim.api.nvim_win_get_config(win).relative ~= "" then
+    -- Not a one-cell join on a frame's border (ui/frame.lua).
+    if vim.api.nvim_win_get_config(win).relative ~= "" and vim.api.nvim_win_get_width(win) > 1 then
       return table.concat(lines(vim.api.nvim_win_get_buf(win)), "\n"), win
     end
   end
