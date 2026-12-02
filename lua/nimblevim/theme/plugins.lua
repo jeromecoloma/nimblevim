@@ -326,10 +326,13 @@ function M.by_plugin(p)
     MasonMutedBlockBold = { fg = p.muted, bg = p.bg_deep, bold = true },
   }
 
-  -- Jump on screen: the labels dark on a peach block, the typed pair bright (editor.jump dims the rest).
-  g["leap.nvim"] = {
-    LeapLabel = { fg = p.bg_deep, bg = p.param, bold = true, nocombine = true },
-    LeapMatch = { fg = p.fg_bright, bold = true, nocombine = true },
+  -- Jump on screen: the window's text muted on the editor's background, over any block, what was
+  -- typed bright in each match, the labels dark on a peach block (f and t mark their stops so too).
+  g["flash.nvim"] = {
+    FlashBackdrop = { fg = p.muted, bg = p.bg, nocombine = true },
+    FlashMatch = { fg = p.fg_bright, bold = true, nocombine = true },
+    FlashCurrent = "FlashMatch",
+    FlashLabel = { fg = p.bg_deep, bg = p.param, bold = true, nocombine = true },
   }
 
   -- AI: Copilot's suggestion text, in the comment colour and italic.
