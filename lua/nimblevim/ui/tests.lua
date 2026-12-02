@@ -978,7 +978,11 @@ local function setup()
       vim.api.nvim_win_close(st.win, true)
     end,
   })
-  require("nimblevim.ui.sidebar").watch("tests", { filetype = M.filetype, title = "Tests", keys = KEYROW })
+  -- The key row stays while the output has focus too (o on a row whose output shows), as drawn.
+  require("nimblevim.ui.sidebar").watch(
+    "tests",
+    { filetype = { M.filetype, "neotest-output" }, title = "Tests", keys = KEYROW }
+  )
 end
 
 setup()

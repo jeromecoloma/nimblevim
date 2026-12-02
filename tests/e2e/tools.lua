@@ -1141,6 +1141,23 @@ checks["tools.test"] = function(p)
       return of ~= nil and of.opts.count == "fails" and vim.api.nvim_get_current_win() == side
     end)
   )
+  t.keys("o")
+  t.check(
+    p .. "o again goes into the output, and the Tests key row stays",
+    t.wait(2000, function()
+      local _, out = tests.output_frame()
+      return vim.api.nvim_get_current_win() == out and sidebar.current() == "tests"
+    end),
+    sidebar.current()
+  )
+  vim.api.nvim_set_current_win(side)
+  t.wait(2000, function()
+    return tests.output_frame() == nil
+  end)
+  t.keys("o")
+  t.wait(5000, function()
+    return tests.output_frame() ~= nil
+  end)
   t.keys("k")
   -- Headless, typed keys do not fire CursorMoved.
   vim.api.nvim_exec_autocmds("CursorMoved", { buffer = vim.api.nvim_win_get_buf(side) })
