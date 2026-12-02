@@ -1012,7 +1012,7 @@ checks["tools.test"] = function(p)
     return i ~= nil and vim.fn.strdisplaywidth(s:sub(1, i - 1)) == col, s
   end
   local function blank(row)
-    return vim.trim(screen(row, 96)) == "", screen(row, 96)
+    return vim.trim(screen(row, 95)) == "", screen(row, 95)
   end
   local function left_of(w)
     return vim.api.nvim_win_call(w, function()
@@ -1023,8 +1023,8 @@ checks["tools.test"] = function(p)
   t.keys("<leader>ts")
   local side = tests.win()
   t.check(
-    p .. "space ts opens the test sidebar on the right, 54 wide",
-    side and vim.api.nvim_win_get_width(side) == 54 and vim.fn.win_screenpos(side)[2] == 97,
+    p .. "space ts opens the test sidebar on the right, 55 wide",
+    side and vim.api.nvim_win_get_width(side) == 55 and vim.fn.win_screenpos(side)[2] == 96,
     side and vim.fn.win_screenpos(side)
   )
   if not side then
@@ -1059,18 +1059,18 @@ checks["tools.test"] = function(p)
     vim.inspect(vim.api.nvim_buf_get_lines(0, 0, -1, false))
   )
   t.check(p .. "row 1 is blank", blank(1))
-  t.check(p .. "the title on row 2, its icon 3 cells in", at(2, g("ui.test") .. "Tests", 99))
+  t.check(p .. "the title on row 2, its icon 3 cells in", at(2, g("ui.test") .. "Tests", 98))
   t.check(p .. "the counts at its right, 3 cells from the edge", at(2, "1 passed  1 failed   ", 129))
   t.check(p .. "row 3 is blank", blank(3))
-  t.check(p .. "folders from row 4", at(4, rows[2], 99))
-  t.check(p .. "the file's status at the right", at(6, vim.trim(rows[4]), 103) and at(6, "failed   ", 141))
+  t.check(p .. "folders from row 4", at(4, rows[2], 98))
+  t.check(p .. "the file's status at the right", at(6, vim.trim(rows[4]), 102) and at(6, "failed   ", 141))
   t.check(
     p .. "each test's icon and status",
-    at(7, vim.trim(rows[5]), 107) and at(7, "passed   ", 141) and at(8, "failed   ", 141)
+    at(7, vim.trim(rows[5]), 106) and at(7, "passed   ", 141) and at(8, "failed   ", 141)
   )
-  t.check(p .. "a blank row, then the last run", blank(9) and at(10, g("ui.recent") .. "Last run", 99))
+  t.check(p .. "a blank row, then the last run", blank(9) and at(10, g("ui.recent") .. "Last run", 98))
   t.check(p .. "how many tests and how long", screen(10):match("2 tests in %d+%.%d%ds   $") ~= nil, screen(10))
-  local title = t.cell(2, 101)
+  local title = t.cell(2, 100)
   t.check(
     p .. "the title bold and bright on the deep background",
     title.char == "T" and title.bold and title.fg == t.hex("NimbleListTitle") and title.bg == t.hex("NimbleList", "bg"),
@@ -1102,14 +1102,14 @@ checks["tools.test"] = function(p)
     vim.inspect(last)
   )
   t.check(
-    p .. "drawn 54 wide on its background, the separator beside it in the editor colour",
-    t.cell(2, 96).bg == t.hex("NimbleList", "bg")
+    p .. "drawn 55 wide on its background, the separator beside it in the editor colour",
+    t.cell(2, 95).bg == t.hex("NimbleList", "bg")
       and t.wait(2000, function()
         return vim.wo[left_of(side)].winhighlight:find("WinSeparator:NimbleOpenEdge", 1, true) ~= nil
       end)
       and t.hex("NimbleOpenEdge", "bg") == require("nimblevim.theme.palette").bg,
     vim.inspect({
-      cell = t.cell(2, 96),
+      cell = t.cell(2, 95),
       left = vim.wo[left_of(side)].winhighlight,
       edge = t.hex("NimbleOpenEdge", "bg"),
     })

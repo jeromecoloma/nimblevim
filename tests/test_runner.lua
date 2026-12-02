@@ -257,7 +257,7 @@ vim.wait(200, function()
 end)
 check("the sidebar opens with focus", win and vim.api.nvim_get_current_win() == win)
 left = vim.fn.win_screenpos(win)[2] - 1
-check("54 wide at the right", vim.api.nvim_win_get_width(win) == 54 and left + 54 == vim.o.columns)
+check("55 wide at the right", vim.api.nvim_win_get_width(win) == 55 and left + 55 == vim.o.columns)
 check("the file's window keeps its band", vim.wo[editor].cursorline)
 check(
   "the selected row is the test under the cursor",
@@ -266,7 +266,7 @@ check(
 )
 check("row 0 is the window bar, blank", blank(0))
 check("the title and its icon on row 1, 3 cells in", at(1, g("ui.test") .. " Tests", left + 3))
-check("the counts end 3 cells from the edge", at(1, "1 passed  1 failed   ", left + 33))
+check("the counts end 3 cells from the edge", at(1, "1 passed  1 failed   ", left + 34))
 check("a blank row under it", blank(2))
 check(
   "folders with their arrows and icons",
@@ -274,11 +274,11 @@ check(
 )
 check(
   "the file, its icon and its status",
-  at(5, OPEN .. " " .. PHP .. " CartServiceTest.php", left + 7) and at(5, "failed   ", left + 45)
+  at(5, OPEN .. " " .. PHP .. " CartServiceTest.php", left + 7) and at(5, "failed   ", left + 46)
 )
 check(
   "the tests and theirs",
-  at(6, PASS .. " counts every item in the cart", left + 11) and at(6, "passed   ", left + 45)
+  at(6, PASS .. " counts every item in the cart", left + 11) and at(6, "passed   ", left + 46)
 )
 check("the selected test's bar", at(7, "▎", left) and at(7, FAIL .. " adds up the subtotal", left + 11))
 check("a blank row, then the last run", blank(8) and at(9, g("ui.recent") .. " Last run", left + 3))

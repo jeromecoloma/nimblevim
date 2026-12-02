@@ -10,7 +10,8 @@
 --   tests.toggle()
 local M = {}
 
-M.width = 54
+-- Drawn 55 wide, the separator left of it in the editor colour (ui/separator.lua), as the outline.
+M.width = 55
 M.filetype = "nimbletests"
 -- The output frame as drawn at 150 x 42: 84 x 16, 10 cells from the left, its last row 2 rows
 -- above the screen's last.
