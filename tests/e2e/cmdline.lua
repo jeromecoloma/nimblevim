@@ -170,7 +170,7 @@ t.check(
   end)
 )
 
--- The search row: "/" in the key colour, then the pattern.
+-- The search row: the search icon, muted, then "/" in the key colour and the pattern.
 typing("/tea", {
   {
     name = "the search row shows",
@@ -184,12 +184,21 @@ typing("/tea", {
     run = function()
       local text, b = row_text()
       seen.search, seen.search_col = text, cmdline.key_col(b)
+      for _, m in ipairs(vim.api.nvim_buf_get_extmarks(b, -1, 0, -1, { details = true })) do
+        seen.icon = seen.icon or (m[4].virt_text and m[4].virt_text[1])
+      end
       require("noice.ui.cmdline").on_hide("cmdline_hide", 1)
     end,
   },
 })
-t.check("the search row reads /tea", seen.search:find("^  /tea") ~= nil, seen.search)
-t.check("its slash in the key colour", seen.search_col == 2, seen.search_col)
+local search = require("nimblevim.ui.icons").get("ui.search")
+t.check("the search row reads /tea after the icon's cells", seen.search:find("^    /tea") ~= nil, seen.search)
+t.check(
+  "the search icon in the third cell, muted",
+  seen.icon and seen.icon[1] == "  " .. search.glyph and seen.icon[2] == search.hl and t.hex(search.hl) == "#8c99ae",
+  vim.inspect(seen.icon)
+)
+t.check("its slash in the key colour", seen.search_col == 4, seen.search_col)
 
 -- The message box at the top right: a bold title row over the message.
 local function box(text)

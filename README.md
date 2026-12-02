@@ -462,7 +462,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `git.signs` | on | Change markers, preview, blame | gitsigns |
 | `git.fugitive` | off | Git commands (`:Git`, `:G`) | vim-fugitive |
 | `git.diffview` | off | Diff viewer (`:DiffviewOpen`, `:DiffviewFileHistory`) | diffview-plus.nvim |
-| `ui.statusline` | on | Status line: the mode, a macro being recorded, errors and warnings, branch, changes and position in the top bar; there is no bottom status line | none |
+| `ui.statusline` | on | Status line: the mode, a macro being recorded, branch, changes, errors and warnings and position in the top bar; there is no bottom status line | none |
 | `ui.dashboard` | on | Start screen when Nimble Vim starts with no file: the files last opened in this folder (`1` to `5` open them), the folder's git branch and changes, plugin updates waiting | none |
 | `ui.indent` | on | A guide on the block the cursor is in, `ii` and `ai` | mini.indentscope |
 | `ui.messages` | on | Message popups and history | noice |

@@ -76,7 +76,23 @@ local function change_mark(buf, lnum)
   end
 end
 
--- The gutter, 10 cells: the number right-aligned in 6, a space, the change mark, 2 spaces. The
+-- The icon of the worst problem on a line, from vim.diagnostic's sign extmarks, so the signs
+-- option and a namespace's own config still decide what shows.
+local SIGNS = { DiagnosticSignError = 1, DiagnosticSignWarn = 2, DiagnosticSignInfo = 3, DiagnosticSignHint = 4 }
+local function diagnostic_mark(buf, lnum)
+  local worst
+  local first, last = { lnum - 1, 0 }, { lnum - 1, -1 }
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, first, last, { details = true, type = "sign" })) do
+    local severity = SIGNS[m[4].sign_hl_group]
+    if severity and (not worst or severity < worst) then
+      worst = severity
+    end
+  end
+  return worst and require("nimblevim.ui.icons").diagnostic(worst)
+end
+
+-- The gutter, 10 cells: the problem's icon and a space, the number right-aligned in 4, a space, the
+-- change mark, 2 spaces; a number of five digits or more shows without the icon. The
 -- cursor line shows its own number; in the window with the band (the current one, or the file's
 -- while a sidebar or a float has focus) it is the leaf number on the band. A group with no
 -- background takes the band from CursorLineNr, the base of the cursor line.
@@ -98,8 +114,13 @@ function M.statuscolumn()
     num = wo.relativenumber and rel or lnum
     hl = lnum < vim.api.nvim_win_get_cursor(win)[1] and "LineNrAbove" or "LineNrBelow"
   end
-  local mark, mark_hl = change_mark(vim.api.nvim_win_get_buf(win), lnum)
+  local buf = vim.api.nvim_win_get_buf(win)
+  local mark, mark_hl = change_mark(buf, lnum)
   mark = mark and ("%#" .. mark_hl .. "#" .. mark:gsub("%%", "%%%%") .. "%#" .. hl .. "#") or " "
+  local sign = num < 10000 and diagnostic_mark(buf, lnum)
+  if sign then
+    return ("%%#%s#%s %%#%s#%4d %s  "):format(sign.hl, sign.glyph, hl, num, mark)
+  end
   return ("%%#%s#%6d %s  "):format(hl, num, mark)
 end
 
@@ -185,17 +206,19 @@ function M.setup()
   require("nimblevim.ui.band").setup()
   require("nimblevim.ui.search_count").setup()
 
+  require("nimblevim.ui.diagnostic_line").setup()
+  local icons = require("nimblevim.ui.icons")
   local severity = vim.diagnostic.severity
   vim.diagnostic.config({
-    -- The problem's text after the cursor's line only, four cells after the code (the first is the
-    -- cell past the end of the line).
-    virtual_text = { current_line = true, spacing = 2, prefix = "" },
+    -- The problem on the cursor's line after the code (ui/diagnostic_line.lua).
+    virtual_text = false,
+    nimble_line = true,
     signs = {
       text = {
-        [severity.ERROR] = "E",
-        [severity.WARN] = "W",
-        [severity.INFO] = "I",
-        [severity.HINT] = "H",
+        [severity.ERROR] = icons.diagnostic(severity.ERROR).glyph,
+        [severity.WARN] = icons.diagnostic(severity.WARN).glyph,
+        [severity.INFO] = icons.diagnostic(severity.INFO).glyph,
+        [severity.HINT] = icons.diagnostic(severity.HINT).glyph,
       },
     },
   })

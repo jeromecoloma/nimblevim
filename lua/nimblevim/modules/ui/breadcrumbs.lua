@@ -24,10 +24,30 @@ local function split(win)
   return count > 1
 end
 
--- The path row: folders, file, then the symbols around the cursor, all muted but the last. A
--- window that is not current shows the path only; the file's window beside a sidebar, a list or a
--- float that has focus counts as current. The last crumb is plain text in a window on its own, bright
--- and bold in the current window of a split.
+-- The icon of a crumb (ui/icons.lua): the first folder's, the file's type, a symbol's kind or a
+-- markdown heading's level. Other folders, and symbols of kinds the icon map has no icon for, have
+-- none.
+local function icon(symbol, first, from_path)
+  local icons = require("nimblevim.ui.icons")
+  if from_path then
+    if symbol.name_hl == "DropBarKindDir" then
+      return first and icons.folder() or nil
+    end
+    return icons.file(symbol.data and symbol.data.path or symbol.name)
+  end
+  local kind = (symbol.icon_hl or ""):match("^DropBarIconKind(%w+)$")
+  local level = kind and kind:match("^MarkdownH(%d)$")
+  if level then
+    return icons.get("markdown.heading_" .. level)
+  end
+  local role = kind and icons.kind(kind)
+  return role and (role.name ~= "kind.text" or kind == "Text") and role or nil
+end
+
+-- The path row: folders, file, then the symbols around the cursor, all muted but the last, each
+-- with its icon. A window that is not current shows the path only; the file's window beside a
+-- sidebar, a list or a float that has focus counts as current. The last crumb is plain text in a
+-- window on its own, bright and bold in the current window of a split.
 local function crumbs(sources)
   local path = require("dropbar.sources").path
   return {
@@ -36,7 +56,12 @@ local function crumbs(sources)
       local symbols = {}
       for _, source in ipairs(sources) do
         if current or source == path then
-          vim.list_extend(symbols, source.get_symbols(buf, win, cursor))
+          for _, symbol in ipairs(source.get_symbols(buf, win, cursor)) do
+            local role = icon(symbol, #symbols == 0, source == path)
+            symbol.icon = role and role.glyph .. " " or ""
+            symbol.icon_hl = role and role.hl or nil
+            symbols[#symbols + 1] = symbol
+          end
         end
       end
       local last = not current and "NimbleCrumb" or split(win) and "NimbleCrumbActive" or "NimbleCrumbLast"

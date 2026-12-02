@@ -1,5 +1,5 @@
--- The top bar, drawn as the tab line: the mode, a macro being recorded, the open files, then this
--- file's errors and warnings, the branch, the changes and the cursor position. There is no status
+-- The top bar, drawn as the tab line: the mode, a macro being recorded, the open files, then the
+-- branch, the changes, this file's errors and warnings and the cursor position. There is no status
 -- line at the bottom. ui.statusline owns the mode and everything on the right; editor.buffers owns
 -- the numbered list of files (without it only the current file shows).
 --
@@ -7,6 +7,8 @@
 -- exactly width cells, so every state can be tested without a screen. M.render() reads the editor
 -- into a state and turns the chunks into the 'tabline' string.
 local M = {}
+
+local icons = require("nimblevim.ui.icons")
 
 -- Which parts show; setup() and a module switched on live update it.
 M.show = { status = true, tabs = true }
@@ -93,7 +95,21 @@ local function cut(text, n)
   return out .. "…"
 end
 
--- One tab: number, two spaces, name, and " ●" when it has unsaved changes.
+-- The icon groups are fg only, and a tab's background is not the bar's: an icon on a tab takes a
+-- group of its own, the icon's colour on the tab's background. Made once per scheme.
+local made = {}
+local function on(role, base)
+  local name = role.hl .. "On" .. base
+  if not made[name] then
+    local fg = vim.api.nvim_get_hl(0, { name = role.hl, link = false }).fg
+    local bg = vim.api.nvim_get_hl(0, { name = base, link = false }).bg
+    vim.api.nvim_set_hl(0, name, { fg = fg, bg = bg })
+    made[name] = true
+  end
+  return name
+end
+
+-- One tab: number, two spaces, the file's icon, name, and the unsaved dot when it has unsaved changes.
 local function tab(t, number, name)
   local cur = t.current
   local base = cur and "NimbleBarTabCurrent" or "NimbleBarTab"
@@ -102,10 +118,13 @@ local function tab(t, number, name)
     out[#out + 1] = { tostring(number), cur and "NimbleBarTabNumberCurrent" or base, buf = t.buf }
     out[#out + 1] = { "  ", base, buf = t.buf }
   end
+  local icon = icons.file(t.name)
+  out[#out + 1] = { icon.glyph .. " ", on(icon, base), buf = t.buf }
   out[#out + 1] = { name or t.name, base, buf = t.buf }
   if t.modified then
+    local dot = icons.get("mark.modified")
     out[#out + 1] = { " ", base, buf = t.buf }
-    out[#out + 1] = { "●", cur and "NimbleBarModifiedCurrent" or "NimbleBarModified", buf = t.buf }
+    out[#out + 1] = { dot.glyph, on(dot, base), buf = t.buf }
   end
   out[#out + 1] = pad(PAD, base)
   return out
@@ -118,22 +137,8 @@ end
 -- The right group's items in screen order, each a list of chunks.
 local function right_items(s)
   local items = {}
-  if (s.errors or 0) > 0 or (s.warnings or 0) > 0 then
-    local d = {}
-    if (s.errors or 0) > 0 then
-      d[#d + 1] = { plural(s.errors, "error"), "NimbleBarError" }
-    end
-    if (s.warnings or 0) > 0 then
-      if #d > 0 then
-        d[#d + 1] = pad(2)
-      end
-      d[#d + 1] = { plural(s.warnings, "warning"), "NimbleBarWarn" }
-    end
-    items[#items + 1] = { id = "diagnostics", chunks = d }
-  end
   if s.branch and s.branch ~= "" then
-    local icon = require("nimblevim.ui.icons").chunk("git.branch")
-    items[#items + 1] = { id = "branch", chunks = { icon, { s.branch, "NimbleBarBranch" } } }
+    items[#items + 1] = { id = "branch", chunks = { icons.chunk("git.branch"), { s.branch, "NimbleBarBranch" } } }
   end
   local c = s.changes
   if c then
@@ -153,6 +158,19 @@ local function right_items(s)
     if #d > 0 then
       items[#items + 1] = { id = "changes", chunks = d }
     end
+  end
+  local d = {}
+  for _, part in ipairs({ { s.errors, "error", "NimbleBarError" }, { s.warnings, "warning", "NimbleBarWarn" } }) do
+    if (part[1] or 0) > 0 then
+      if #d > 0 then
+        d[#d + 1] = pad(2)
+      end
+      d[#d + 1] = icons.chunk(icons.diagnostic(part[2]))
+      d[#d + 1] = { tostring(part[1]), part[3] }
+    end
+  end
+  if #d > 0 then
+    items[#items + 1] = { id = "diagnostics", chunks = d }
   end
   if s.position and s.position ~= "" then
     items[#items + 1] = { id = "position", chunks = { { s.position, "NimbleBarPos" } } }
@@ -202,7 +220,7 @@ end
 -- state: {
 --   mode = "n", recording = "q",              -- nil when ui.statusline is off
 --   tabs = { { name, current, modified, buf }, ... }, numbered = true,
---   errors = 2, warnings = 1, branch = "main", changes = { added, changed, removed },
+--   branch = "main", changes = { added, changed, removed }, errors = 2, warnings = 1,
 --   position = "26:9" (or "4 lines"),
 -- }
 -- Returns chunks { text, group, buf = number? } that fill exactly width cells.
@@ -217,6 +235,7 @@ function M.layout(s, cols)
       left,
       {
         pad(PAD, "NimbleBarRecording"),
+        icons.chunk("mark.recording"),
         { "recording @" .. s.recording, "NimbleBarRecording" },
         pad(PAD, "NimbleBarRecording"),
       }
@@ -247,9 +266,9 @@ function M.layout(s, cols)
     return right_group(items, dropped)
   end
 
-  -- Every tab, dropping right items in order while that is what it takes; else keep the right
-  -- group whole and fold the tabs that do not fit into "+N", dropping right items only when not even
-  -- the current tab fits.
+  -- Every tab, dropping right items in order while that is what it takes; else fold the tabs that
+  -- do not fit into "+N", keeping the right group whole while two tabs still show and dropping its
+  -- items otherwise, then for the current tab alone.
   local middle, right
   for k = 0, #M.drop_order do
     local r = right_with(k)
@@ -261,11 +280,14 @@ function M.layout(s, cols)
       break
     end
   end
-  if not middle and #tabs > 0 then
+  for _, least in ipairs({ math.min(2, #tabs), 1 }) do
     for k = 0, #M.drop_order do
+      if middle or #tabs == 0 then
+        break
+      end
       local r = right_with(k)
       local i, j = window(tabs, widths, cur, cols - fixed - width(r))
-      if i then
+      if i and j - i + 1 >= least then
         middle, right = {}, r
         for x = i, j do
           append(middle, tab(tabs[x], s.numbered and x or nil))
@@ -273,7 +295,6 @@ function M.layout(s, cols)
         if #tabs - (j - i + 1) > 0 then
           append(middle, more(#tabs - (j - i + 1)))
         end
-        break
       end
     end
   end
@@ -540,6 +561,12 @@ function M.setup()
   vim.api.nvim_create_autocmd("OptionSet", { group = group, pattern = "buflisted", callback = redraw })
   vim.api.nvim_create_autocmd("User", { group = group, pattern = "GitSignsUpdate", callback = redraw })
   vim.api.nvim_create_autocmd("User", { group = group, pattern = "NimbleModuleOn", callback = M.refresh })
+  vim.api.nvim_create_autocmd("ColorScheme", {
+    group = group,
+    callback = function()
+      made = {}
+    end,
+  })
 end
 
 return M
