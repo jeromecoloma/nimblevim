@@ -1,8 +1,12 @@
 # Nimble Vim
 
+A Neovim setup with flat shortcuts and features you switch on and off in a panel.
+
+## What it is
+
 Nimble Vim is a Neovim setup with flat shortcuts: one or two keys after Space or comma, no menus to walk through. Diagnostic text shows beside the cursor's line only, format on save is off, and indent is 2 spaces. Most features are modules that you switch on and off in a panel (`,m`). It is built on plain lazy.nvim, with no LazyVim underneath.
 
-It comes in two folders: this plugin (`nimblevim`) and a starter config (`nimblevim-starter`) that loads it and holds your own settings.
+It comes in two repositories: this plugin (`nimblevim`) and a starter config ([nimblevim-starter](https://github.com/jeromecoloma/nimblevim-starter)) that loads it and holds your own settings. You clone the starter; lazy.nvim installs the plugin.
 
 ## Requirements
 
@@ -51,8 +55,6 @@ Health (`,m` then `5`, or `:checkhealth nimblevim`) lists what is missing for th
 
 Nimble Vim runs beside your normal Neovim config. It uses its own folders: `~/.config/nimble` for the config, `~/.local/share/nimble` for plugins and tools. Nothing in `~/.config/nvim` changes.
 
-Replace `<your-git-host>` below with the address you got the two repositories from.
-
 ### 1. Install the programs
 
 Leave out any program in the second table under [Requirements](#requirements) whose language you do not use.
@@ -83,27 +85,25 @@ The last line should print `NVIM v0.11.6`.
 
 Install a Nerd Font too. Download one from [nerdfonts.com](https://www.nerdfonts.com/font-downloads), for example JetBrainsMono, unpack it into `~/.local/share/fonts`, run `fc-cache -f`, and pick it in your terminal's font settings.
 
-### 2. Clone both repositories side by side
-
-    mkdir -p ~/src && cd ~/src
-    git clone <your-git-host>/nimblevim.git
-    git clone <your-git-host>/nimblevim-starter.git
-
-### 3. Link the starter as the `nimble` config
+### 2. Clone the starter as the `nimble` config
 
     mkdir -p ~/.config
-    ln -s ~/src/nimblevim-starter ~/.config/nimble
+    git clone https://github.com/jeromecoloma/nimblevim-starter.git ~/.config/nimble
 
-### 4. Start it
+The starter holds your settings. To keep them in a repository of your own, fork the starter and clone your fork instead (see "Make it your own" in the starter's README).
 
-    ~/src/nimblevim/bin/nv
+### 3. Start it
 
-The first start downloads everything (see [First start](#first-start)). `:q` quits.
+    NVIM_APPNAME=nimble nvim
 
-`bin/nv` starts Neovim with the `nimble` config and points it at this checkout. It takes the same arguments as `nvim`, for example `bin/nv README.md`. To type `nv` from anywhere, link it into `~/.local/bin`:
+The first start downloads Nimble Vim and its plugins (see [First start](#first-start)). `:q` quits.
+
+### 4. Add the `nv` command
+
+Nimble Vim comes with `bin/nv`, which starts Neovim with the `nimble` config and lets the panel restart Nimble Vim. It takes the same arguments as `nvim`, for example `nv README.md`. Link it into `~/.local/bin`:
 
     mkdir -p ~/.local/bin
-    ln -s ~/src/nimblevim/bin/nv ~/.local/bin/nv
+    ln -s ~/.local/share/nimble/lazy/nimblevim/bin/nv ~/.local/bin/nv
 
 Then log out and back in, and type `nv`. Debian and Ubuntu put `~/.local/bin` on your PATH when you log in, once the folder exists; a new terminal window is not enough. If `nv` is still not found (macOS does not do this), or to skip logging out, add `export PATH="$HOME/.local/bin:$PATH"` to your shell's startup file (`~/.bashrc` for bash, `~/.zshrc` for zsh) and open a new terminal.
 
@@ -116,18 +116,17 @@ To start Nimble Vim as plain `nvim`, from `~/.config/nvim`:
        mv ~/.config/nvim ~/.config/nvim.bak
        mv ~/.local/share/nvim ~/.local/share/nvim.bak
 
-2. Link the starter there, and tell your shell where the nimblevim checkout is (`~/.zshrc` instead of `~/.bashrc` for zsh):
+2. Link the starter there:
 
-       ln -s ~/src/nimblevim-starter ~/.config/nvim
-       echo 'export NIMBLEVIM_DEV=~/src/nimblevim' >> ~/.bashrc
+       ln -s ~/.config/nimble ~/.config/nvim
 
-3. Open a new terminal and run `nvim`.
+3. Run `nvim`.
 
-Plugins and tools then go to `~/.local/share/nvim`, so the first start downloads them again. Your modules and settings stay shared with `~/.config/nimble`, as both links point at the same starter.
+Plugins and tools then go to `~/.local/share/nvim`, so the first start downloads them again. Your modules and settings stay shared with `~/.config/nimble`, as both are the same folder.
 
-Started as plain `nvim`, everything works except the panel's restart: `R` cannot restart Nimble Vim and reopen your files, and the footer says "quit and start again" instead. To get `R` back, make `nvim` start it through `bin/nv` (again `~/.zshrc` for zsh), then open a new terminal:
+Started as plain `nvim`, everything works except the panel's restart: `R` cannot restart Nimble Vim and reopen your files, and the footer says "quit and start again" instead. To get `R` back, make `nvim` start it through `bin/nv` (`~/.zshrc` instead of `~/.bashrc` for zsh), then open a new terminal:
 
-    echo "alias nvim='NVIM_APPNAME=nvim ~/src/nimblevim/bin/nv'" >> ~/.bashrc
+    echo "alias nvim='NVIM_APPNAME=nvim ~/.local/share/nvim/lazy/nimblevim/bin/nv'" >> ~/.bashrc
 
 `bin/nv` itself still runs the real `nvim`.
 
@@ -136,12 +135,19 @@ Started as plain `nvim`, everything works except the panel's restart: `R` cannot
 The first start needs the network. In order:
 
 1. The starter clones lazy.nvim, on the commit its `lazy-lock.json` pins.
-2. lazy.nvim opens its window and installs the plugins of the modules that are on (about 50 with the defaults), on the versions in `lazy-lock.json`. Press `q` to close the window when it is done.
+2. lazy.nvim opens its window and installs Nimble Vim and the plugins of the modules that are on (about 50 with the defaults), on the versions in `lazy-lock.json`. Press `q` to close the window when it is done.
 3. The start screen appears. In the background, Mason installs the language servers and formatters of every module that is on (22 with the defaults), and the syntax parsers are built.
 
 On a fast connection the plugins took under a minute and the tools about a minute more, on macOS and on Debian alike. Everything together takes about 1 GB in `~/.local/share/nimble`. Later starts use what is there and need no network.
 
 If you have an Intelephense licence file, the first PHP file you open after Intelephense is installed shows "Your Intelephense licence key has been activated." Press Enter. It does not come back. Intelephense reads the licence from `~/intelephense/licence.txt` or `~/.config/intelephense/global/licence.txt`; to keep it elsewhere, see `lua/user/plugins/init.lua` in the starter.
+
+## Quick start
+
+- `,m` opens the panel: switch modules on and off, change settings, and see in Health what is missing.
+- `,k` lists the keys that work now. The full list is under [Keys](#keys).
+- `Ctrl-p` finds a file, `space g` searches text in files, `space e` opens the file tree.
+- `:help nimblevim` has the reference.
 
 ## The panel
 
@@ -500,6 +506,14 @@ Some modules need others and keep them on: every `lang.*` module needs `editor.l
 
 A module switched on live shows the start screen (`ui.dashboard`) only from the next start. To write a module of your own, see `:help nimblevim-module-format`.
 
+## Configuration
+
+What is yours lives in the starter folder, `~/.config/nimble`:
+
+- `nimble.json`: which modules are on, and your settings. The panel writes it. See [Settings and nimble.json](#settings-and-nimblejson).
+- `lua/user/`: your own options, keys, plugins and presets. See [Your own keys, options, plugins and presets](#your-own-keys-options-plugins-and-presets).
+- `lazy-lock.json`: the versions of Nimble Vim and of every plugin. See [Updating](#updating).
+
 ## Settings and nimble.json
 
 | Setting | Choices | Default | Where it applies |
@@ -556,13 +570,11 @@ Each file has an example in a comment. `:help nimblevim-user` has the details.
 
 ## Updating
 
-The nimblevim checkout holds nothing of yours, so a pull updates it:
-
-    git -C ~/src/nimblevim pull
+lazy.nvim installs Nimble Vim like any other plugin, and the starter's `lazy-lock.json` pins its version, so it updates along with the plugins.
 
 The starter clone holds your changes. Nimble Vim saves your modules and settings in its `nimble.json`, and lazy.nvim writes plugin versions to its `lazy-lock.json`. The first start already changes `lazy-lock.json` when it leaves out a plugin your machine has no use for, such as flutter-tools.nvim without Flutter. Once the starter changes one of these files too, a plain `git pull` stops with "Your local changes to the following files would be overwritten by merge". Commit your changes first, then pull:
 
-    cd ~/src/nimblevim-starter
+    cd ~/.config/nimble
     git add -A
     git commit -m "My Nimble Vim settings"
     git pull --no-rebase
@@ -579,9 +591,9 @@ If the pull reports a conflict in `lazy-lock.json`, take the starter's plugin ve
 
 A conflict in `nimble.json` or in `lua/user/` is between your change and the starter's: edit the file to keep what you want, then run `git commit -am "Merge the starter"`. To keep your changes in a repository of your own, see "Make it your own" in the starter's README.
 
-Then restart Nimble Vim and run `:Lazy restore`, which moves the plugins to the versions in the starter's `lazy-lock.json`.
+Then restart Nimble Vim and run `:Lazy restore`, which moves Nimble Vim and the plugins to the versions in the starter's `lazy-lock.json`.
 
-`:Lazy update` (or `U` in the Health tab) moves the plugins to their newest versions instead, and writes those versions to `lazy-lock.json` in your starter folder. Mason's tools update from `:Mason` (`U` updates all).
+`:Lazy update` (or `U` in the Health tab) moves Nimble Vim and the plugins to their newest versions instead, and writes those versions to `lazy-lock.json` in your starter folder. Mason's tools update from `:Mason` (`U` updates all).
 
 ## Troubleshooting
 
@@ -593,7 +605,7 @@ Then restart Nimble Vim and run `:Lazy restore`, which moves the plugins to the 
 
 **nimble.json is broken.** If it is not valid JSON, Nimble Vim warns, uses every default, and saves nothing until you fix it, so it never overwrites your file. The panel shows the problem in its footer. Fix the file, or delete it to go back to the defaults.
 
-**Restart does not restart.** The panel's `R` needs Nimble Vim started with `bin/nv`. See [Use it as your main config](#use-it-as-your-main-config) for why and how to fix it.
+**Restart does not restart.** The panel's `R` needs Nimble Vim started with `bin/nv`. See [Add the `nv` command](#4-add-the-nv-command), or [Use it as your main config](#use-it-as-your-main-config) for `nvim`.
 
 **Health warns about plugins that have gone quiet.** Health and `:checkhealth nimblevim` warn about a plugin with no upstream commit for a year. The warnings for nvim-cmp's sources, noice.nvim, multicursors.nvim and hydra.nvim end in "kept:" and say why Nimble Vim keeps them; there is nothing for you to do. The Flutter SDK, the Rust tools and a clipboard tool show as missing but optional until you install them.
 
@@ -611,6 +623,16 @@ The e2e tests run in their own folder (`${XDG_CACHE_HOME:-~/.cache}/nimblevim-e2
 
 ## Developing
 
+To work on Nimble Vim, clone both repositories side by side (the e2e tests look for the starter there), link that starter as the config in place of `~/.config/nimble` (move yours out of the way first), and start Nimble Vim with the checkout's own `bin/nv`:
+
+    mkdir -p ~/src && cd ~/src
+    git clone https://github.com/jeromecoloma/nimblevim.git
+    git clone https://github.com/jeromecoloma/nimblevim-starter.git
+    ln -s ~/src/nimblevim-starter ~/.config/nimble
+    ~/src/nimblevim/bin/nv
+
+Started from a checkout, `bin/nv` sets `NIMBLEVIM_DEV` to it, and the starter loads Nimble Vim from there instead of from the copy lazy.nvim installed. lazy.nvim leaves the checkout alone on `:Lazy update`, and keeps Nimble Vim's pin in `lazy-lock.json` as it was.
+
 - `lua/nimblevim/init.lua`: `setup()`, the commands, and loading `lua/user/`.
 - `lua/nimblevim/config/`: editor options, the core settings, autocmds.
 - `lua/nimblevim/keys/`: the key registry (declare, apply, clash check) and the core keys no module owns.
@@ -621,3 +643,18 @@ The e2e tests run in their own folder (`${XDG_CACHE_HOME:-~/.cache}/nimblevim-e2
 - `lua/nimblevim/theme/`: `palette.lua` (colours by role), `nimble.lua` (the scheme's groups), `plugins.lua` (each plugin's groups), `tokyonight.lua`, `leaf.lua` (the start screen's text-art leaf). `colors/nimble.lua` loads them.
 - `doc/nimblevim.txt`: the help file. `tests/docs.lua` checks that this README and the help file name the same commands, modules and keys as the code (add a key to a module and `make test` fails until the key table here lists it), and that `tests/linux/Dockerfile` installs exactly the Debian packages and the Neovim version the install steps name.
 - Language modules add their servers, formatters and parsers to the plugins `editor.lsp`, `editor.format` and `editor.syntax` own, through lazy.nvim's spec merging, so a language switched on live reaches them without a restart.
+
+## Contributing
+
+Issues and pull requests are welcome: open them at [https://github.com/jeromecoloma/nimblevim/issues](https://github.com/jeromecoloma/nimblevim/issues) and [https://github.com/jeromecoloma/nimblevim/pulls](https://github.com/jeromecoloma/nimblevim/pulls). Changes to the starter config go to [nimblevim-starter](https://github.com/jeromecoloma/nimblevim-starter).
+
+Before you open a pull request, run the tests from your checkout (see [Running the tests](#running-the-tests)):
+
+    make test
+    make test-e2e
+
+`make test` also checks that this README and the help file name the same keys, commands and modules as the code, so a new key needs a row in the key map too.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

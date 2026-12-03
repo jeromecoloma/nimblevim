@@ -30,18 +30,21 @@ It comes in two parts:
   nimblevim-starter  your config folder: starts lazy.nvim, loads the
                      plugin, and holds your own files in lua/user/.
 
-The README in the nimblevim checkout has the install steps, the full key
-map and the list of modules. In Neovim, |:NimbleKeys| and the panel's Keys
-tab (`,k`) list every key.
+The README (https://github.com/jeromecoloma/nimblevim) has the install
+steps, the full key map and the list of modules. In Neovim, |:NimbleKeys|
+and the panel's Keys tab (`,k`) list every key.
 
 ==============================================================================
 2. STARTING NIMBLE VIM                                       *nimblevim-start*
 
                                                                 *nimblevim-nv*
-Start Nimble Vim with bin/nv from the nimblevim checkout. It sets
-`NVIM_APPNAME` to "nimble" (unless you set it yourself) and points
-`NIMBLEVIM_DEV` at the checkout, then runs nvim with your arguments. When
-you restart from the panel, nv starts nvim again and reopens your files.
+Start Nimble Vim with bin/nv from the plugin's folder
+(`~/.local/share/nimble/lazy/nimblevim/bin/nv` once lazy.nvim has
+installed it). It sets `NVIM_APPNAME` to "nimble" (unless you set it
+yourself), then runs nvim with your arguments. When you restart from the
+panel, nv starts nvim again and reopens your files. `NVIM_APPNAME=nimble
+nvim` starts Nimble Vim too, and everything works that way except the
+panel's restart.
 
 The config folder is `~/.config/$NVIM_APPNAME`, so by default
 `~/.config/nimble`, with data in `~/.local/share/nimble`. It runs beside
@@ -55,10 +58,11 @@ Neovim cannot see the terminal's font, so |nimblevim-health| only reminds
 you to check it.
 
                                                           *$NIMBLEVIM_DEV*
-The starter loads the plugin from the folder in `$NIMBLEVIM_DEV`. bin/nv
-sets it. If you start nvim yourself, set it to the nimblevim checkout or
-the starter stops with an error. Everything works that way except the
-panel's restart, which needs bin/nv.
+lazy.nvim installs the plugin from GitHub, on the commit the starter's
+lazy-lock.json pins, and updates it with the other plugins. With
+`$NIMBLEVIM_DEV` set to a nimblevim checkout, the starter loads the plugin
+from that folder instead, to work on Nimble Vim. bin/nv in a checkout sets
+it to that checkout.
 
 ==============================================================================
 3. COMMANDS                                               *nimblevim-commands*
