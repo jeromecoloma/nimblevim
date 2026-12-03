@@ -981,11 +981,17 @@ checks["tools.test"] = function(p)
         local text = table.concat(vim.api.nvim_buf_get_lines(info.bufnr, 0, -1, false), "\n")
         return not vim.api.nvim_win_get_config(out).hide
           and info.height == 10
-          and info.width == 72
+          and info.width == 74
           and top:find("FAILED", 1, true)
           and text:find("Failed asserting that 1 is identical to 2.", 1, true)
           and text:find("Tests:    1 failed, 1 passed", 1, true)
       end),
+      top
+    )
+    local fail = require("nimblevim.ui.icons").get("diagnostic.error")
+    t.check(
+      p .. "Pest's FAILED badge is the fail icon and FAILED, the test two cells on",
+      top and vim.startswith(top, fail.glyph .. " FAILED  Tests\\"),
       top
     )
     local l = f.layout.outer

@@ -20,7 +20,7 @@ M.output_height = 16
 M.output_at = { bottom = 2, left = 10 }
 -- The box's padding around the output: rows above and below, cells left and right.
 M.box_rows = 1
-M.box_cols = 3
+M.box_cols = 2
 
 local list = require("nimblevim.ui.plugin_list")
 local icons = require("nimblevim.ui.icons")
@@ -542,6 +542,20 @@ function M.output_columns()
   return M.output_width - 2 - 2 * (require("nimblevim.ui.frame").pad + M.box_cols)
 end
 
+-- Pest's red "FAILED" badge, its two leading cells and the cell after it, as drawn: the fail icon
+-- and "FAILED" in red, the name two cells on. Colours from the theme, as 24-bit escapes.
+local function fail_icon(data)
+  local role = icons.get("diagnostic.error")
+  local fg = vim.api.nvim_get_hl(0, { name = role.hl, link = false }).fg
+  local red = fg
+      and ("\27[38;2;%d;%d;%dm"):format(bit.rshift(fg, 16), bit.band(bit.rshift(fg, 8), 255), bit.band(fg, 255))
+    or "\27[31m"
+  local mark = red .. role.glyph .. "\27[39m " .. red .. "\27[1mFAILED\27[22;39m  "
+  return (data:gsub("  \27%[[%d;]*41[%d;]*m FAILED \27%[[%d;]*m ", function()
+    return mark
+  end))
+end
+
 local function read(path)
   local file = path and io.open(path, "rb")
   if not file then
@@ -614,6 +628,7 @@ function M.output(id, adapter, name, enter, quiet)
   st.out = { frame = f, win = win, id = id }
 
   chan = vim.api.nvim_open_term(buf, {})
+  data = fail_icon(data)
   vim.api.nvim_chan_send(chan, data:find("\r\n") and data or (data:gsub("\n", "\r\n")))
   vim.bo[buf].filetype = "neotest-output"
   for _, lhs in ipairs({ "q", "<Esc>" }) do
