@@ -27,6 +27,46 @@ local function icon(symbol, first, from_path)
   return role and (role.name ~= "kind.text" or kind == "Text") and role or nil
 end
 
+-- Cells around the crumbs: lined up with the text after the 10-cell gutter, one blank at the end.
+local PADDING = { left = 10, right = 1 }
+local SEPARATOR = " › "
+
+-- A row too long for its window: the first folders give way to one "…" that keeps the first
+-- folder's icon, as few as it takes, so the folders after it keep their whole names (Split).
+-- dropbar shortens what is still too long.
+local function fold_folders(symbols, folders, win)
+  local room = vim.api.nvim_win_get_width(win) - PADDING.left - PADDING.right
+  local sep = vim.fn.strdisplaywidth(SEPARATOR)
+  local widths, total = {}, 0
+  for i, symbol in ipairs(symbols) do
+    widths[i] = vim.fn.strdisplaywidth(symbol.icon .. symbol.name)
+    total = total + widths[i] + (i > 1 and sep or 0)
+  end
+  if total <= room or folders == 0 then
+    return symbols
+  end
+  local first = symbols[1]
+  local more = first.icon .. "…"
+  local gone = 0
+  for k = 1, folders do
+    gone = gone + widths[k] + (k > 1 and sep or 0)
+    if total - gone + vim.fn.strdisplaywidth(more) <= room or k == folders then
+      local out = {
+        require("dropbar.bar").dropbar_symbol_t:new({
+          icon = first.icon,
+          icon_hl = first.icon_hl,
+          name = "…",
+          on_click = false,
+        }),
+      }
+      for i = k + 1, #symbols do
+        out[#out + 1] = symbols[i]
+      end
+      return out
+    end
+  end
+end
+
 -- The path row: folders, file, then the symbols around the cursor, all muted but the last, each
 -- with its icon. A window that is not current shows the path only; the file's window beside a
 -- sidebar, a list or a float that has focus counts as current. The last crumb is plain text in
@@ -37,16 +77,22 @@ local function crumbs(sources)
     get_symbols = function(buf, win, cursor)
       local current = win == require("nimblevim.ui.band").file_win()
       local symbols = {}
+      local folders = 0
       for _, source in ipairs(sources) do
         if current or source == path then
           for _, symbol in ipairs(source.get_symbols(buf, win, cursor)) do
-            local role = icon(symbol, #symbols == 0, source == path)
+            local from_path = source == path
+            if from_path and symbol.name_hl == "DropBarKindDir" and folders == #symbols then
+              folders = folders + 1
+            end
+            local role = icon(symbol, #symbols == 0, from_path)
             symbol.icon = role and role.glyph .. " " or ""
             symbol.icon_hl = role and role.hl or nil
             symbols[#symbols + 1] = symbol
           end
         end
       end
+      symbols = fold_folders(symbols, folders, win)
       for i, symbol in ipairs(symbols) do
         symbol.name_hl = i == #symbols and "NimbleCrumbLast" or "NimbleCrumb"
       end
@@ -72,7 +118,7 @@ return {
           local default = configs.opts.bar.enable
           local sources = configs.opts.bar.sources
           return {
-            icons = { enable = false, ui = { bar = { separator = " › ", extends = "…" } } },
+            icons = { enable = false, ui = { bar = { separator = SEPARATOR, extends = "…" } } },
             bar = {
               enable = function(buf, win, info)
                 buf = (buf == nil or buf == 0) and vim.api.nvim_get_current_buf() or buf
@@ -84,8 +130,7 @@ return {
                 end
                 return default(buf, win, info)
               end,
-              -- Lined up with the text after the 10-cell gutter.
-              padding = { left = 10, right = 3 },
+              padding = PADDING,
               sources = function(buf, win)
                 return { crumbs(sources(buf, win)) }
               end,
