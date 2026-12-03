@@ -15,6 +15,48 @@ return {
     expr = true,
     desc = "Duplicate the selection",
   },
+  { "x", "<", "<gv", desc = "Indent left, keeping the selection" },
+  { "x", ">", ">gv", desc = "Indent right, keeping the selection" },
+  -- Visual P puts without changing the register, so p pastes the same text again.
+  { "x", "p", "P", desc = "Paste over the selection, keeping what was copied" },
+  {
+    "n",
+    "j",
+    function()
+      return vim.v.count == 0 and "gj" or "j"
+    end,
+    expr = true,
+    desc = "Down a screen line on wrapped text; with a count, real lines",
+  },
+  {
+    "n",
+    "k",
+    function()
+      return vim.v.count == 0 and "gk" or "k"
+    end,
+    expr = true,
+    desc = "Up a screen line on wrapped text; with a count, real lines",
+  },
+  { "n", "q:", "<cmd>q<cr>", desc = "Quit, like :q (not the command-line window)" },
+  -- <C-g>U keeps the step inside the change, so . and u treat the insert as one.
+  { "i", "<C-l>", "<C-g>U<Right>", desc = "Step over the next character" },
+  {
+    "n",
+    "<C-j>",
+    -- Not I<CR><Esc>: that leaves the indent behind on the line above.
+    function()
+      local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+      local count = vim.v.count1
+      local ok, err = pcall(vim.api.nvim_buf_set_lines, 0, row - 1, row - 1, true, vim.fn["repeat"]({ "" }, count))
+      if not ok then
+        return vim.notify(err, vim.log.levels.WARN)
+      end
+      vim.api.nvim_win_set_cursor(0, { row + count, col })
+    end,
+    desc = "Push the line's text down, leaving an empty line above",
+  },
+  -- Backspace before the text takes a whole indent step (softtabstop), or joins at no indent.
+  { "n", "<C-k>", "I<C-h><Esc>", desc = "Pull the line's text back an indent step, or onto the line above" },
   { "n", ",,a", "ggVG", desc = "Select all" },
   { "n", ",,y", "<cmd>%yank<cr>", desc = "Copy the whole file" },
   {

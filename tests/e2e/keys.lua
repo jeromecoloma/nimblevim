@@ -74,6 +74,45 @@ t.keys("H")
 t.check("H toggles search highlight", vim.o.hlsearch ~= hl)
 t.keys("H")
 
+-- The keys from the old config, with the plugins that map Insert keys (completion, pairs) loaded.
+sample("indent.lua", { "local a = 1", "local b = 2" })
+t.keys("Vj>>")
+t.check("visual > keeps the selection, so > again indents more", same({ "    local a = 1", "    local b = 2" }))
+t.keys("<<Esc>")
+t.check("visual < keeps it too", same({ "  local a = 1", "  local b = 2" }))
+
+sample("paste.txt", { "keep one two" })
+t.keys("yiwwviwpwviwp")
+t.check("visual p keeps what was copied", same({ "keep keep keep" }))
+
+sample("wrap.txt", { string.rep("word ", 60), "next" })
+vim.wo.wrap = true
+t.keys("j")
+t.check("j on wrapped text stays on the line", row() == 1, row())
+t.keys("1j")
+t.check("1j goes to the next line", row() == 2, row())
+vim.wo.wrap = false
+
+sample("step.lua", { "f(x)" }, 1, 2)
+t.keys("i<C-l>y<Esc>")
+t.check("insert Ctrl-l steps over the next character", same({ "f(xy)" }))
+t.keys("A<C-l>z<Esc>")
+t.check("insert Ctrl-l at the end of the line stays in Insert", same({ "f(xy)z" }))
+
+sample("push.lua", { "if x then", "  call()", "end" }, 2, 2)
+t.keys("<C-j>")
+t.check("Ctrl-j pushes the text down, leaving an empty line", same({ "if x then", "", "  call()", "end" }))
+t.keys("<C-k>")
+t.check("Ctrl-k pulls it back an indent step", same({ "if x then", "", "call()", "end" }))
+t.keys("<C-k>")
+t.check("Ctrl-k at no indent joins it onto the line above", same({ "if x then", "call()", "end" }))
+
+vim.cmd("split")
+local wins = #vim.api.nvim_tabpage_list_wins(0)
+t.keys("q:")
+t.check("q: closes the window", #vim.api.nvim_tabpage_list_wins(0) == wins - 1, #vim.api.nvim_tabpage_list_wins(0))
+t.check("q: opens no command-line window", vim.fn.getcmdwintype() == "", vim.fn.getcmdwintype())
+
 local diag = sample("diag.txt", { "one", "two", "three" }, 2)
 local ns = vim.api.nvim_create_namespace("nimble.keys")
 vim.diagnostic.set(ns, diag, {
@@ -320,6 +359,50 @@ for n = 3, 8 do
   local name = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":t:r")
   t.check(("<leader>%d shows buffer %d"):format(n, n), name == names[n], name)
 end
+
+-- Ctrl-j and Ctrl-k are Normal keys in files; the finder's prompt and the panel's filter still move
+-- their lists with them.
+sample("lists.txt", { "x" })
+t.keys("<C-p>")
+t.check(
+  "Ctrl-p opens the file finder",
+  t.wait(5000, function()
+    local p = picker()
+    return p and p.prompt_title == "Find files" and p.manager and p.manager:num_results() >= 3
+  end),
+  picker() and picker().prompt_title
+)
+t.keys("<Ignore>")
+local finder, finder_prompt = picker()
+local function selected()
+  return finder:get_selection_row()
+end
+local first = selected()
+-- t.keys ends Insert after each call, so each one starts it again in the prompt.
+t.keys("a<C-j>")
+t.check("Ctrl-j in the finder's prompt moves its selection", selected() ~= first, selected())
+t.check("and types nothing", picker():_get_prompt() == "", picker():_get_prompt())
+t.keys("a<C-k>")
+t.check("Ctrl-k moves it back", selected() == first, selected())
+require("telescope.actions").close(finder_prompt)
+vim.cmd.stopinsert()
+
+t.keys(",m")
+local panel = require("nimblevim.panel")
+t.check("the panel opens", panel.is_open())
+local pwin = panel.info().win
+local function panel_row()
+  return vim.api.nvim_win_get_cursor(pwin)[1]
+end
+local top = panel_row()
+t.keys("/<C-j><C-j><CR>")
+local down = panel_row()
+t.check("Ctrl-j in the panel's filter moves down the list", down > top, top .. " -> " .. down)
+t.keys("/<C-k><CR>")
+t.check("Ctrl-k moves back up", panel_row() < down and panel_row() > top, panel_row())
+t.keys("j")
+t.check("j in the panel moves a row, not through the global j", panel_row() == down, panel_row())
+panel.close()
 
 -- At run time, with every plugin loaded: no plugin has replaced a Nimble key or mapped a longer key
 -- that starts with one, which would make it wait.
