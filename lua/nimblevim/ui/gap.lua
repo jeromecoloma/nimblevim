@@ -6,11 +6,39 @@
 -- commands use up the filler before a text line: Ctrl-e first takes the blank row away and leaves
 -- the top line where it was. sync() reads that as a scroll down and moves the top line on by one,
 -- so Ctrl-e, the mouse wheel and Ctrl-d scroll by their full count and the row comes back.
+--
+-- The keys that page or put the cursor line at a place in the window (Ctrl-f, Ctrl-b, Ctrl-d,
+-- Ctrl-u, Ctrl-e, Ctrl-y, zt, zz) also count the row as one of the window's lines, so a page went
+-- one line further than in a window of as many lines with no row. Their view is taken instead from
+-- a hidden window of the same text size with no row, after the same keys from the same view.
 local M = {}
 
 local group = vim.api.nvim_create_augroup("nimblevim.gap", { clear = true })
 local state = {} -- win -> { ns, buf, id, top, line, up }
 local spare = {} -- namespaces of closed windows, used again
+local pending -- { win, buf, keys, view }: a key of PAGING pressed, and the view before it
+local replaying = false -- keys this module gives Neovim itself, not pressed
+
+-- Keys as keytrans() writes them, and what they are after a "z".
+local PAGING = {}
+for _, key in ipairs({
+  "<C-F>",
+  "<C-B>",
+  "<PageDown>",
+  "<PageUp>",
+  "<kPageDown>",
+  "<kPageUp>",
+  "<S-Down>",
+  "<S-Up>",
+  "<C-D>",
+  "<C-U>",
+  "<C-E>",
+  "<C-Y>",
+}) do
+  PAGING[key] = key
+end
+local AFTER_Z = { t = "zt", ["<CR>"] = "z<CR>", z = "zz", ["."] = "z." }
+local MODES = { n = true, v = true, V = true, ["\22"] = true }
 
 -- Windows that get the row: file windows with a window bar, tall enough to give one up.
 function M.wanted(win)
@@ -74,6 +102,130 @@ local function place(s, buf, top)
   })
 end
 
+-- Sets the window's view (in the current window). Near the end of the file Neovim takes a top line
+-- set this way back to keep 'scrolloff' lines above the cursor, which it does not after a scroll:
+-- there the top line is reached with Ctrl-e.
+local function restore(view)
+  vim.fn.winrestview(view)
+  vim.fn.winline()
+  for _ = 1, vim.api.nvim_win_get_height(0) do
+    local now = vim.fn.winsaveview()
+    if now.topline >= view.topline then
+      break
+    end
+    vim.cmd.normal({ vim.keycode("<C-e>"), bang = true })
+  end
+  return vim.fn.winsaveview()
+end
+
+-- The closed folds of win within rows rows of line, as { first, last } lines.
+local function closed(win, line, rows, out)
+  vim.api.nvim_win_call(win, function()
+    local last = vim.api.nvim_buf_line_count(0)
+    local l, n = line, 0
+    while l <= last and n < rows do
+      local e = vim.fn.foldclosedend(l)
+      if e > 0 then
+        out[vim.fn.foldclosed(l)] = e
+        l = e
+      end
+      l, n = l + 1, n + 1
+    end
+    l, n = line - 1, 0
+    while l >= 1 and n < rows do
+      local b = vim.fn.foldclosed(l)
+      if b > 0 then
+        out[b] = vim.fn.foldclosedend(l)
+        l = b
+      end
+      l, n = l - 1, n + 1
+    end
+  end)
+  return out
+end
+
+local COPY = {
+  "wrap",
+  "linebreak",
+  "breakindent",
+  "breakindentopt",
+  "showbreak",
+  "smoothscroll",
+  "scrolloff",
+  "sidescrolloff",
+  "list",
+  "listchars",
+  "conceallevel",
+  "concealcursor",
+  "virtualedit",
+  "foldenable",
+  "foldminlines",
+}
+
+-- The view keys (with count) give from view in a window like win with no row: as many lines of
+-- text, as wide, with the same folds closed. nil when it could not be had.
+local function plain(win, buf, view, keys, count)
+  local info = vim.fn.getwininfo(win)[1]
+  local height, width = info.height - 1, info.width - info.textoff
+  if height < 1 or width < 1 then
+    return nil
+  end
+  local folds = {}
+  if vim.wo[win].foldenable then
+    local reach = (math.max(count, 1) + 2) * (height + 1)
+    closed(win, view.topline, reach, folds)
+    if count > 0 and keys:sub(1, 1) == "z" then
+      closed(win, count, reach, folds)
+    end
+  end
+  -- Neovim sets 'scroll' to half the window's height; unless it was set, half of the plain one's.
+  local scroll = vim.wo[win].scroll
+  local ei = vim.o.eventignore
+  vim.o.eventignore = "all"
+  replaying = true
+  local ok, result = pcall(function()
+    local shadow = vim.api.nvim_open_win(buf, false, {
+      relative = "editor",
+      row = 0,
+      col = 0,
+      width = width,
+      height = height,
+      hide = true,
+      focusable = false,
+      border = "none",
+      noautocmd = true,
+    })
+    local ok, out = pcall(function()
+      local wo = vim.wo[shadow]
+      wo.number, wo.relativenumber, wo.signcolumn, wo.foldcolumn = false, false, "no", "0"
+      wo.statuscolumn, wo.winbar = "", ""
+      for _, name in ipairs(COPY) do
+        wo[name] = vim.wo[win][name]
+      end
+      if scroll ~= math.floor(info.height / 2) then
+        wo.scroll = scroll
+      end
+      return vim.api.nvim_win_call(shadow, function()
+        vim.wo.foldmethod, vim.wo.foldlevel = "manual", 0
+        vim.cmd("silent! normal! zE")
+        for first, last in pairs(folds) do
+          vim.cmd(("silent! %d,%dfold"):format(first, last))
+        end
+        restore(view)
+        vim.cmd.normal({ (count > 0 and count or "") .. vim.keycode(keys), bang = true })
+        vim.fn.winline()
+        return vim.fn.winsaveview()
+      end)
+    end)
+    vim.api.nvim_win_close(shadow, true)
+    assert(ok, out)
+    return out
+  end)
+  replaying = false
+  vim.o.eventignore = ei
+  return ok and result or nil
+end
+
 -- Puts the row above the window's top line and shows it. scrolled: the window's text scrolled
 -- and nothing else changed (no new size), so a row that went is read as a line scrolled.
 function M.sync(win, scrolled)
@@ -110,11 +262,13 @@ function M.sync(win, scrolled)
     -- lines under the row (further, Neovim pulls the view back at the next redraw).
     if top < last - math.max(so - 1, 0) then
       place(s, buf, top + 1)
+      replaying = true
       local ok, now = pcall(vim.api.nvim_win_call, win, function()
         vim.cmd.normal({ vim.keycode("<C-e>"), bang = true })
         vim.fn.winline()
         return vim.fn.winsaveview()
       end)
+      replaying = false
       if ok and now.topline == top + 1 and now.topfill > 0 then
         return
       end
@@ -157,11 +311,44 @@ function M.sync(win, scrolled)
   end
 end
 
+-- After a key of PAGING: the view a window with no row gets from the same keys, with the row above
+-- it. false when the key was not for win or the view could not be had.
+local function replay(win)
+  local p = pending
+  pending = nil
+  local s = state[win]
+  if not (p and s and p.win == win and p.buf == vim.api.nvim_win_get_buf(win) and M.wanted(win)) then
+    return false
+  end
+  local before = vim.deepcopy(p.view)
+  if marked(s, p.buf) == before.topline then
+    before.topfill = math.max(before.topfill - 1, 0)
+  end
+  local view = plain(win, p.buf, before, p.keys, vim.v.count)
+  -- No row shows above a closed fold: that view is left to sync().
+  if not view or vim.api.nvim_win_call(win, function()
+    return vim.fn.foldclosed(view.topline)
+  end) ~= -1 then
+    return false
+  end
+  place(s, p.buf, view.topline)
+  view.topfill = view.topfill + 1
+  replaying = true
+  local ok, now = pcall(vim.api.nvim_win_call, win, function()
+    return restore(view)
+  end)
+  replaying = false
+  if not ok or now.topline ~= view.topline or now.topfill == 0 then
+    M.sync(win)
+  end
+  return true
+end
+
 -- WinScrolled's v:event: { [win id] = { topline, topfill, height, width, ... changes }, all = ... }.
 function M.scrolled(event)
   for key, change in pairs(event) do
     local win = tonumber(key)
-    if win then
+    if win and not (pending and pending.win == win and replay(win)) then
       M.sync(win, change.height == 0 and change.width == 0)
     end
   end
@@ -184,7 +371,11 @@ function M.setup()
   autocmd({ "CursorMoved", "CursorMovedI" }, {
     group = group,
     callback = function()
-      local s = state[vim.api.nvim_get_current_win()]
+      local win = vim.api.nvim_get_current_win()
+      if pending and pending.win == win then
+        replay(win)
+      end
+      local s = state[win]
       if s then
         local line = vim.api.nvim_win_get_cursor(0)[1]
         s.up = s.line and s.line - line
@@ -222,6 +413,31 @@ function M.setup()
       forget(tonumber(ev.match))
     end,
   })
+  -- A key of PAGING, with the view before it: CursorMoved or WinScrolled, after it, replays it.
+  -- Any other key forgets it (a key that did not move the view or the cursor).
+  local after
+  vim.on_key(function(key)
+    if replaying then
+      return
+    end
+    local k = vim.fn.keytrans(key)
+    local keys = PAGING[k] or (after == "z" and AFTER_Z[k]) or nil
+    after = (not keys) and k or nil
+    pending = nil
+    if not keys or not MODES[vim.api.nvim_get_mode().mode] then
+      return
+    end
+    local win = vim.api.nvim_get_current_win()
+    if state[win] then
+      local p = { win = win, buf = vim.api.nvim_win_get_buf(win), keys = keys, view = vim.fn.winsaveview() }
+      pending = p
+      vim.schedule(function()
+        if pending == p then
+          pending = nil
+        end
+      end)
+    end
+  end, vim.api.nvim_create_namespace("nimblevim.gap.keys"))
   for _, win in ipairs(vim.api.nvim_list_wins()) do
     M.sync(win)
   end
