@@ -131,20 +131,20 @@ for i = 2, #jumps do
 end
 check("j at the bottom scrolls a line at a time", steady and row_ok(), table.concat(jumps, " "))
 
--- Ctrl-e all the way: a line a press until the last line is 'scrolloff' lines under the row, and
--- there it stays (no going back and forth).
+-- Ctrl-e all the way: a line a press until the last line is the top line under the row, as in
+-- Neovim, and there it stays (no going back and forth).
 press("gg")
 local stuck
 for i = 1, 300 do
   v = press("<C-e>")
-  if v.topline ~= math.min(i + 1, 293) or not row_ok(v) then
+  if v.topline ~= math.min(i + 1, 300) or not row_ok(v) then
     stuck = ("press %d: top %d"):format(i, v.topline)
     break
   end
 end
 check("Ctrl-e never gets stuck", stuck == nil, stuck)
 v = press("<C-y>")
-check("and Ctrl-y comes back from the end", v.topline == 292 and row_ok(v), v.topline)
+check("and Ctrl-y comes back from the end", v.topline == 299 and row_ok(v), v.topline)
 
 -- The mouse wheel scrolls three lines.
 press("100Gzz")
@@ -198,3 +198,64 @@ vim.wo.winbar = "path"
 vim.wait(10)
 v = view()
 check("a window bar brings it back", v.topfill == 1)
+
+-- Paging keys land where Neovim lands in a window of as many lines with no row: Neovim counts the
+-- row as one of the window's lines, so a page would go one line further. A plain window of the
+-- same lines under the file's window does the same keys from the same view.
+vim.cmd("silent! only")
+vim.cmd("winsize 150 42")
+vim.wo.winbar = "path"
+local long = {}
+for i = 1, 375 do
+  long[i] = ("line %d"):format(i)
+end
+vim.api.nvim_buf_set_lines(0, 0, -1, false, long)
+local paged = vim.api.nvim_get_current_win()
+vim.cmd("belowright split")
+local plain = vim.api.nvim_get_current_win()
+vim.wo[plain].winbar = ""
+-- A third window below takes the rows left over.
+vim.cmd("belowright split")
+vim.wo.winbar = ""
+
+-- The top line and cursor line after each key, from top line `top` with the cursor on `line`.
+local function walk(win, top, line, keys)
+  vim.api.nvim_set_current_win(win)
+  vim.fn.winrestview({ topline = top, lnum = line, col = 0 })
+  if win == paged then
+    gap.sync(win)
+    seen[win] = nil
+  end
+  local v = view(win)
+  local out = { ("%d/%d"):format(v.topline, v.lnum) }
+  local rows = true
+  for _, key in ipairs(keys) do
+    v = press(key)
+    out[#out + 1] = ("%s %d/%d"):format(key, v.topline, v.lnum)
+    rows = rows and (win ~= paged or v.topfill == 1)
+  end
+  return table.concat(out, ", "), rows
+end
+local function pages(name, top, line, keys)
+  local want = walk(plain, top, line, keys)
+  local got, rows = walk(paged, top, line, keys)
+  check(name, got == want and rows, ("got %s; Neovim %s"):format(got, want))
+end
+
+vim.api.nvim_win_set_height(paged, 16)
+vim.api.nvim_win_set_height(plain, vim.fn.getwininfo(paged)[1].height - 1)
+check("the plain window shows as many lines", vim.fn.getwininfo(plain)[1].height == vim.fn.getwininfo(paged)[1].height - 1)
+pages("Ctrl-f then Ctrl-b comes back where Neovim does", 82, 95, { "<C-f>", "<C-b>" })
+pages("Ctrl-d and Ctrl-u", 82, 95, { "<C-d>", "<C-d>", "<C-u>", "<C-u>" })
+pages("Ctrl-e and Ctrl-y", 82, 95, { "<C-e>", "<C-e>", "3<C-e>", "<C-y>", "3<C-y>" })
+pages("Ctrl-b at the top of the file", 5, 12, { "<C-b>", "<C-b>", "<C-f>" })
+pages("Ctrl-f near the end", 340, 350, { "<C-f>", "<C-f>", "<C-f>", "<C-b>", "<C-y>" })
+local down = {}
+for i = 1, 24 do
+  down[i] = "<C-e>"
+end
+vim.list_extend(down, { "<C-y>", "<C-y>" })
+pages("Ctrl-e to the end and Ctrl-y back", 355, 365, down)
+pages("gg and G", 82, 95, { "G", "gg", "G" })
+pages("zt, zz and zb", 82, 95, { "zt", "zz", "zb", "200Gzz", "zt" })
+pages("a count: 3 Ctrl-f", 82, 95, { "3<C-f>", "3<C-b>" })
