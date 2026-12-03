@@ -117,8 +117,8 @@ local function open_picked(state)
 end
 
 -- a and A: neo-tree's add and add_directory, asked in Nimble's input right under the cursor's
--- row, starting with the folder the new one goes in. That folder's row stands out in the tree
--- while the input is open.
+-- row, starting with the folder the new one goes in. That folder's name stands out in the tree
+-- while the input is open, its row with no band, as drawn.
 local target -- the folder's node while the input is open
 local registered = false
 
@@ -128,18 +128,16 @@ local function target_colours()
   end
   registered = true
   vim.api.nvim_set_hl(0, "NimbleTreeTarget", { link = "Directory", default = true })
-  vim.api.nvim_set_hl(0, "NimbleTreeTargetLine", { link = "CursorLine", default = true })
   vim.api.nvim_set_hl(0, "NimbleTreeCursorName", { link = "NeoTreeFileName", default = true })
   require("nimblevim.theme").add(function(p)
     return {
       NimbleTreeTarget = { fg = p.func, bold = true },
-      NimbleTreeTargetLine = { bg = p.selection },
       NimbleTreeCursorName = { fg = p.fg_bright },
     }
   end)
 end
 
--- The folder's row on the selection, its name bold. Laid again after each render of the tree.
+-- The folder's name bold. Laid again after each render of the tree.
 local function mark_target(d)
   local state = require("neo-tree.sources.manager").get_state("filesystem")
   if not (target and state.tree and state.bufnr == d.buf) then
@@ -150,7 +148,6 @@ local function mark_target(d)
   if not line then
     return
   end
-  d:set(lnum - 1, 0, { end_row = lnum, hl_group = "NimbleTreeTargetLine", hl_eol = true, priority = 10 })
   local name = vim.fs.basename(node.path)
   local col = line:find(name, 1, true)
   if (node.level or 0) > 0 and col then

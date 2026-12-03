@@ -468,15 +468,40 @@ t.check("the field text 2 cells into the field", c.char == "s" and c.bg == t.hex
 c = t.cell(cfg.row + 5, cfg.col + 3)
 t.check("the hint muted", c.char == "E" and c.fg == p.muted, vim.inspect(c))
 t.check("no key row at the bottom", sidebar.current() ~= "input", sidebar.current())
-t.check("the folder is marked", target_marks() == 2, target_marks())
+t.check("the folder is marked", target_marks() == 1, target_marks())
 -- t.cell() does not count the tree's blank virtual rows: read the buffer cell.
 c = t.text_cell(tw, src_row, 7)
 t.check(
-  "its name bold on the selection",
-  c.char == "s" and c.bold and c.fg == p.func and c.bg == p.selection,
+  "its name bold, with no band on its row",
+  c.char == "s" and c.bold and c.fg == p.func and c.bg ~= p.selection and c.bg ~= p.band,
   vim.inspect(c)
 )
 t.check("in place of the cursor row", not vim.wo[tw].cursorline)
+-- The tree's key row stays, faded with the rest behind the input: above the backdrop, in the
+-- colours the backdrop gives what is under it.
+local function blended(fg)
+  local base = t.hex("NimbleBackdrop", "bg")
+  local out = {}
+  for i = 2, 6, 2 do
+    local x, y = tonumber(fg:sub(i, i + 1), 16), tonumber(base:sub(i, i + 1), 16)
+    out[#out + 1] = ("%02x"):format(math.floor((x * 20 + y * 80) / 100))
+  end
+  return "#" .. table.concat(out)
+end
+t.check("the tree's key row stays", sidebar.current() == "tree" and sidebar.text():find("File tree", 1, true) ~= nil)
+t.check(
+  "over the input's backdrop",
+  t.wait(2000, function()
+    return vim.api.nvim_win_get_config(sidebar.win()).zindex > vim.api.nvim_win_get_config(dims[1]).zindex
+  end),
+  vim.api.nvim_win_get_config(sidebar.win()).zindex
+)
+c = t.cell(vim.o.lines - 1, 3)
+t.check(
+  "faded as the backdrop fades",
+  c.char == "F" and c.fg == blended(t.hex("NimbleKeyTitle")) and c.bg == blended(t.hex("NimbleKeyRow", "bg")),
+  vim.inspect({ c, blended(t.hex("NimbleKeyTitle")) })
+)
 -- Typed keys run before the pending startinsert in a test: A stands in for it.
 t.keys("Abeta.lua<CR>")
 t.check(
@@ -500,6 +525,16 @@ t.check(
     return vim.api.nvim_get_current_win() == tree_win() and sidebar.current() == "tree"
   end),
   sidebar.current()
+)
+t.check(
+  "in its own colours, under windows over the editor",
+  t.wait(2000, function()
+    c = t.cell(vim.o.lines - 1, 3)
+    return c.char == "F"
+      and c.fg == t.hex("NimbleKeyTitle")
+      and vim.api.nvim_win_get_config(sidebar.win()).zindex == sidebar.zindex
+  end),
+  vim.inspect(c)
 )
 
 on_row("alpha.lua")

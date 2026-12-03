@@ -11,9 +11,13 @@ local keyrow = require("nimblevim.ui.keyrow")
 
 -- Below windows over the editor (50) and their backdrop (49).
 M.zindex = 45
+-- While a dialog opened from the row's window has focus: above that dialog's backdrop.
+M.faded_zindex = 50
 M.pad = 3
 
 local stack = {} -- { owner, spec }, the last one shown
+local faded = false -- a dialog opened from the row's window has focus: the row shows behind its fade
+local fades = {} -- group -> its faded copy
 local watched = {} -- owner -> spec
 local buf, win
 local ns = vim.api.nvim_create_namespace("nimblevim.sidebar")
@@ -56,6 +60,40 @@ local function close()
   win = nil
 end
 
+-- A copy of a group in the colours a dialog's backdrop (ui/frame.lua) gives it. Neovim blends that
+-- backdrop over the editor's grid only, so a row under it would not show at all: while faded, the
+-- row goes above the backdrop in these colours. under: the group whose colours fill in for unset ones.
+local function fade(name, under)
+  local key = name .. "/" .. under
+  if fades[key] then
+    return fades[key]
+  end
+  local function rgb(n)
+    return n and ("#%06x"):format(n)
+  end
+  local function get(group)
+    return vim.api.nvim_get_hl(0, { name = group, link = false })
+  end
+  local hl, base = get(name), rgb(get("NimbleBackdrop").bg) or rgb(get("Normal").bg) or "#000000"
+  local blend = require("nimblevim.ui.frame").blend
+  local function mix(c)
+    local a, b = tonumber(c:sub(2), 16), tonumber(base:sub(2), 16)
+    local out = 0
+    for shift = 16, 0, -8 do
+      local x, y = bit.band(bit.rshift(a, shift), 255), bit.band(bit.rshift(b, shift), 255)
+      -- As Neovim blends: whole numbers, rounded down.
+      out = out + bit.lshift(math.floor((x * blend + y * (100 - blend)) / 100), shift)
+    end
+    return ("#%06x"):format(out)
+  end
+  local fg = rgb(hl.fg) or rgb(get(under).fg) or rgb(get("Normal").fg) or base
+  local bg = rgb(hl.bg) or rgb(get(under).bg) or base
+  local group = ("NimbleSidebarFaded%d"):format(vim.tbl_count(fades) + 1)
+  vim.api.nvim_set_hl(0, group, { fg = mix(fg), bg = mix(bg), bold = hl.bold, italic = hl.italic })
+  fades[key] = group
+  return group
+end
+
 -- Draws the row of the owner on top, or closes it when nobody is left.
 local function draw()
   local entry = top()
@@ -78,14 +116,20 @@ local function draw()
       noautocmd = true,
     }))
   end
+  -- Faded: over the dialog's backdrop (one below the dialog), clear of the dialog itself. Only a
+  -- watched row: one a dialog shows for itself (ui/input.lua keys_at = "bottom") is its own.
+  local dim = faded and watched[entry.owner] ~= nil
+  vim.api.nvim_win_set_config(win, { zindex = dim and M.faded_zindex or M.zindex })
   local hl = entry.spec.hl or "NimbleKeyRow"
-  vim.wo[win].winhighlight = ("Normal:%s,NormalFloat:%s"):format(hl, hl)
+  local row_hl = dim and fade(hl, hl) or hl
+  vim.wo[win].winhighlight = ("Normal:%s,NormalFloat:%s"):format(row_hl, row_hl)
   vim.wo[win].wrap = false
   local text, hls = keyrow.line(items(entry.spec), vim.o.columns, { pad = entry.spec.pad or M.pad })
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, { text })
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   for _, h in ipairs(hls) do
-    vim.api.nvim_buf_set_extmark(buf, ns, 0, h[1], { end_col = h[2], hl_group = h[3] })
+    local group = dim and fade(h[3], hl) or h[3]
+    vim.api.nvim_buf_set_extmark(buf, ns, 0, h[1], { end_col = h[2], hl_group = group })
   end
 end
 
@@ -153,10 +197,19 @@ function M.cursor(hide, hl)
   end
 end
 
+-- The window whose row shows while win has focus: a dialog opened from a window (ui/input.lua's
+-- w:nimble_over) keeps that window's row, faded behind it with the rest.
+local function row_win(win)
+  local over = vim.w[win].nimble_over
+  return type(over) == "number" and vim.api.nvim_win_is_valid(over) and over or win
+end
+
 -- Shows or hides every watched row for the windows as they are now.
 local function update()
   local cur = vim.api.nvim_get_current_win()
   local hide = false
+  local was = faded
+  faded = row_win(cur) ~= cur and vim.api.nvim_win_get_config(row_win(cur)).relative == ""
   for owner, spec in pairs(watched) do
     hide = hide or (spec.hide_cursor and matches(spec, vim.api.nvim_win_get_buf(cur))) or false
     local active
@@ -165,7 +218,7 @@ local function update()
         return matches(spec, vim.api.nvim_win_get_buf(w))
       end)
     else
-      active = matches(spec, vim.api.nvim_win_get_buf(cur))
+      active = matches(spec, vim.api.nvim_win_get_buf(row_win(cur)))
     end
     local shown = find(owner) ~= nil
     if active and not shown then
@@ -173,6 +226,9 @@ local function update()
     elseif not active and shown then
       M.hide(owner)
     end
+  end
+  if faded ~= was and top() then
+    draw()
   end
   M.cursor(hide)
 end
@@ -209,6 +265,12 @@ vim.api.nvim_create_autocmd({ "WinEnter", "BufWinEnter", "FileType", "WinClosed"
     if next(watched) then
       later()
     end
+  end,
+})
+vim.api.nvim_create_autocmd("ColorScheme", {
+  group = group,
+  callback = function()
+    fades = {}
   end,
 })
 vim.api.nvim_create_autocmd("VimResized", {
