@@ -508,14 +508,38 @@ M.tabline = "%!v:lua.require'nimblevim.ui.bar'.render()"
 -- its table of click areas and crash.
 local active = false
 
+-- The tab page on the screen. To set a buffer or an option in a window of another tab page
+-- (nvim_win_call(), nvim_win_set_buf(), as diffview does), Neovim makes that tab page current for a
+-- moment with no TabEnter, and BufEnter and the rest fire in there. :redrawtabline flushes the
+-- screen, which then puts that tab page's floats on it: closed later from the tab page on screen, a
+-- float stays drawn after it is freed and the next redraw crashes. From there the tab line waits.
+local shown
+local waiting = false
+
+local function on_screen()
+  return not shown or not vim.api.nvim_tabpage_is_valid(shown) or vim.api.nvim_get_current_tabpage() == shown
+end
+
 local function redraw()
-  if active then
+  if not active then
+    return
+  end
+  if on_screen() then
     pcall(vim.cmd.redrawtabline)
+  elseif not waiting then
+    waiting = true
+    vim.schedule(function()
+      waiting = false
+      if on_screen() then
+        pcall(vim.cmd.redrawtabline)
+      end
+    end)
   end
 end
 
 local function start()
   active = true
+  shown = vim.api.nvim_get_current_tabpage()
   vim.o.tabline = M.tabline
   vim.o.showtabline = 2
   redraw()
@@ -537,6 +561,12 @@ function M.setup()
   else
     vim.api.nvim_create_autocmd("UIEnter", { group = group, once = true, callback = start })
   end
+  vim.api.nvim_create_autocmd("TabEnter", {
+    group = group,
+    callback = function()
+      shown = vim.api.nvim_get_current_tabpage()
+    end,
+  })
   vim.api.nvim_create_autocmd({
     "ModeChanged",
     "CursorMoved",
