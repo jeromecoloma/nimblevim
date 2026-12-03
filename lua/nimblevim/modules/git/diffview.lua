@@ -442,6 +442,13 @@ return {
             win_config = { position = "left", width = PANEL_WIDTH },
             always_show_sections = true,
           },
+          -- diffview's own <leader>e (focus the panel) and <leader>b (toggle it) are buffer-local
+          -- in the panel and the sides, and would beat the file tree and the buffers finder there.
+          keymaps = {
+            view = { { "n", "<leader>e", false }, { "n", "<leader>b", false } },
+            file_panel = { { "n", "<leader>e", false }, { "n", "<leader>b", false } },
+            file_history_panel = { { "n", "<leader>e", false }, { "n", "<leader>b", false } },
+          },
         },
         config = setup,
         cmd = {
