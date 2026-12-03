@@ -39,15 +39,21 @@ M.wo = {
   foldcolumn = tostring(M.pad),
   winfixwidth = true,
   winhighlight = M.winhighlight,
-  fillchars = "eob: ,fold: ,foldopen: ,foldclose: ,foldsep: ",
+  fillchars = "eob: ,fold: ,foldopen: ,foldclose: ,foldsep: ,vert: ",
 }
 
-local state = {} -- terminal win -> { header, footer, spec, buf }
+local state = {} -- terminal win -> { header, footer, margin, spec }
 local ns = vim.api.nvim_create_namespace("nimblevim.termside")
 local group = vim.api.nvim_create_augroup("nimblevim.termside", { clear = true })
 
 local function valid(win)
   return win and vim.api.nvim_win_is_valid(win)
+end
+
+local function close(w)
+  if valid(w) then
+    pcall(vim.api.nvim_win_close, w, true)
+  end
 end
 
 -- The width of a terminal window whose panel (window and the separator on its left) is drawn
@@ -57,15 +63,18 @@ function M.width(panel, columns)
   return math.max(1, math.floor(columns * panel / M.columns + 0.5) - 1)
 end
 
--- One of the windows around the terminal: blank, deep, never the one you work in.
-local function aux(win, where, height)
+-- One of the windows around the terminal: blank, deep, never the one you work in. size is the
+-- height of a row above or below, the width of a margin on the right.
+local function aux(win, where, size)
   local buf = vim.api.nvim_create_buf(false, true)
   vim.bo[buf].bufhidden = "wipe"
   vim.bo[buf].filetype = "nimbleside"
+  local right = where == "right"
   local w = vim.api.nvim_open_win(buf, false, {
     split = where,
     win = win,
-    height = height,
+    height = not right and size or nil,
+    width = right and math.max(1, size) or nil,
     style = "minimal",
     focusable = false,
     noautocmd = true,
@@ -119,7 +128,27 @@ local function render(s)
   end
 end
 
-local function heights(s)
+-- The terminal's right margin: the separator on its right (blank, deep) and a window of margin - 1
+-- cells after it. A margin of one cell is the separator alone, before a window 0 cells wide, which
+-- only a moment's 'winminwidth' of 0 allows.
+local function margin_width(w, cells)
+  if cells > 0 then
+    return vim.api.nvim_win_set_width(w, cells)
+  end
+  local min = vim.go.winminwidth
+  vim.go.winminwidth = 0
+  pcall(vim.api.nvim_win_set_width, w, 0)
+  vim.go.winminwidth = min
+end
+
+local function sizes(win, s)
+  -- The rows above and below span the terminal and its margin: their width is the panel's.
+  if s.spec.panel then
+    vim.api.nvim_win_set_width(valid(s.header) and s.header or win, M.width(s.spec.panel))
+  end
+  if valid(s.margin) then
+    margin_width(s.margin, (s.spec.margin or 0) - 1)
+  end
   if valid(s.header) then
     vim.api.nvim_win_set_height(s.header, 2)
   end
@@ -130,8 +159,9 @@ end
 
 -- Gives the terminal window win the sidebar look and the rows around it. spec: { title, icon (a
 -- role of ui/icons.lua or its name), meta (a string, or a function giving one), meta_icon, panel
--- (drawn width at 150 columns, separator included) }. Dressing again updates the title and the
--- width.
+-- (drawn width at 150 columns, separator included), margin (blank cells on the right, inside the
+-- panel, so the program wraps its lines before the screen's edge) }. Dressing again updates the
+-- title and the width.
 function M.dress(win, spec)
   if not valid(win) then
     return
@@ -145,16 +175,20 @@ function M.dress(win, spec)
   for name, value in pairs(M.wo) do
     vim.api.nvim_set_option_value(name, value, { win = win })
   end
-  if spec.panel then
-    vim.api.nvim_win_set_width(win, M.width(spec.panel))
-  end
   if not valid(s.header) then
     s.header = aux(win, "above", 2)
   end
   if not valid(s.footer) then
     s.footer = aux(win, "below", 1)
   end
-  heights(s)
+  -- After the rows, so they run over the margin too.
+  if (spec.margin or 0) > 0 and not valid(s.margin) then
+    s.margin = aux(win, "right", spec.margin - 1)
+  elseif (spec.margin or 0) == 0 and valid(s.margin) then
+    close(s.margin)
+    s.margin = nil
+  end
+  sizes(win, s)
   render(s)
 end
 
@@ -166,12 +200,6 @@ function M.refresh(win)
   end
 end
 
-local function close(w)
-  if valid(w) then
-    pcall(vim.api.nvim_win_close, w, true)
-  end
-end
-
 -- Takes the rows away again (the terminal window stays).
 function M.undress(win)
   local s = state[win]
@@ -179,6 +207,7 @@ function M.undress(win)
   if s then
     close(s.header)
     close(s.footer)
+    close(s.margin)
   end
 end
 
@@ -186,7 +215,11 @@ end
 function M.parts(win)
   local s = state[win]
   if s then
-    return { header = valid(s.header) and s.header or nil, footer = valid(s.footer) and s.footer or nil }
+    return {
+      header = valid(s.header) and s.header or nil,
+      footer = valid(s.footer) and s.footer or nil,
+      margin = valid(s.margin) and s.margin or nil,
+    }
   end
 end
 
@@ -234,7 +267,7 @@ vim.api.nvim_create_autocmd("WinEnter", {
       return close(cur)
     end
     local prev = vim.fn.win_getid(vim.fn.winnr("#"))
-    if prev ~= term then
+    if prev ~= term and vim.w[prev].nimble_side ~= term then
       vim.api.nvim_set_current_win(term)
     elseif state[term] and cur == state[term].header then
       vim.cmd.wincmd("W")
@@ -249,10 +282,7 @@ vim.api.nvim_create_autocmd("VimResized", {
   callback = function()
     for win, s in pairs(state) do
       if valid(win) then
-        if s.spec.panel then
-          vim.api.nvim_win_set_width(win, M.width(s.spec.panel))
-        end
-        heights(s)
+        sizes(win, s)
         render(s)
       end
     end
