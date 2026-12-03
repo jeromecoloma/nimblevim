@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start Nimble Vim from this checkout, beside the default Neovim config.
+# Start Nimble Vim beside the default Neovim config.
 # "Restart" in the panel exits nvim with NIMBLEVIM_RESTART; nv then starts it again, and Nimble Vim
 # reopens the files that were open (NIMBLEVIM_RESUME).
 set -euo pipefail
@@ -16,7 +16,12 @@ done
 root="$(cd "$(dirname "$self")/.." && pwd)"
 
 export NVIM_APPNAME="${NVIM_APPNAME:-nimble}"
-export NIMBLEVIM_DEV="$root"
+# From a nimblevim checkout, the starter loads Nimble Vim from it. The copy lazy.nvim installed is
+# lazy.nvim's to load and update.
+case "$root" in
+  */lazy/nimblevim) ;;
+  *) export NIMBLEVIM_DEV="$root" ;;
+esac
 export NIMBLEVIM_RESTART=75
 
 # nvim runs in the background so that a SIGTERM or SIGHUP sent to nv reaches the trap at once: it
