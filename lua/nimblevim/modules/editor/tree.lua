@@ -409,6 +409,14 @@ local function cursor_name(_, win, buf)
   return false
 end
 
+-- The tree, showing the file in the editor. From a buffer that is no file on disk (the diff
+-- viewer's panel, a terminal) neo-tree would offer to change the folder to its name: it just opens.
+local function toggle()
+  local name = vim.api.nvim_buf_get_name(0)
+  local file = vim.bo.buftype == "" and name ~= "" and vim.uv.fs_stat(name) ~= nil
+  vim.cmd(file and "Neotree reveal toggle" or "Neotree toggle")
+end
+
 local function setup(_, opts)
   require("neo-tree").setup(opts)
   target_colours()
@@ -440,8 +448,8 @@ return {
   group = "Editor",
   default = true,
   keys = {
-    { "n", "<leader>e", "<cmd>Neotree reveal toggle<cr>", desc = "File tree" },
-    { "n", ",e", "<cmd>Neotree reveal toggle<cr>", desc = "File tree" },
+    { "n", "<leader>e", toggle, desc = "File tree" },
+    { "n", ",e", toggle, desc = "File tree" },
   },
   plugins = function()
     return {
