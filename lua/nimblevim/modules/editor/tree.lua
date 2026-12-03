@@ -409,6 +409,36 @@ local function cursor_name(_, win, buf)
   return false
 end
 
+-- A tab page left with only the tree closes, and the editor quits when it was the last one. This
+-- stands in for neo-tree's close_if_last_window, which decides when a window closes but runs its
+-- ":q!" later, in whatever window is current then: when a whole tab page closes (DiffviewClose,
+-- :tabclose) the tree's tab page is gone by then, and the ":q!" quits the editor from another one.
+-- Here the check is made again when the close runs, on the tab page the window closed in.
+local function close_if_last(args)
+  local ok, tab = pcall(vim.api.nvim_win_get_tabpage, tonumber(args.match))
+  if not ok then
+    return
+  end
+  vim.schedule(function()
+    if not vim.api.nvim_tabpage_is_valid(tab) or tab ~= vim.api.nvim_get_current_tabpage() then
+      return
+    end
+    local wins = vim.tbl_filter(function(win)
+      return vim.api.nvim_win_get_config(win).relative == ""
+    end, vim.api.nvim_tabpage_list_wins(tab))
+    local buf = #wins == 1 and vim.api.nvim_win_get_buf(wins[1])
+    if not buf or vim.bo[buf].filetype ~= "neo-tree" or vim.b[buf].neo_tree_position == "current" then
+      return
+    end
+    vim.api.nvim_set_current_win(wins[1])
+    -- With a file left unsaved, Neovim shows it instead of quitting.
+    local closed, err = pcall(vim.cmd, "q!")
+    if not closed then
+      vim.notify(tostring(err):gsub("^Vim%(%a+%):", ""), vim.log.levels.WARN)
+    end
+  end)
+end
+
 -- The tree, showing the file in the editor. From a buffer that is no file on disk (the diff
 -- viewer's panel, a terminal) neo-tree would offer to change the folder to its name: it just opens.
 local function toggle()
@@ -426,6 +456,11 @@ local function setup(_, opts)
     group = vim.api.nvim_create_augroup("nimblevim.tree", { clear = true }),
     desc = "Mark the file shown in the editor in the file tree",
     callback = track,
+  })
+  vim.api.nvim_create_autocmd("WinClosed", {
+    group = "nimblevim.tree",
+    desc = "Close a tab page left with only the file tree",
+    callback = close_if_last,
   })
   require("nimblevim.ui.band_edge").add("neo-tree")
   require("nimblevim.ui.sidebar").watch("tree", {
@@ -463,7 +498,8 @@ return {
         },
         config = setup,
         opts = {
-          close_if_last_window = true,
+          -- close_if_last() does it.
+          close_if_last_window = false,
           event_handlers = {
             { event = "file_open_requested", handler = open_requested },
             { event = "file_opened", handler = close_tree },
