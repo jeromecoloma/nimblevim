@@ -244,18 +244,22 @@ t.check(
 local notes = dir .. "/notes.md"
 vim.fn.writefile({ "Red is #ff0000." }, notes)
 local md = t.edit(notes)
-local md_group
+local md_swatch
 t.wait(3000, function()
-  md_group = vim.iter(vim.api.nvim_buf_get_extmarks(md, -1, 0, -1, { details = true })):find(function(m)
-    return (m[4].hl_group or ""):lower():find("ff0000") ~= nil
+  md_swatch = vim.iter(vim.api.nvim_buf_get_extmarks(md, -1, 0, -1, { details = true })):find(function(m)
+    local chunk = (m[4].virt_text or {})[1]
+    return chunk and type(chunk[2]) == "string" and chunk[2]:lower():find("ff0000") ~= nil
   end)
-  return md_group
+  return md_swatch
 end)
-local md_fg = md_group and vim.api.nvim_get_hl(0, { name = md_group[4].hl_group, link = false }).fg
 t.check(
-  "in Markdown the value sits on its colour, its text the deep background or the bright text",
-  md_fg and vim.tbl_contains({ palette.bg_deep, palette.fg_bright }, ("#%06x"):format(md_fg)),
-  md_group and vim.inspect(md_group)
+  "in Markdown too, a swatch before the value and no background behind it",
+  md_swatch
+    and md_swatch[4].virt_text_pos == "inline"
+    and not vim.iter(vim.api.nvim_buf_get_extmarks(md, -1, 0, -1, { details = true })):any(function(m)
+      return (m[4].hl_group or ""):lower():find("ff0000") ~= nil
+    end),
+  md_swatch and vim.inspect(md_swatch)
 )
 vim.api.nvim_win_set_buf(win, buf)
 

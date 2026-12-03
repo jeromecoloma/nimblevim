@@ -253,6 +253,15 @@ local md = vim.api.nvim_create_buf(true, false)
 vim.api.nvim_set_current_buf(md)
 vim.bo.filetype = "markdown"
 check("spell on for markdown", vim.wo.spell == true)
+check(
+  "common tool names are spelt right, other words still checked",
+  vim.fn.spellbadword("Laravel")[1] == ""
+    and vim.fn.spellbadword("Neovim")[1] == ""
+    and vim.fn.spellbadword("npm")[1] == ""
+    and vim.fn.spellbadword("teapott")[1] == "teapott",
+  vim.inspect(vim.fn.spellbadword("Laravel"))
+)
+check("the user's spell file is left alone", vim.o.spellfile == "", vim.o.spellfile)
 local lua = vim.api.nvim_create_buf(true, false)
 vim.api.nvim_set_current_buf(lua)
 vim.wo.spell = false

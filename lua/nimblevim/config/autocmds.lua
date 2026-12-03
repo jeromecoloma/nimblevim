@@ -2,6 +2,30 @@ local M = {}
 
 M.prose = { "markdown", "text", "gitcommit" }
 M.root_markers = { ".git", "composer.json" }
+-- Tools and names a developer writes in prose, which the English word list marks as misspelt. A
+-- name with capitals is good as written (and in all capitals); a lower-case one in any case.
+M.words = {
+  "Laravel", "Livewire", "Packagist", "PHPUnit", "PHPStan", "Intelephense", "Phpactor",
+  "TypeScript", "npm", "pnpm", "Vite", "Vue", "jQuery", "webpack", "ESLint",
+  "GitLab", "Bitbucket", "Neovim", "Lua", "LuaJIT", "Treesitter", "LSP",
+  "Django", "Kubernetes", "MySQL", "PostgreSQL", "SQLite", "Redis", "Nginx",
+  "macOS", "Homebrew", "tmux", "WezTerm", "Ghostty",
+  "JSON", "YAML", "TOML", "SCSS", "OAuth", "AWS",
+  "Vercel", "Netlify", "Supabase", "Cloudflare",
+  "frontend", "backend", "config", "localhost",
+}
+
+-- Into the session's own word list (as zG does), so nothing is written to the user's spell file.
+local words_added = false
+local function add_words()
+  if words_added then
+    return
+  end
+  words_added = true
+  for _, word in ipairs(M.words) do
+    pcall(vim.cmd, "silent spellgood! " .. word)
+  end
+end
 
 function M.setup()
   local group = vim.api.nvim_create_augroup("nimblevim", { clear = true })
@@ -12,6 +36,7 @@ function M.setup()
     pattern = M.prose,
     desc = "Spell check prose files",
     callback = function()
+      add_words()
       vim.opt_local.spell = true
     end,
   })
