@@ -265,7 +265,11 @@ local function side(_, winid, ctx)
   set("signcolumn", "no")
   set("foldcolumn", "0")
   set("statuscolumn", GUTTER)
-  set("winbar", bar(winid, ctx.symbol))
+  -- The label waits on git (the branch, whether a commit is HEAD), and so on Neovim's event loop.
+  -- diffview runs this hook inside nvim_win_call() on the side, often while another tab page is
+  -- shown: a float closed by a callback during that wait stays on Neovim's screen after it is
+  -- freed, and the next redraw crashes. So the label comes once the call has returned.
+  set("winbar", (" "):rep(10))
   set(
     "winhighlight",
     merge(vim.wo[winid].winhighlight, {
@@ -289,6 +293,9 @@ local function side(_, winid, ctx)
   end
   panes[winid].left = left
   vim.schedule(function()
+    if vim.api.nvim_win_is_valid(winid) then
+      set("winbar", bar(winid, ctx.symbol))
+    end
     paint(winid)
   end)
 end
