@@ -142,5 +142,37 @@ local hb = vim.api.nvim_win_get_buf(side.parts(win).header)
 check("no meta, no right text", #vim.api.nvim_buf_get_extmarks(hb, -1, 0, -1, { type = "virt_text" }) == 0)
 check("no icon, the title alone", vim.api.nvim_buf_get_lines(hb, 1, 2, false)[1] == "AI assistant")
 
+-- A margin on the right: the REPL's program wraps its lines a cell before the screen's edge.
+vim.api.nvim_win_close(win, true)
+vim.cmd.only()
+code = vim.api.nvim_get_current_win()
+win = vim.api.nvim_open_win(buf2, false, { split = "right", win = -1 })
+side.dress(win, { title = "Python REPL", panel = 74, margin = 1 })
+parts = side.parts(win)
+local function widths()
+  return {
+    vim.api.nvim_win_get_width(code),
+    vim.api.nvim_win_get_width(parts.header),
+    vim.api.nvim_win_get_width(win),
+    vim.api.nvim_win_get_width(parts.margin),
+  }
+end
+local want = { cols - side.width(74) - 1, side.width(74), side.width(74) - 1, 0 }
+check("a margin of one cell is the blank separator on the terminal's right", parts.margin ~= nil)
+check("the panel keeps its width, the terminal a cell narrower", vim.deep_equal(widths(), want), vim.inspect(widths()))
+check("the separator is blank", vim.wo[win].fillchars:find("vert: ", 1, true) ~= nil)
+check("the title row runs over the margin", vim.api.nvim_win_get_position(parts.header)[2] == vim.api.nvim_win_get_position(win)[2])
+vim.api.nvim_set_current_win(win)
+vim.cmd.wincmd("w")
+check("Ctrl-w w from the terminal goes round past the margin", vim.api.nvim_get_current_win() == code)
+vim.cmd.wincmd("W")
+check("Ctrl-w W from the file goes back to the terminal", vim.api.nvim_get_current_win() == win)
+vim.api.nvim_set_current_win(code)
+check("the margin is still 0 cells after the focus went round", vim.deep_equal(widths(), want), vim.inspect(widths()))
+vim.api.nvim_exec_autocmds("VimResized", {})
+check("and after a resize", vim.deep_equal(widths(), want), vim.inspect(widths()))
+vim.api.nvim_win_close(win, true)
+check("the margin goes with the terminal", not vim.api.nvim_win_is_valid(parts.margin))
+
 io.stdout:write("PASS termside\n")
 vim.cmd("qa!")

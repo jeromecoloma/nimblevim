@@ -14,19 +14,6 @@ local function config(_, opts)
     mode = "virtualtext",
     virtualtext = { char = require("nimblevim.ui.icons").get("markdown.swatch").glyph, position = "before" },
   }
-  -- In Markdown the value sits on its colour as before, dark text on a light colour and bright on
-  -- a dark one: render-markdown sizes a code block by its text, so a swatch would push a line's
-  -- last cells under the block's edge.
-  local theme = require("nimblevim.theme")
-  opts.filetypes = {
-    "*",
-    markdown = {
-      display = {
-        mode = "background",
-        background = { bright_fg = theme.color("bg_deep"), dark_fg = theme.color("fg_bright") },
-      },
-    },
-  }
   colorizer.setup(opts)
   -- Buffers already open had their FileType, which is when colorizer attaches.
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do

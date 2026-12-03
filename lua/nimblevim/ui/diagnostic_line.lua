@@ -1,11 +1,13 @@
 -- The problem on the cursor's line, after the code: two blank cells, its icon in the status colour,
--- a space, then its text at 0.7 opacity (DiagnosticVirtualText*). The worst problem of the line
--- shows, one per source. vim.diagnostic's own virtual_text with current_line draws the same place
--- but gives the icon the text's colour, so this is a diagnostic handler of its own: switched on by
+-- a space, then its text at 0.7 opacity (DiagnosticVirtualText*), cut short of the scrollbar
+-- column (ui/line_end.lua). The worst problem of the line shows, one per source.
+-- vim.diagnostic's own virtual_text with current_line draws the same place but gives the icon the
+-- text's colour, so this is a diagnostic handler of its own: switched on by
 -- vim.diagnostic.config({ nimble_line = true }).
 local M = {}
 
 local icons = require("nimblevim.ui.icons")
+local line_end = require("nimblevim.ui.line_end")
 
 local GROUPS = { "Error", "Warn", "Info", "Hint" }
 
@@ -49,10 +51,30 @@ local function draw(buf)
       return d.lnum == lnum
     end, s.diagnostics)
     local chunks = lnum and M.chunks(here)
+    local win = chunks and line_end.win(buf)
+    if win then
+      chunks = line_end.fit(chunks, line_end.room(win, buf, lnum, s.ns))
+    end
     if chunks then
       vim.api.nvim_buf_set_extmark(buf, s.ns, lnum, 0, { virt_text = chunks, hl_mode = "combine" })
     end
   end
+end
+
+-- Draws the problem again, fitted to the room the other end-of-line text leaves now.
+function M.redraw(buf)
+  if M.shown[buf] and vim.api.nvim_buf_is_valid(buf) then
+    draw(buf)
+  end
+end
+
+-- The namespaces it draws in for buf, as a set.
+function M.namespaces(buf)
+  local out = {}
+  for _, s in pairs(M.shown[buf] or {}) do
+    out[s.ns] = true
+  end
+  return out
 end
 
 M.handler = {

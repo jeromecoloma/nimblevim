@@ -124,6 +124,7 @@ local function open(bufnr)
     meta = ft == "python" and python()[1] or ft,
     meta_icon = ft == "python" and "file.python" or nil,
     panel = PANEL,
+    margin = 1,
   })
   transcript(win)
   return win

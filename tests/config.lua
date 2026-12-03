@@ -138,6 +138,24 @@ do
     virt(4) == nil and vim.deep_equal(virt(6)[2], { e.glyph, e.hl }) and virt(6)[3][1] == " e",
     vim.inspect(virt(6))
   )
+  -- A long one stops short of the window's last column (the scrollbar's), after the other text at
+  -- the end of the line.
+  local other = vim.api.nvim_create_namespace("config_test_other")
+  vim.api.nvim_buf_set_extmark(buf, other, 6, 0, { virt_text = { { "    blame" } } })
+  vim.diagnostic.set(dns, buf, { { lnum = 6, col = 0, message = ("long words "):rep(20), severity = sev.ERROR } })
+  local long = virt(6) or {}
+  local cells = 0
+  for _, c in ipairs(long) do
+    cells = cells + vim.api.nvim_strwidth(c[1])
+  end
+  local info = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1]
+  local ends = vim.fn.virtcol({ 7, "$" }) + #"    blame" + 1 + cells
+  check(
+    "a long problem is cut with … a cell before the window's edge",
+    long[3] and vim.endswith(long[3][1], "…") and ends == info.width - info.textoff - 1,
+    vim.inspect({ ends, info.width - info.textoff, long })
+  )
+  vim.api.nvim_buf_clear_namespace(buf, other, 0, -1)
   vim.diagnostic.enable(false, { bufnr = buf })
   check("gone when diagnostics are off", virt(6) == nil)
   vim.diagnostic.enable(true, { bufnr = buf })
@@ -253,6 +271,15 @@ local md = vim.api.nvim_create_buf(true, false)
 vim.api.nvim_set_current_buf(md)
 vim.bo.filetype = "markdown"
 check("spell on for markdown", vim.wo.spell == true)
+check(
+  "common tool names are spelt right, other words still checked",
+  vim.fn.spellbadword("Laravel")[1] == ""
+    and vim.fn.spellbadword("Neovim")[1] == ""
+    and vim.fn.spellbadword("npm")[1] == ""
+    and vim.fn.spellbadword("teapott")[1] == "teapott",
+  vim.inspect(vim.fn.spellbadword("Laravel"))
+)
+check("the user's spell file is left alone", vim.o.spellfile == "", vim.o.spellfile)
 local lua = vim.api.nvim_create_buf(true, false)
 vim.api.nvim_set_current_buf(lua)
 vim.wo.spell = false

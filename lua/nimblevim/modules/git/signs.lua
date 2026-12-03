@@ -92,15 +92,26 @@ local function show_blame(buf, win, f)
       return
     end
     local lead, text = vim.b[buf].gitsigns_blame_line:match("^(%s*)(.*)$")
+    -- The blame goes first: the cursor line's problem after it gets the room that is left.
+    local line_end = require("nimblevim.ui.line_end")
+    local problems = require("nimblevim.ui.diagnostic_line")
+    local skip = problems.namespaces(buf)
+    skip[blame_ns] = true
+    local chunks = line_end.fit({
+      { lead, "GitSignsCurrentLineBlame" },
+      require("nimblevim.ui.icons").chunk("git.commit"),
+      { text, "GitSignsCurrentLineBlame" },
+    }, vim.api.nvim_win_is_valid(win) and line_end.room(win, buf, row, skip) or 0)
+    if not chunks then
+      return
+    end
     vim.api.nvim_buf_set_extmark(buf, blame_ns, row, 0, {
-      virt_text = {
-        { lead, "GitSignsCurrentLineBlame" },
-        require("nimblevim.ui.icons").chunk("git.commit"),
-        { text, "GitSignsCurrentLineBlame" },
-      },
+      virt_text = chunks,
       virt_text_pos = "eol",
       hl_mode = "combine",
+      priority = 1,
     })
+    problems.redraw(buf)
   end
   vim.api.nvim_create_autocmd("WinClosed", {
     pattern = tostring(f.win),
@@ -108,6 +119,7 @@ local function show_blame(buf, win, f)
     callback = function()
       if vim.api.nvim_buf_is_valid(buf) then
         vim.api.nvim_buf_clear_namespace(buf, blame_ns, 0, -1)
+        require("nimblevim.ui.diagnostic_line").redraw(buf)
       end
     end,
   })

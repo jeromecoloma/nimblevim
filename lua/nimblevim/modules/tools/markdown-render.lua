@@ -85,6 +85,93 @@ local function link_icons(icon)
   return custom
 end
 
+-- Colour previews (modules/ui/colorizer.lua) put a swatch before each colour value, as inline
+-- virtual text, which render-markdown leaves out when it sizes a code block: the longest line would
+-- run under the block's edge. Count the swatches in, so the block is as wide as what it shows.
+local function count_swatches()
+  local Node = require("render-markdown.lib.node")
+  if Node.nimble_swatches then
+    return
+  end
+  Node.nimble_swatches = true
+  local widths = Node.widths
+  function Node:widths()
+    local list = widths(self)
+    if self.type ~= "fenced_code_block" or not package.loaded.colorizer then
+      return list
+    end
+    local ok, extra = pcall(function()
+      local opts = require("colorizer.config").new_bo_options(self.buf, "filetype")
+      local display = opts and opts.display or {}
+      local modes = type(display.mode) == "table" and display.mode or { display.mode }
+      local vt = display.virtualtext or {}
+      if not vim.list_contains(modes, "virtualtext") or (vt.position ~= "before" and vt.position ~= "after") then
+        return {}
+      end
+      local swatch = vim.api.nvim_strwidth((vt.char or "") .. " ")
+      local lines = vim.api.nvim_buf_get_lines(self.buf, self.start_row, self.end_row, false)
+      local found = require("colorizer.buffer").parse_lines(self.buf, lines, self.start_row, opts) or {}
+      local out = {}
+      for row, hls in pairs(found) do
+        out[row - self.start_row + 1] = #hls * swatch
+      end
+      return out
+    end)
+    for i, add in pairs(ok and extra or {}) do
+      if list[i] then
+        list[i] = list[i] + add
+      end
+    end
+    return list
+  end
+end
+
+-- The current line band runs across a code block's row as across any other row. render-markdown
+-- paints the block's background over it, and the editor colour from the block's edge on; on the
+-- cursor's row both give way to the band.
+local function band_over_code()
+  local rm = vim.api.nvim_create_namespace("render-markdown.nvim")
+  local ns = vim.api.nvim_create_namespace("nimblevim.markdown_band")
+  vim.api.nvim_set_decoration_provider(ns, {
+    on_win = function(_, win, buf)
+      if vim.bo[buf].filetype ~= "markdown" or not vim.wo[win].cursorline or vim.wo[win].cursorlineopt == "number" then
+        return false
+      end
+      local row = vim.api.nvim_win_get_cursor(win)[1] - 1
+      local code, edge = false, nil
+      for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, rm, { row, 0 }, { row, -1 }, { details = true })) do
+        local d = m[4]
+        if d.hl_group == "RenderMarkdownCode" and d.hl_eol then
+          code = true
+        elseif d.virt_text_win_col and not d.virt_text_hide then
+          edge = d.virt_text_win_col
+        end
+      end
+      if code then
+        pcall(vim.api.nvim_buf_set_extmark, buf, ns, row, 0, {
+          end_row = row + 1,
+          end_col = 0,
+          hl_group = "CursorLine",
+          hl_eol = true,
+          priority = 150,
+          ephemeral = true,
+          strict = false,
+        })
+        if edge then
+          pcall(vim.api.nvim_buf_set_extmark, buf, ns, row, 0, {
+            virt_text = { { string.rep(" ", vim.o.columns), "CursorLine" } },
+            virt_text_win_col = edge,
+            priority = 150,
+            ephemeral = true,
+            strict = false,
+          })
+        end
+      end
+      return false
+    end,
+  })
+end
+
 local function opts()
   local icons = require("nimblevim.ui.icons")
   local function icon(name)
@@ -170,6 +257,8 @@ return {
         opts = opts,
         config = function(_, opts)
           require("render-markdown").setup(opts)
+          count_swatches()
+          band_over_code()
           attach_open()
         end,
       }),

@@ -760,6 +760,41 @@ checks["tools.markdown-render"] = function(p)
       return row == 10 and d.hl_group == "Number" and col == 11 and d.end_col == 11 + #"£4.50"
     end)
   )
+  -- With colour previews on, a code block is as wide as its text with the swatch before each
+  -- colour value: "  --paper: #fbf8f1;" is 19 cells, the swatch 2 and the right padding 1.
+  vim.cmd("NimbleOn ui.colorizer")
+  local css = t.edit(sample("colours.md", { "# Colours", "", "```css", ":root {", "  --paper: #fbf8f1;", "}", "```" }))
+  local edge
+  t.wait(10000, function()
+    for _, m in ipairs(vim.api.nvim_buf_get_extmarks(css, ns, { 4, 0 }, { 4, -1 }, { details = true })) do
+      edge = m[4].virt_text_win_col or edge
+    end
+    return edge
+  end)
+  t.check(p .. "a code block counts the colour swatches in its width", edge == 22, edge)
+  -- The current line band runs across a code block's row, over the block and past its edge.
+  local function bg(lnum, at)
+    vim.cmd.redraw({ bang = true })
+    local pos = vim.fn.screenpos(0, lnum, 1)
+    local cell = vim.api.nvim__inspect_cell(1, pos.row - 1, pos.col - 1 + at)
+    return cell[2].background and ("#%06x"):format(cell[2].background)
+  end
+  vim.api.nvim_win_set_cursor(0, { 5, 0 })
+  local palette = require("nimblevim.theme.palette")
+  local band = { bg(5, 2), bg(5, 20), bg(5, 30) }
+  t.check(
+    p .. "the band runs across a code block's current row",
+    vim.iter(band):all(function(c)
+      return c == palette.band
+    end),
+    vim.inspect(band)
+  )
+  local block = { bg(4, 10), bg(4, 30) }
+  t.check(
+    p .. "the block's other rows keep its background, the editor colour past its edge",
+    block[1] ~= palette.band and block[2] ~= palette.band and block[1] ~= block[2],
+    vim.inspect(block)
+  )
   reset()
 end
 

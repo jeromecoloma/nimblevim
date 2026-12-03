@@ -128,11 +128,20 @@ local replwin = vim.fn.bufwinid(first.bufnr)
 t.check("the REPL is a split, not a float", vim.api.nvim_win_get_config(replwin).relative == "")
 t.check(
   "on the right half",
-  vim.api.nvim_win_get_position(replwin)[2] == 77 and vim.api.nvim_win_get_width(replwin) == 73,
+  vim.api.nvim_win_get_position(replwin)[2] == 77 and vim.api.nvim_win_get_width(replwin) == 72,
   vim.inspect({ vim.api.nvim_win_get_position(replwin), vim.api.nvim_win_get_width(replwin) })
 )
 t.check("the file keeps 76 cells", vim.api.nvim_win_get_width(0) == 76, vim.api.nvim_win_get_width(0))
 local parts = side.parts(replwin) or {}
+-- As drawn, the last column stays blank: Python wraps its lines a cell before the screen's edge.
+t.check(
+  "a blank deep column on its right",
+  parts.margin
+    and vim.api.nvim_win_get_width(parts.margin) == 0
+    and vim.wo[replwin].fillchars:find("vert: ", 1, true) ~= nil
+    and vim.wo[replwin].winhighlight:find("WinSeparator:NimbleList", 1, true) ~= nil,
+  vim.inspect(parts)
+)
 t.check("with a title row above it and a blank row below it", parts.header and parts.footer)
 local header = parts.header and vim.api.nvim_win_get_buf(parts.header)
 local icons = require("nimblevim.ui.icons")
