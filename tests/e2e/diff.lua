@@ -269,6 +269,21 @@ do
       and vim.wo[left].cursorlineopt == "number",
     vim.inspect({ vim.wo[right].cursorline, vim.wo[right].cursorlineopt })
   )
+  local at = vim.api.nvim_win_get_cursor(right)
+  vim.api.nvim_win_set_cursor(right, { 27, 0 })
+  local here, other = t.gutter(27, right), t.gutter(25, right)
+  t.check(
+    "the cursor line's number is the leaf one, on a changed line's background too",
+    here.at(5) == "NimbleDiffGutterHere"
+      and t.hex("NimbleDiffGutterHere") == p.leaf
+      and t.hex("NimbleDiffGutterHere", "bg") == p.bg_deep
+      and vim.api.nvim_get_hl(0, { name = "NimbleDiffGutterHere", link = false }).bold
+      and other.at(5) == "LineNr",
+    tostring(here.at(5)) .. " " .. tostring(other.at(5))
+  )
+  vim.api.nvim_win_set_cursor(right, { 25, 0 })
+  t.check("and the editor's own on an unchanged line", t.gutter(25, right).at(5) == "CursorLineNr")
+  vim.api.nvim_win_set_cursor(right, at)
   vim.api.nvim_set_current_win(from)
 end
 t.check(

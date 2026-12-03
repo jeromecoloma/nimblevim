@@ -11,8 +11,11 @@ local PANEL_WIDTH = 39
 -- Right padding inside the panel; its separator column makes the drawn 3.
 local PAD = 2
 -- The 10-cell gutter of the sides: the line number, then blanks where a file shows its marks. On a
--- changed line it takes the line's background, so the row is one band as drawn.
-local GUTTER = "%{%v:virtnum==0&&diff_hlID(v:lnum,1)?'%#NimbleDiffGutter#':'%#LineNr#'%}"
+-- changed line it takes the line's background, so the row is one band as drawn. The cursor line's
+-- number is the leaf one while the window has the band.
+local GUTTER = "%{%v:virtnum!=0?'%#LineNr#':v:relnum==0&&&cursorline"
+  .. "?(diff_hlID(v:lnum,1)?'%#NimbleDiffGutterHere#':'%#CursorLineNr#')"
+  .. ":(diff_hlID(v:lnum,1)?'%#NimbleDiffGutter#':'%#LineNr#')%}"
   .. "%6{v:virtnum==0?v:lnum:''}    "
 
 local SECTIONS = { ["Changes"] = "Changes", ["Staged changes"] = "Staged", ["Conflicts"] = "Conflicts" }
@@ -21,6 +24,7 @@ local function colours()
   vim.api.nvim_set_hl(0, "NimbleDiffRemovedText", { link = "Removed", default = true })
   vim.api.nvim_set_hl(0, "NimbleDiffRemovedLine", { link = "DiffviewDiffAddAsDelete", default = true })
   vim.api.nvim_set_hl(0, "NimbleDiffGutter", { link = "LineNr", default = true })
+  vim.api.nvim_set_hl(0, "NimbleDiffGutterHere", { link = "CursorLineNr", default = true })
   vim.api.nvim_set_hl(0, "NimbleDiffLabel", { link = "Normal", default = true })
   -- NimbleDiffAddedText has no default: under another scheme the right side keeps its syntax colours.
   require("nimblevim.theme").add(function(p)
@@ -31,6 +35,7 @@ local function colours()
       NimbleDiffRemovedLine = { bg = p.diff_delete },
       NimbleDiffAddedText = { fg = p.git_add, bg = p.diff_add, nocombine = true },
       NimbleDiffGutter = { fg = p.gutter, bg = p.diff_add },
+      NimbleDiffGutterHere = { fg = p.leaf, bg = p.diff_add, bold = true },
       NimbleDiffLabel = { fg = p.fg },
     }
   end)
