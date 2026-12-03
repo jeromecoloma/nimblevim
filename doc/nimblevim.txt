@@ -34,6 +34,22 @@ The README in the nimblevim checkout has the install steps, the full key
 map and the list of modules. In Neovim, |:NimbleKeys| and the panel's Keys
 tab (`,k`) list every key.
 
+                                                    *nimblevim-editing-keys*
+Some core keys change what a Neovim key does:
+
+  >  <       visual: indent right or left and keep the selection
+  p          visual: paste over the selection and keep what was copied,
+             so p again pastes the same text
+  j  k       normal: a screen line on wrapped text; with a count, real
+             lines, so 5j goes 5 lines down
+  Ctrl-l     insert: step over the next character, staying in Insert
+  Ctrl-j     normal: push the line's text down, leaving an empty line
+             above it
+  Ctrl-k     normal: pull the line's text back one indent step, or join
+             it onto the line above when it has no indent
+  q:         normal: quit, like `:q`; `:` then Ctrl-f still opens the
+             command-line window
+
 ==============================================================================
 2. STARTING NIMBLE VIM                                       *nimblevim-start*
 
