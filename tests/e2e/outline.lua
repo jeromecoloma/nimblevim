@@ -175,11 +175,17 @@ t.check(
 -- and the name bright and bold.
 vim.api.nvim_set_current_win(source)
 t.check(
-  "the key row goes when the editor has focus",
+  "with the editor focused, the row keeps the outline's main keys, as drawn",
   t.wait(2000, function()
-    return sidebar.current() ~= "outline"
+    return sidebar.current() == "outline-open"
   end),
   sidebar.current()
+)
+keyrow = sidebar.text() or ""
+t.check(
+  "Outline, enter jump, tab fold and all keys",
+  keyrow:match("^   Outline    enter jump    tab fold +%? all keys   $") ~= nil,
+  keyrow
 )
 local here = row_of("From source")
 local bar = t.text_cell(win, here, 0)
@@ -228,6 +234,13 @@ vim.cmd("Outline")
 t.check(":Outline opens it", outline_win() ~= nil)
 t.keys("q")
 t.check("q closes it", outline_win() == nil)
+t.check(
+  "and its key row goes",
+  t.wait(2000, function()
+    return sidebar.current() == nil
+  end),
+  sidebar.current()
+)
 
 -- Symbols from the language server: lua_ls. Local variables of functions are left out.
 vim.fn.writefile({

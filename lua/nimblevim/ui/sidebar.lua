@@ -210,21 +210,26 @@ local function update()
   local hide = false
   local was = faded
   faded = row_win(cur) ~= cur and vim.api.nvim_win_get_config(row_win(cur)).relative == ""
-  for owner, spec in pairs(watched) do
-    hide = hide or (spec.hide_cursor and matches(spec, vim.api.nvim_win_get_buf(cur))) or false
-    local active
-    if spec.when == "visible" then
-      active = vim.iter(vim.api.nvim_tabpage_list_wins(0)):any(function(w)
-        return matches(spec, vim.api.nvim_win_get_buf(w))
-      end)
-    else
-      active = matches(spec, vim.api.nvim_win_get_buf(row_win(cur)))
-    end
-    local shown = find(owner) ~= nil
-    if active and not shown then
-      M.show(owner, spec)
-    elseif not active and shown then
-      M.hide(owner)
+  -- Rows of windows that show first, then the focused window's, so that one comes out on top.
+  for _, focused in ipairs({ false, true }) do
+    for owner, spec in pairs(watched) do
+      if (spec.when ~= "visible") == focused then
+        hide = hide or (spec.hide_cursor and matches(spec, vim.api.nvim_win_get_buf(cur))) or false
+        local active
+        if not focused then
+          active = vim.iter(vim.api.nvim_tabpage_list_wins(0)):any(function(w)
+            return matches(spec, vim.api.nvim_win_get_buf(w))
+          end)
+        else
+          active = matches(spec, vim.api.nvim_win_get_buf(row_win(cur)))
+        end
+        local shown = find(owner) ~= nil
+        if active and not shown then
+          M.show(owner, spec)
+        elseif not active and shown then
+          M.hide(owner)
+        end
+      end
     end
   end
   if faded ~= was and top() then
