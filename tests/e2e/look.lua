@@ -395,6 +395,12 @@ local function line_on(row)
   end
 end
 local first, second = marks[1] or { row = -1 }, marks[2] or { row = -1 }
+-- With the blank row above the first line (ui/gap.lua), as on every file with a path row.
+t.check(
+  "each mark is level with its line, below the blank row over the first line",
+  vim.fn.winsaveview().topfill == 1 and line_on(first.row) == 4 and line_on(second.row) == 11,
+  vim.inspect({ topfill = vim.fn.winsaveview().topfill, first = line_on(first.row), second = line_on(second.row) })
+)
 vim.api.nvim_win_set_cursor(win, { line_on(first.row) or 1, 0 })
 local c = bar_cell(first.row)
 t.check("an error mark on the current line is on the band", c and c.bg == palette.band, vim.inspect(c))

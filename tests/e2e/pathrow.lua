@@ -80,7 +80,7 @@ local function settle()
   vim.cmd("redraw")
 end
 
--- The path row: 10 cells to line up with the text, crumbs with " › " between, 3 cells at the end.
+-- The path row: 10 cells to line up with the text, crumbs with " › " between, 1 cell at the end.
 local bar
 t.check(
   "the path row shows the file and the function",
@@ -92,7 +92,7 @@ t.check(
   t.winbar(win).text
 )
 t.check("it starts after 10 cells, with the folder icon", vim.startswith(bar.text, "          " .. icon(FOLDER) .. "app"), bar.text)
-t.check("and ends 3 cells before the edge", bar.text:find("[^ ]   $") ~= nil, bar.text)
+t.check("and ends 1 cell before the edge", bar.text:find("[^ ] $") ~= nil, bar.text)
 t.check("the folder icon muted", bar.at(10) == FOLDER.hl and t.hex(FOLDER.hl) == p.muted, bar.at(10))
 t.check("the other folders have none", bar.text:find(" › Services › ", 1, true) ~= nil, bar.text)
 t.check("the file's icon in its type's colour", bar.at(29) == LUA.hl and t.hex(LUA.hl) == p.func, bar.at(29))
@@ -275,6 +275,33 @@ t.check(
   ob.text
 )
 t.check("the other window has its own empty row", topfill(other) == 1)
+-- Too long for its window, as in Split: the first folder gives way to "…" with its icon, and the
+-- folders after it keep their names. One blank cell at the end.
+do
+  local full = vim.api.nvim_strwidth(vim.trim(t.winbar(win).text))
+  local wide = vim.api.nvim_win_get_width(win)
+  local function narrowed(width)
+    vim.api.nvim_win_set_width(win, width)
+    local b
+    t.wait(3000, function()
+      require("dropbar.utils").bar.exec("update")
+      settle()
+      b = t.winbar(win)
+      return vim.api.nvim_strwidth(b.text) <= width
+    end)
+    return b.text
+  end
+  local text = narrowed(11 + full)
+  t.check("a row that just fits ends one cell before the edge", text:find("[^ ] $") ~= nil, text)
+  t.check("with every folder", text:find(icon(FOLDER) .. "app › Services › ", 1, true) ~= nil, text)
+  text = narrowed(10 + full)
+  t.check(
+    "one cell short, the first folder becomes … and the next keeps its name",
+    vim.startswith(text, "          " .. icon(FOLDER) .. "… › Services › " .. icon(LUA) .. "cart.lua › "),
+    text
+  )
+  vim.api.nvim_win_set_width(win, wide)
+end
 local scoped = vim.api.nvim__ns_get(ns).wins or {}
 t.check("the guide shows in the current window only", #scoped == 1 and scoped[1] == win, vim.inspect(scoped))
 

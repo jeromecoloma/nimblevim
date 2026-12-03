@@ -55,6 +55,12 @@ local KEYROW = {
   { "q", "close" },
   { "?", "all keys", right = true },
 }
+-- While the outline shows and another window has focus, as drawn: its main keys.
+local OPEN_KEYROW = {
+  { "<CR>", "jump" },
+  { "<Tab>", "fold" },
+  { "?", "all keys", right = true },
+}
 
 local function state()
   local tab = vim.api.nvim_get_current_tabpage()
@@ -669,6 +675,7 @@ local function setup()
     end,
   })
   local sidebar = require("nimblevim.ui.sidebar")
+  sidebar.watch("outline-open", { filetype = M.filetype, when = "visible", title = "Outline", keys = OPEN_KEYROW })
   sidebar.watch("outline", { filetype = M.filetype, title = "Outline", keys = KEYROW, hide_cursor = true })
 end
 
