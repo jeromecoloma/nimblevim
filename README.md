@@ -303,6 +303,15 @@ No key stages or throws away a single change. Put the cursor in the change and r
 | `,,y` | normal | Copy the whole file | `core` |
 | `,2` | normal | Indent this file with 2 spaces | `core` |
 | `,4` | normal | Indent this file with 4 spaces | `core` |
+| `>` | visual | Indent right, keeping the selection | `core` |
+| `<` | visual | Indent left, keeping the selection | `core` |
+| `p` | visual | Paste over the selection, keeping what was copied | `core` |
+| `j` | normal | Down a screen line on wrapped text; with a count, real lines | `core` |
+| `k` | normal | Up a screen line on wrapped text; with a count, real lines | `core` |
+| `Ctrl-l` | insert | Step over the next character | `core` |
+| `Ctrl-j` | normal | Push the line's text down, leaving an empty line above | `core` |
+| `Ctrl-k` | normal | Pull the line's text back an indent step, or onto the line above | `core` |
+| `q:` | normal | Quit, like `:q` (not the command-line window) | `core` |
 | `Ctrl-/ Ctrl-/` or `Ctrl-_ Ctrl-_` | normal, visual | Comment the line | `editor.editing` |
 | `Ctrl-/ s` or `Ctrl-_ s` | normal | Comment the sentence | `editor.editing` |
 | `Ctrl-/ f` or `Ctrl-_ f` | normal | Comment the function | `editor.editing` |
