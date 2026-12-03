@@ -10,6 +10,7 @@ return {
         lazy = false,
         config = function(_, opts)
           require("scrollbar").setup(opts)
+          require("nimblevim.ui.scroll_fill").setup()
           require("nimblevim.ui.scroll_marks").setup()
         end,
         opts = {
