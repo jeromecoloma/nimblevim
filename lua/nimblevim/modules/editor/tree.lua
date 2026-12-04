@@ -52,31 +52,46 @@ local function pick(wins)
 end
 
 -- Once a file is open the tree has done its job. neo-tree also reports "opened" after a pick that
--- was cancelled or failed, so those are noted. Scheduled: neo-tree is still in the open. A refresh
--- that started just before (on a git or file event) draws the tree again when its scan ends, which
--- opens a closed tree again: the close waits for that draw (state._ready), up to a second. neo-tree
+-- was cancelled or failed, so those are noted. Scheduled: neo-tree is still in the open. neo-tree
 -- closes the tree of the tab page shown, so not once another one is.
 local nothing_opened = false
+local closed = {} -- tab pages whose tree closed once a file opened, until it is asked for again
 local function close_tree()
   if nothing_opened then
     nothing_opened = false
     return
   end
-  local waited = 0
   local tab = vim.api.nvim_get_current_tabpage()
-  local function close()
+  vim.schedule(function()
     if vim.api.nvim_get_current_tabpage() ~= tab then
       return
     end
-    local ok, state = pcall(require("neo-tree.sources.manager").get_state, "filesystem")
-    if ok and state._ready == false and waited < 1000 then
-      waited = waited + 20
-      vim.defer_fn(close, 20)
-      return
-    end
     require("neo-tree.command").execute({ action = "close" })
+    closed[tab] = true
+  end)
+end
+
+-- A refresh that started before the close (on a git or file event, or one still waiting out
+-- neo-tree's debounce) draws the tree when its scan ends, and neo-tree's draw opens a closed tree
+-- again, with the focus. So a tree closed above gets no window until it is asked for again: every
+-- way to open one navigates first.
+local function keep_closed()
+  local manager = require("neo-tree.sources.manager")
+  local renderer = require("neo-tree.ui.renderer")
+  local navigate, acquire_window = manager.navigate, renderer.acquire_window
+  manager.navigate = function(source, ...)
+    local state = type(source) == "string" and manager.get_state(source) or source
+    if type(state) == "table" and state.tabid then
+      closed[state.tabid] = nil
+    end
+    return navigate(source, ...)
   end
-  vim.schedule(close)
+  renderer.acquire_window = function(state)
+    if closed[state.tabid] and state.current_position ~= "current" and not renderer.window_exists(state) then
+      return nil
+    end
+    return acquire_window(state)
+  end
 end
 
 local function open_requested(args)
@@ -446,6 +461,7 @@ end
 
 local function setup(_, opts)
   require("neo-tree").setup(opts)
+  keep_closed()
   target_colours()
   vim.api.nvim_set_decoration_provider(cursor_ns, { on_win = cursor_name })
   track({ buf = vim.api.nvim_get_current_buf() })
