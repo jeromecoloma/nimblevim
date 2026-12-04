@@ -446,6 +446,21 @@ local function window(buf)
   end
 end
 
+-- The rows of win (1-based) a frame over the screen covers in part: left out while it is open, so
+-- nothing of them shows beside it.
+local function covered(win, rows, cols)
+  local out = {}
+  local pos = vim.api.nvim_win_get_position(win)
+  for _, o in ipairs(require("nimblevim.ui.frame").covers()) do
+    if o.col < pos[2] + cols and o.col + o.width > pos[2] then
+      for r = math.max(1, o.row - pos[1] + 1), math.min(rows, o.row + o.height - pos[1]) do
+        out[r] = true
+      end
+    end
+  end
+  return out
+end
+
 function M.render(buf)
   local s, win = screens[buf], window(buf)
   if not (s and win and vim.api.nvim_buf_is_valid(buf)) then
@@ -458,9 +473,10 @@ function M.render(buf)
   for r in pairs(layout.lines) do
     count = math.max(count, r)
   end
+  local hidden = covered(win, rows, cols)
   local text, marks = {}, {}
   for r = 1, count do
-    local l = layout.lines[r]
+    local l = not hidden[r] and layout.lines[r]
     local parts = {}
     if l then
       parts[1] = (" "):rep(l.col)
@@ -715,6 +731,14 @@ local function setup()
   -- lazy.nvim's checker (or Health) has looked for updates: the count. The checker compares what
   -- it fetched before at once, then reads the logs (LazyLog) or fetches again (LazyCheck).
   vim.api.nvim_create_autocmd("User", { group = group, pattern = { "LazyCheck", "LazyLog" }, callback = render_all })
+  -- A frame opened, moved or closed over the screen: the rows it covers go, or come back.
+  vim.api.nvim_create_autocmd("User", {
+    group = group,
+    pattern = "NimbleFrame",
+    callback = function()
+      vim.schedule(render_all)
+    end,
+  })
   vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, { group = group, callback = sync })
   vim.api.nvim_create_autocmd("WinClosed", {
     group = group,

@@ -294,6 +294,70 @@ vim.fn.writefile({ "" }, session.file())
 vim.cmd("NimbleStart")
 buf = vim.api.nvim_get_current_buf()
 t.check("a saved session: s Last session", text():find(" s  " .. glyph("ui.recent") .. " Last session", 1, true), text())
+
+-- f over it at 120 x 34, where the key row is wider than the finder: the rows the finder covers
+-- are left out, so nothing of them shows beside it; closed, they come back.
+vim.o.columns, vim.o.lines = 120, 34
+t.wait(2000, function()
+  return vim.api.nvim_buf_line_count(buf) == vim.api.nvim_win_get_height(0)
+end)
+-- The finder's frame: the float with a border in the frame's colours, border included.
+local function finder_frame()
+  for _, w in ipairs(vim.api.nvim_list_wins()) do
+    local c = vim.api.nvim_win_get_config(w)
+    if c.relative ~= "" and c.border and c.border ~= "none" and vim.wo[w].winhighlight:find("NormalFloat:NimbleFrame", 1, true) then
+      local pos = vim.api.nvim_win_get_position(w)
+      return { row = pos[1], col = pos[2], width = c.width + 2, height = c.height + 2 }
+    end
+  end
+end
+local function prompt_buf()
+  return vim.iter(vim.api.nvim_list_bufs()):find(function(b)
+    return vim.api.nvim_buf_is_valid(b) and vim.bo[b].filetype == "TelescopePrompt"
+  end)
+end
+local kr_wide = row_of("Quit")
+t.keys("f")
+t.check("f opens the finder", t.wait(5000, function()
+  return prompt_buf() and finder_frame()
+end))
+local o = finder_frame()
+local top = vim.api.nvim_win_get_position(vim.fn.bufwinid(buf))[1]
+t.check("the key row is under the finder", kr_wide + top >= o.row and kr_wide + top < o.row + o.height, kr_wide)
+local function rows_under()
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  local shown = {}
+  for row = o.row, o.row + o.height - 1 do
+    local l = lines[row - top + 1]
+    if l and l:find("%S") then
+      shown[#shown + 1] = row .. ": " .. l
+    end
+  end
+  return shown
+end
+t.check(
+  "nothing of the start screen on the rows the finder covers",
+  t.wait(2000, function()
+    return #rows_under() == 0
+  end),
+  table.concat(rows_under(), "\n")
+)
+local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+t.check(
+  "the leaf above it and the version below stay",
+  table.concat(vim.list_slice(lines, 1, o.row - top), ""):find("%S")
+    and table.concat(vim.list_slice(lines, o.row + o.height - top + 1), ""):find(require("nimblevim").version, 1, true),
+  text()
+)
+require("telescope.actions").close(prompt_buf())
+t.check(
+  "closed, the rows come back",
+  t.wait(2000, function()
+    return not finder_frame() and row_of("Quit") == kr_wide
+  end),
+  text()
+)
+vim.o.columns, vim.o.lines = 150, 42
 vim.fn.delete(session.file())
 vim.cmd("enew")
 
