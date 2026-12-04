@@ -23,7 +23,7 @@
     "tools.markdown-render": false,
     "tools.php-refactor": false,
     "tools.tag-jump": false,
-    "ui.breadcrumbs": false,
+    "ui.breadcrumbs": true,
     "ui.colorizer": false,
     "ui.dashboard": false,
     "ui.illuminate": false,

@@ -70,7 +70,9 @@ end
 -- The path row: folders, file, then the symbols around the cursor, all muted but the last, each
 -- with its icon. A window that is not current shows the path only; the file's window beside a
 -- sidebar, a list or a float that has focus counts as current. The last crumb is plain text in
--- every window, as drawn in Split.
+-- every window, as drawn in Split. A symbol named as the one it sits in is one symbol told twice
+-- (treesitter names a TypeScript type member's body, member and name all "name"): only the
+-- innermost shows.
 local function crumbs(sources)
   local path = require("dropbar.sources").path
   return {
@@ -78,6 +80,7 @@ local function crumbs(sources)
       local current = win == require("nimblevim.ui.band").file_win()
       local symbols = {}
       local folders = 0
+      local after_symbol = false
       for _, source in ipairs(sources) do
         if current or source == path then
           for _, symbol in ipairs(source.get_symbols(buf, win, cursor)) do
@@ -88,7 +91,11 @@ local function crumbs(sources)
             local role = icon(symbol, #symbols == 0, from_path)
             symbol.icon = role and role.glyph .. " " or ""
             symbol.icon_hl = role and role.hl or nil
+            if not from_path and after_symbol and symbols[#symbols].name == symbol.name then
+              symbols[#symbols] = nil
+            end
             symbols[#symbols + 1] = symbol
+            after_symbol = not from_path
           end
         end
       end

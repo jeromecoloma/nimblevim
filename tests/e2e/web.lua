@@ -1,5 +1,5 @@
 -- lang.web on small scratch projects: TypeScript and Vue servers, Tailwind only with a Tailwind
--- config, HTML and CSS servers, Emmet wrap on <C-e>, prettier on <leader>f.
+-- config, HTML and CSS servers, Emmet wrap on <C-e>, prettier on <leader>f, breadcrumbs in a type.
 local t = require("e2e.helper")
 
 vim.o.swapfile = false
@@ -225,3 +225,19 @@ t.check(
   end),
   vim.inspect(lines(buf))
 )
+
+-- The breadcrumbs on a member of a TypeScript type name it once: treesitter names the type's body,
+-- the member and its name all "name".
+local cart = write("app/src/cart.ts", { "export type CartLine = {", "  name: string;", "  price: number;", "};" })
+buf = t.edit(cart)
+attached(buf, "vtsls")
+vim.api.nvim_win_set_cursor(0, { 2, 2 })
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
+local function crumbs()
+  return t.winbar().text
+end
+t.wait(10000, function()
+  return crumbs():find("CartLine.*name")
+end)
+local _, names = crumbs():gsub("name", "")
+t.check("type CartLine › name, the member once", crumbs():find("type CartLine", 1, true) and names == 1, crumbs())
