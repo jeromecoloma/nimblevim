@@ -19,9 +19,10 @@ The Nimble panel: a framed window that shows one tab at a time.
   (* an icon, [x] a checkbox: ui/icons.lua; ▎ marks the cursor row)
 
 Three windows over a fading backdrop: the frame (border, header, rules, filter field, "N more" line
-and footer, drawn as text), the list (the only one that takes the cursor) and the details. When
-the panel is narrower than the list and M.details_min cells of details, the list takes the whole
-width and Enter opens the details of a row inline, under it.
+and footer, drawn as text), the list (the only one that takes the cursor) and the details. The
+list gives up cells down to the tab's list_min to leave M.details_min cells for the details; when
+even that does not fit, the list takes the whole width and Enter opens the details of a row inline,
+under it. Details lines too long for the pane go on under the piece they overflow in.
 
 The frame owns the cursor, scrolling, the "/" filter, the redraw after every key, the message
 (shown in the footer's left side until the next key) and closing. A tab only says what to show and
@@ -40,7 +41,7 @@ TABS. lua/nimblevim/panel/<id>.lua returns:
     footer = { lhs, ... },           -- or function(ctx): which keys the footer lists, in order
     match = function(item, query) return boolean end,  -- optional, see FILTER
     list_width = 52,                 -- optional: the list column's width when details show beside it
-    list_min = 60,                   -- optional: narrower list column allowed to keep the details
+    list_min = 44,                   -- optional: narrower list column allowed to keep the details
     placeholder = "type to filter",  -- optional: the filter field's text while it is empty
     more = "%d more",                -- optional: the line under a list that goes on, after its arrow
                                      -- icon; %d the items
@@ -56,6 +57,7 @@ render(ctx) returns the list's lines, top to bottom. A line is a string, or a ta
 and a table line may also carry:
 
   right = { { "off", "NimblePanelDim" } }  -- pieces (or a string) put against the right edge
+  cut = true          -- in the details pane: cut the line with "…" instead of going on below
   item = <any value>  -- makes the line an item: the cursor stops on it, keys get it, the details
                       -- show it, the filter applies to it. Give a table item an `id` field: after
                       -- a redraw the cursor goes back to the item with the same id.
@@ -156,7 +158,7 @@ M.tabs = { "modules", "keys", "settings", "presets", "health" }
 
 -- The panel's largest size, and the cells the details need to show beside the list.
 M.max_width, M.max_height = 150, 44
-M.details_min = 55
+M.details_min = 40
 
 local LIST_WIDTH = 50
 local LEFT, RIGHT = 2, 2 -- list padding
@@ -249,7 +251,7 @@ local function normalise(lines)
     if type(line) == "string" then
       n = { chunks = { { line } }, right = {} }
     elseif type(line) == "table" then
-      n = { item = line.item, heading = line.heading, search = line.search, right = {} }
+      n = { item = line.item, heading = line.heading, search = line.search, cut = line.cut, right = {} }
       if type(line[1]) == "table" then
         n.chunks = {}
         for _, c in ipairs(line) do
@@ -346,6 +348,99 @@ local function lay(n, width, left, right)
   return out
 end
 
+-- The longest start of word that fits in w cells, up to its last "/" there, else its last "." or
+-- "-", and the rest.
+local function word_part(word, w)
+  local chars, used, n = vim.fn.split(word, "\\zs"), 0, 0
+  for i, ch in ipairs(chars) do
+    used = used + ui.width(ch)
+    if used > w then
+      break
+    end
+    n = i
+  end
+  local at
+  for _, mark in ipairs({ "/", ".", "-" }) do
+    for i = n, 2, -1 do
+      if not at and chars[i] == mark then
+        at = i
+      end
+    end
+  end
+  n = math.max(1, at or n)
+  return table.concat(chars, "", 1, n), table.concat(chars, "", n + 1)
+end
+
+-- A details line too long for width cells, as lines: the words that do not fit go on below, under
+-- the start of the piece they are in (under the line's indent when that leaves too little room).
+-- A line with a right part, or marked cut, is left to lay() to cut.
+local function wrap(n, width)
+  local w = 0
+  for _, c in ipairs(n.chunks) do
+    w = w + ui.width(c[1])
+  end
+  if n.cut or #n.right > 0 or w <= width then
+    return { n }
+  end
+  local out, line, used, blank, indent = {}, {}, 0, true, nil
+  local function put(text, c)
+    line[#line + 1] = { text, c[2], c[3] }
+    used = used + ui.width(text)
+  end
+  local function new_line()
+    local parts = {}
+    for _, c in ipairs(line) do
+      parts[#parts + 1] = c[1]
+    end
+    out[#out + 1] = { chunks = line, right = {}, text = table.concat(parts) }
+    line, used, blank = { { spaces(indent) } }, indent, true
+  end
+  for _, c in ipairs(n.chunks) do
+    local start = used
+    for gap, word in c[1]:gmatch("(%s*)(%S*)") do
+      if word == "" then
+        if gap ~= "" and used + ui.width(gap) <= width then
+          put(gap, c)
+        end
+      else
+        if used + ui.width(gap) + ui.width(word) > width then
+          if not indent then
+            indent = start + #c[1]:match("^%s*")
+            if width - indent < math.min(20, math.floor(width / 2)) then
+              indent = #n.text:match("^%s*")
+            end
+          end
+          if not blank then
+            new_line()
+          end
+          gap = ""
+          while word ~= "" and ui.width(word) > width - used do
+            local head, rest = word_part(word, width - used)
+            put(head, c)
+            new_line()
+            word = rest
+          end
+        end
+        put(gap .. word, c)
+        blank = false
+      end
+    end
+  end
+  if not blank then
+    new_line()
+  end
+  out[1].heading = n.heading
+  return out
+end
+
+local function wrapped(lines, width)
+  local out = {}
+  for _, n in ipairs(lines) do
+    vim.list_extend(out, wrap(n, width))
+  end
+  return out
+end
+
 -- Pieces to a string and their highlights { col_start, col_end, hl, sel } in bytes.
 local function join(chunks)
   local text, hls, at = {}, {}, 0
@@ -397,7 +492,8 @@ end
 local function layout(tab)
   local cols = vim.o.columns
   local rows = vim.o.lines - vim.o.cmdheight
-  local mc = cols >= 40 and math.max(1, math.min(6, math.floor((cols - 80) / 4))) or 0
+  -- Side margins of 6 from 108 columns, down to 1 at 98: room for the details at 100 columns.
+  local mc = cols >= 40 and math.max(1, math.min(6, math.floor((cols - 96) / 2))) or 0
   local mr = rows >= 20 and 1 or 0
   local w = math.max(math.min(3, cols), math.min(cols - 2 * mc, M.max_width))
   local h = math.max(math.min(3, rows), math.min(rows - 2 * mr, M.max_height))
@@ -852,7 +948,7 @@ local function draw_details()
     end
   end
   local view = P.details_key == key and vim.api.nvim_win_call(P.dwin, vim.fn.winsaveview)
-  write(P.dbuf, normalise(lines), l.details.width, 0, 0)
+  write(P.dbuf, wrapped(normalise(lines), l.details.width), l.details.width, 0, 0)
   vim.api.nvim_win_call(P.dwin, function()
     vim.fn.winrestview(view or { topline = 1, lnum = 1 })
   end)

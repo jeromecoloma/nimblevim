@@ -417,6 +417,7 @@ function M.summary(ctx)
 end
 
 M.list_width = 58
+M.list_min = 53
 
 -- Enter opens or closes a category, and on a row inside one closes it. When narrow, it opens and
 -- closes the details of the other rows, under them.

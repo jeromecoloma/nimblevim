@@ -502,7 +502,7 @@ check(
 check("quiet plugins are not counted as needing a look", panel.header():match("(%d+) things?") == tostring(n))
 
 -- Narrow: enter opens the details under a row.
-vim.o.columns = 100
+vim.o.columns = 90
 vim.api.nvim_exec_autocmds("VimResized", {})
 check("the panel is narrow", panel.info().narrow)
 vim.api.nvim_win_set_cursor(panel.info().win, { (line_of("^    badtool")), 0 })

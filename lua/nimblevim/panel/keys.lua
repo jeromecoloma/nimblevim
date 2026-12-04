@@ -308,7 +308,7 @@ function M.details(_, item)
     lines[#lines + 1] = ""
     lines[#lines + 1] = ui.title("More from " .. owner_name(r.owner), #others)
     for _, o in ipairs(others) do
-      lines[#lines + 1] = { { ui.INDENT }, { ui.pad(o.label, DETAIL_W), "NimblePanelKey" }, { o.desc } }
+      lines[#lines + 1] = { { ui.INDENT }, { ui.pad(o.label, DETAIL_W), "NimblePanelKey" }, { o.desc }, cut = true }
     end
   end
   return lines
@@ -319,7 +319,7 @@ function M.summary(ctx)
 end
 
 M.list_width = 80
-M.list_min = 60
+M.list_min = 44
 M.placeholder = "type a key or what it does"
 M.more = "more"
 M.scroll = "list"

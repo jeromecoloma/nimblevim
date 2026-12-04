@@ -87,8 +87,8 @@ for _, size in ipairs({ { 160, 45 }, { 100, 30 }, { 80, 24 } }) do
   end
   t.check("the state ends two cells from the edge at " .. at, misplaced == nil, misplaced)
   t.check(
-    "the details sit beside the list from 150 columns on, at " .. at,
-    narrow == (size[1] < 120) and (narrow or width == 50),
+    "the details sit beside the list from 100 columns on, at " .. at,
+    narrow == (size[1] < 100) and (narrow or width == 50),
     vim.inspect({ narrow, width })
   )
   t.check("no line is wider than the panel at " .. at, wide == nil, wide)
