@@ -16,6 +16,7 @@ local function phpactor(fn)
         vim.log.levels.WARN
       )
     end
+    require("nimblevim.util.phpactor").install()
     vim.fn[fn]()
   end
 end

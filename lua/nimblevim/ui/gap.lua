@@ -263,12 +263,19 @@ function M.sync(win, scrolled)
     if top < last - math.max(so - 1, 0) then
       place(s, buf, top + 1)
       replaying = true
+      local before = vim.api.nvim_win_get_cursor(win)
       local ok, now = pcall(vim.api.nvim_win_call, win, function()
         vim.cmd.normal({ vim.keycode("<C-e>"), bang = true })
         vim.fn.winline()
         return vim.fn.winsaveview()
       end)
       replaying = false
+      -- :normal puts a cursor past the end of the line (Insert mode on a line of indent only, just
+      -- after o) back on the last character; the scroll leaves it where it was.
+      local after = vim.api.nvim_win_get_cursor(win)
+      if after[1] == before[1] and after[2] ~= before[2] then
+        vim.api.nvim_win_set_cursor(win, before)
+      end
       if ok and now.topline == top + 1 and now.topfill > 0 then
         return
       end

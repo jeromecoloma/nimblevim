@@ -845,17 +845,13 @@ checks["tools.php-refactor"] = function(p)
   vim.cmd.cd(root)
   local dir_of = Config.plugins.phpactor.dir
   t.check(p .. "phpactor is built", vim.uv.fs_stat(dir_of .. "/vendor/autoload.php") ~= nil, dir_of)
-  -- phpactor asks through confirm() and input(), which a headless test cannot answer: right after
-  -- phpactor's input functions load, they are replaced by ones that note what was asked.
+  -- phpactor asks for text through input(), which a headless test cannot answer: right after
+  -- phpactor's input functions load, it is replaced by one that notes what was asked.
   vim.g.nimble_asked = vim.NIL
   vim.api.nvim_create_autocmd("SourcePost", {
     pattern = "*/autoload/phpactor/input.vim",
     callback = function()
       vim.cmd([[
-        function! phpactor#input#choice(label, choices, keyMap, ResultHandler)
-          let g:nimble_asked = {'label': a:label, 'choices': keys(a:choices)}
-          throw 'cancelled'
-        endfunction
         function! phpactor#input#text(label, default, completionType, ResultHandler)
           let g:nimble_asked = {'label': a:label, 'default': a:default}
           throw 'cancelled'
@@ -871,23 +867,67 @@ checks["tools.php-refactor"] = function(p)
   else
     t.edit(path)
   end
+  local code = vim.api.nvim_get_current_win()
   vim.api.nvim_win_set_cursor(0, { 5, 6 })
   t.keys("<leader>pm")
   t.check(p .. (early and "<leader>pm loads phpactor" or "phpactor is loaded"), loaded("phpactor"))
-  local asked = vim.g.nimble_asked
+  -- phpactor's menu is a list with one choice per row, each with its letter, inside the screen.
+  local function menu()
+    local win = vim.api.nvim_get_current_win()
+    if vim.bo.filetype == "nimblepick" then
+      return win, vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    end
+  end
+  local mwin, mlines = menu()
+  t.check(p .. "<leader>pm opens the refactor menu in a list", mwin ~= nil, vim.inspect(messages))
+  if mwin then
+    t.check(p .. "titled with phpactor's question", mlines[1]:find('Class "Hello"', 1, true) ~= nil, mlines[1])
+    local rows, letter = {}, {}
+    for _, line in ipairs(mlines) do
+      local key, name = line:match("^  (%S) +(%l[%l ]*%l)$")
+      if key then
+        rows[#rows + 1], letter[name] = name, key
+      end
+    end
+    t.check(p .. "one choice per row, each with a letter", #rows > 3, vim.inspect(mlines))
+    t.check(p .. "import on p, as the README says", letter["import"] == "p", vim.inspect(letter))
+    local r = t.outer(mwin)
+    t.check(
+      p .. "the list fits inside the screen",
+      r.col >= 0 and r.col + r.width <= vim.o.columns and r.row + r.height <= vim.o.lines,
+      vim.inspect(r)
+    )
+    -- The letter goes to phpactor's handler for the question; here one that notes it.
+    vim.cmd([[
+      function! NimbleTestChose(name)
+        let g:nimble_chose = a:name
+      endfunction
+      let g:NimblePhpactorChoice = function('NimbleTestChose')
+    ]])
+    t.keys("p")
+    t.check(p .. "a letter picks its choice", vim.g.nimble_chose == "import", vim.inspect(vim.g.nimble_chose))
+    t.check(p .. "back in the file", vim.api.nvim_get_current_win() == code)
+  end
+  vim.g.nimble_chose = nil
+  t.keys("<leader>pm")
+  t.check(p .. "<leader>pm again opens it again", menu() ~= nil)
+  t.keys("<Esc>")
   t.check(
-    p .. "<leader>pm opens the refactor menu",
-    type(asked) == "table" and type(asked.choices) == "table" and #asked.choices > 0,
-    vim.inspect(asked) .. " " .. vim.inspect(messages)
+    p .. "Esc cancels",
+    vim.api.nvim_get_current_win() == code and menu() == nil and vim.g.nimble_chose == nil,
+    vim.inspect({ vim.api.nvim_get_current_win(), code, vim.bo.filetype, vim.g.nimble_chose })
   )
   vim.g.nimble_asked = vim.NIL
   t.keys("<leader>pn")
-  asked = vim.g.nimble_asked
+  local asked, chooser = vim.g.nimble_asked, menu()
   t.check(
     p .. "<leader>pn starts a new class (phpactor asks its first question)",
-    type(asked) == "table" and type(asked.label) == "string" and asked.label ~= "",
+    chooser ~= nil or type(asked) == "table" and type(asked.label) == "string" and asked.label ~= "",
     vim.inspect(asked) .. " " .. vim.inspect(messages)
   )
+  if chooser then
+    t.keys("<Esc>")
+  end
   t.check(p .. ":PhpactorClassNew exists", command("PhpactorClassNew"))
   local later = t.edit(root .. "/tests/Pest.php")
   t.check(p .. "a PHP file opened after has :PhpactorContextMenu", command("PhpactorContextMenu", later))
