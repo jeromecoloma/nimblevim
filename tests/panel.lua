@@ -1030,7 +1030,7 @@ check(
 )
 
 -- Narrow: one column, Enter opens the details under the row.
-vim.o.columns = 100
+vim.o.columns = 90
 vim.api.nvim_exec_autocmds("VimResized", {})
 info = panel.info()
 check("below the breakpoint the panel is narrow", info.narrow and config().width == frame_config().width - 2)
@@ -1175,7 +1175,7 @@ check(
   details()
 )
 panel.press("<Esc>")
-vim.cmd("winsize 100 30")
+vim.cmd("winsize 90 30")
 vim.api.nvim_exec_autocmds("VimResized", {})
 check("narrow", panel.info().narrow)
 panel.press("?")
@@ -1202,6 +1202,95 @@ for _, tab in ipairs({ "settings", "presets", "health" }) do
   paging(tab, true)
   panel.close()
 end
+vim.cmd("winsize 160 45")
+vim.api.nvim_exec_autocmds("VimResized", {})
+
+-- The list and details widths at common terminal sizes: the details beside the list from 100
+-- columns, every tab as drawn at 150. { list, details } or false for narrow; then the frame width.
+for _, s in ipairs({
+  { 80, 24, 78, { false, false, false, false, false } },
+  { 100, 28, 96, { { 50, 39 }, { 53, 36 }, { 50, 39 }, { 50, 39 }, { 53, 36 } } },
+  { 120, 34, 108, { { 50, 51 }, { 65, 36 }, { 50, 51 }, { 50, 51 }, { 58, 43 } } },
+  { 150, 42, 138, { { 50, 81 }, { 80, 51 }, { 50, 81 }, { 50, 81 }, { 58, 73 } } },
+}) do
+  vim.cmd(("winsize %d %d"):format(s[1], s[2]))
+  vim.api.nvim_exec_autocmds("VimResized", {})
+  for i, tab in ipairs({ "modules", "keys", "settings", "presets", "health" }) do
+    panel.open(tab)
+    local l, want = panel.info().layout, s[4][i]
+    local got = l.wide and { l.list_w, l.details.width } or false
+    local size = ("%s at %dx%d"):format(tab, s[1], s[2])
+    check(
+      size .. ": " .. (want and ("list %d, details %d"):format(want[1], want[2]) or "narrow"),
+      vim.deep_equal(got, want) and frame_config().width == s[3],
+      vim.inspect({ got, frame_config().width })
+    )
+    if l.wide then
+      local over = vim.iter(panel.details()):find(function(line)
+        return vim.fn.strdisplaywidth(line) > l.details.width
+      end)
+      check(size .. ": every details line fits the pane", over == nil, over)
+    end
+    panel.close()
+  end
+end
+
+-- A details line too long for the pane goes on under the piece it overflows in; Keys' list of the
+-- owner's other keys is cut instead.
+local function on_setting(name)
+  local i = vim.iter(ipairs(lines())):find(function(_, line)
+    return line:match("^    " .. vim.pesc(name) .. "  ") ~= nil
+  end)
+  check("row " .. name .. " is shown", i ~= nil, table.concat(lines(), "\n"))
+  vim.api.nvim_win_set_cursor(panel.info().win, { i, 0 })
+  vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.info().buf })
+end
+vim.cmd("winsize 100 28")
+vim.api.nvim_exec_autocmds("VimResized", {})
+panel.open("settings")
+on_setting("Colour theme")
+local shown = panel.details()
+local saved_at = vim.iter(ipairs(shown)):find(function(_, line)
+  return line:find("nimble.json, under$") ~= nil
+end)
+local function col_of(line, s)
+  return vim.fn.strdisplaywidth(line:sub(1, line:find(s, 1, true) - 1))
+end
+check(
+  "Saved in goes on under its value",
+  saved_at
+    and shown[saved_at + 1]:match("^%s+settings%.core%.theme$")
+    and col_of(shown[saved_at], "nimble.json") == col_of(shown[saved_at + 1], "settings"),
+  details()
+)
+on_setting("Indent width")
+shown = panel.details()
+saved_at = vim.iter(ipairs(shown)):find(function(_, line)
+  return line:find("nimble.json, under$") ~= nil
+end)
+check(
+  "a word too long for its room breaks after a dot",
+  saved_at
+    and shown[saved_at + 1]:match("^%s+settings%.core%.$")
+    and shown[saved_at + 2]:match("^%s+indent_width$")
+    and col_of(shown[saved_at + 2], "indent") == col_of(shown[saved_at], "nimble.json"),
+  details()
+)
+panel.open("keys")
+check(
+  "Keys' other keys are cut, one line each",
+  vim.iter(panel.details()):any(function(line)
+    return vim.endswith(line, "…")
+  end),
+  details()
+)
+panel.close()
+vim.cmd("winsize 150 42")
+vim.api.nvim_exec_autocmds("VimResized", {})
+panel.open("settings")
+on_setting("Colour theme")
+check("on one line at 150 columns", details():find("nimble.json, under settings.core.theme", 1, true), details())
+panel.close()
 vim.cmd("winsize 160 45")
 vim.api.nvim_exec_autocmds("VimResized", {})
 

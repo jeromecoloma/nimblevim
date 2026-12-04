@@ -38,7 +38,7 @@ local _, row = find("Outline sidebar")
 t.check("its row reads off", row and row:match("^  " .. OFF .. " Outline sidebar%s+off$") ~= nil, row)
 t.check(
   "at " .. vim.o.columns .. " columns the panel is one column",
-  panel.info().narrow == (vim.o.columns < 120),
+  panel.info().narrow == (vim.o.columns < 95),
   vim.inspect({ vim.o.columns, panel.info().narrow })
 )
 

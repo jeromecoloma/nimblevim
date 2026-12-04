@@ -360,9 +360,9 @@ panel.close()
 -- Narrow: Enter opens a row's details under it, Space changes the row.
 
 panel.open("settings")
-vim.o.columns = 100
+vim.o.columns = 90
 vim.api.nvim_exec_autocmds("VimResized", {})
-check("the panel is narrow at 100 columns", panel.info().narrow)
+check("the panel is narrow at 90 columns", panel.info().narrow)
 on_row("Indent width")
 check("the narrow footer offers enter open/close", footer():find("enter open/close", 1, true) ~= nil, footer())
 check("and space next choice", footer():find("space next choice", 1, true) ~= nil, footer())
