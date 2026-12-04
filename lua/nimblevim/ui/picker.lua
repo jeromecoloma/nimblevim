@@ -518,6 +518,12 @@ function M.create(opts)
         end
       end,
       unmount = function(self)
+        -- Insert mode ends here, before the prompt window closes. Left in Insert mode, the prompt
+        -- buffer keeps it to give back, and its deletion waits: any plugin that looks at that buffer
+        -- meanwhile (the first file opened loads several) brings Insert mode back in the file.
+        if state.prompt == vim.api.nvim_get_current_win() and vim.fn.mode() == "i" then
+          vim.cmd.stopinsert()
+        end
         if state.frame then
           state.frame:close()
         end
