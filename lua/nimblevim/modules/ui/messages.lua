@@ -1,3 +1,6 @@
+-- Blank cells between the last message's border and its text, as in every window over the editor.
+local PAD = require("nimblevim.ui.frame").pad
+
 -- A plugin first listed after startup (this module switched on live) loads at once, because
 -- VeryLazy has already fired.
 local function now_if_live(spec)
@@ -15,7 +18,13 @@ local function noice(name)
     if vim.bo.filetype == "noice" and vim.api.nvim_win_get_config(0).relative ~= "" then
       vim.cmd.wincmd("p")
     end
-    require("noice").cmd(name)
+    local n = require("noice")
+    local last = name == "last" and vim.tbl_get(require("noice.config").options, "commands", "last", "opts", "size")
+    if last then
+      -- The widest text that keeps the box, its padding and border, two cells inside each screen edge.
+      last.max_width = math.max(20, vim.o.columns - 2 * (2 + 1 + PAD))
+    end
+    n.cmd(name)
   end
 end
 
@@ -107,8 +116,8 @@ return {
                 },
               },
             },
-            -- The last message (<leader>nl) and confirm prompts keep noice's groups, whose border
-            -- is already on the window's fill; only the corners change.
+            -- Confirm prompts keep noice's groups, whose border is already on the window's fill;
+            -- only the corners change.
             popup = { border = { style = require("nimblevim.ui.frame").border } },
             confirm = { border = { style = require("nimblevim.ui.frame").border } },
           },
@@ -138,6 +147,26 @@ return {
             },
             { view = "mini", filter = { event = "msg_showmode" } },
             { filter = { event = "notify", find = "No information available" } },
+          },
+          -- The last message (<leader>nl) in a box as wide as its text, inside the screen: the level
+          -- icon, a title if it has one, and the text, with no event name or time.
+          commands = {
+            last = {
+              view = "popup",
+              opts = {
+                enter = true,
+                format = { "{level} ", "{title} ", "{message}" },
+                position = "50%",
+                size = { width = "auto", height = "auto", min_width = 32, max_height = 16 },
+                border = { style = require("nimblevim.ui.frame").border, padding = { 1, PAD } },
+                close = { keys = { "q", "<Esc>" } },
+                win_options = {
+                  wrap = true,
+                  linebreak = true,
+                  winhighlight = { Normal = "NimbleFrame", FloatBorder = "NimbleFrameBorder" },
+                },
+              },
+            },
           },
           presets = { bottom_search = true, command_palette = false },
           -- The level in the last message and the history: the kit's status icons.

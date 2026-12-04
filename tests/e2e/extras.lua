@@ -301,10 +301,10 @@ for _, lhs in ipairs({ "<leader>nd", "<leader>na", "<leader>nh" }) do
   close_noice()
 end
 require("noice").cmd = noice_cmd
--- The last message and confirm prompts keep noice's groups and take the shared square border, its
--- cells on the window's own fill. nui draws a list border in a window of its own, under the text
--- window; the confirm prompt's title is on its top edge, so the corners, the sides and the cell
--- inside them are checked. The popup is 120 cells wide: the screen is made wider to show it whole.
+-- The last message is in a window over the editor (NimbleFrame) and confirm prompts keep noice's
+-- groups; both take the shared square border, its cells on the window's own fill. nui draws a list
+-- border in a window of its own, under the text window; the confirm prompt's title is on its top
+-- edge, so the corners, the sides and the cell inside them are checked.
 local b = require("nimblevim.ui.frame").border
 local function frame_ok(normal, border)
   for _, win in ipairs(vim.api.nvim_list_wins()) do
@@ -332,16 +332,46 @@ local function frame_ok(normal, border)
   end
   return false, "no " .. normal .. " window with a square border"
 end
+-- It fits on the screen whatever the text's length, the text two cells in from the border, and
+-- shows the message alone: no event name ("msg_show") and no time.
+local function last_message(text)
+  vim.api.nvim_echo({ { text } }, true, {})
+  t.keys("<leader>nl")
+  t.wait(3000, function()
+    return vim.bo.filetype == "noice" and vim.api.nvim_win_get_config(0).relative ~= ""
+  end)
+  local shown = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+  local inner = vim.api.nvim_win_get_position(0)
+  local ok, why = frame_ok("NimbleFrame", "NimbleFrameBorder")
+  local r = { row = -1, col = -1, width = 0, height = 0 }
+  for _, w in ipairs(vim.api.nvim_list_wins()) do
+    local first = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(w), 0, 1, false)[1] or ""
+    if vim.wo[w].winhighlight:find("Normal:NimbleFrame", 1, true) and vim.startswith(first, b[1]) then
+      r = t.outer(w)
+    end
+  end
+  close_noice()
+  vim.cmd.wincmd("p")
+  return r, inner, shown, ok, why
+end
 local columns = vim.o.columns
-vim.o.columns = 150
-vim.notify("nimble message 6")
-t.keys("<leader>nl")
-t.wait(3000, function()
-  return vim.bo.filetype == "noice" and vim.api.nvim_win_get_config(0).relative ~= ""
-end)
-t.check("the last message has the square border on its fill", frame_ok("NoicePopup", "NoicePopupBorder"))
-close_noice()
-vim.cmd.wincmd("p")
+vim.o.columns = 120
+for _, text in ipairs({ "nimble message 6", ("nimble long message "):rep(12) }) do
+  local r, inner, shown, ok, why = last_message(text)
+  local label = #text > 20 and "a long last message" or "the last message"
+  t.check(label .. " has the square border on the window fill", ok, why)
+  t.check(
+    label .. " fits inside the screen",
+    r.col >= 1 and r.col + r.width <= vim.o.columns - 1,
+    vim.inspect({ outer = r, columns = vim.o.columns })
+  )
+  t.check(label .. " has its text two cells in from the border", inner[2] - r.col == 3, vim.inspect({ r, inner }))
+  t.check(
+    label .. " shows the message without the event name or the time",
+    shown:find("nimble", 1, true) and not shown:find("msg_show", 1, true) and not shown:find("%d%d:%d%d:%d%d"),
+    shown
+  )
+end
 vim.o.columns = columns
 -- Headless, confirm() does not wait for a key, so noice is handed the two events a real prompt
 -- sends it: the message, then the prompt line.
