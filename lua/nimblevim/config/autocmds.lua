@@ -65,6 +65,22 @@ function M.setup()
     end,
   })
 
+  local recent = require("nimblevim.util.recent")
+  autocmd("BufEnter", {
+    group = group,
+    desc = "Note when each file was opened",
+    callback = function(args)
+      recent.entered(args.buf)
+    end,
+  })
+  autocmd("VimLeavePre", {
+    group = group,
+    desc = "Save when each file was opened",
+    callback = function()
+      recent.save()
+    end,
+  })
+
   local before_yank
   autocmd("CursorMoved", {
     group = group,

@@ -48,6 +48,25 @@ end
 
 local ns = vim.api.nvim_create_namespace("nimblevim.frame")
 local count = 0
+-- The frames open now, with a fading layer (M.open() with a backdrop).
+local shown = {}
+
+-- Fired as User NimbleFrame when a frame with a fading layer opens, moves or closes.
+local function changed()
+  vim.api.nvim_exec_autocmds("User", { pattern = "NimbleFrame", modeline = false })
+end
+
+-- The outer rectangles ({ row, col, width, height }, editor cells) of the frames open now that fade
+-- the screen behind them.
+function M.covers()
+  local out = {}
+  for f in pairs(shown) do
+    if f:valid() then
+      out[#out + 1] = f.layout.outer
+    end
+  end
+  return out
+end
 
 -- The border's thickness on each side, for any 'winborder' value or nvim_open_win() border.
 ---@return { top: integer, right: integer, bottom: integer, left: integer }
@@ -468,6 +487,9 @@ function Frame:relayout()
   if self.opts.on_resize then
     self.opts.on_resize(self)
   end
+  if shown[self] then
+    changed()
+  end
 end
 
 function Frame:close()
@@ -483,6 +505,10 @@ function Frame:close()
   end
   if self.opts.on_close then
     self.opts.on_close(self)
+  end
+  if shown[self] then
+    shown[self] = nil
+    changed()
   end
 end
 
@@ -604,6 +630,10 @@ function M.open(opts)
     end,
   })
   self:render()
+  if self.backdrop then
+    shown[self] = true
+    changed()
+  end
   return self
 end
 

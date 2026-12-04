@@ -353,6 +353,7 @@ end
 -- Reading the editor -------------------------------------------------------------------------
 
 local last_file -- the listed buffer last entered, current while a sidebar or a float has focus
+local prev_file -- the one before it: a buffer can be listed for a moment (the quickfix list's)
 local last_win -- the window that showed it, whose position the bar keeps showing meanwhile
 
 -- Read without vim.bo: getting a buffer's option switches to that buffer for a moment, and the bar
@@ -364,7 +365,9 @@ end
 local function current_file()
   local buf = vim.api.nvim_get_current_buf()
   if is_file(buf) then
-    last_file = buf
+    if buf ~= last_file then
+      prev_file, last_file = last_file, buf
+    end
     if vim.api.nvim_win_get_config(0).relative == "" then
       last_win = vim.api.nvim_get_current_win()
     end
@@ -372,6 +375,9 @@ local function current_file()
   end
   if is_file(last_file) then
     return last_file
+  end
+  if is_file(prev_file) then
+    return prev_file
   end
 end
 
@@ -589,6 +595,15 @@ function M.setup()
     end,
   })
   vim.api.nvim_create_autocmd("OptionSet", { group = group, pattern = "buflisted", callback = redraw })
+  -- The quickfix and location lists are not files: out of the buffer list, so out of the bar, its
+  -- numbers and space b.
+  vim.api.nvim_create_autocmd("FileType", {
+    group = group,
+    pattern = "qf",
+    callback = function(args)
+      vim.bo[args.buf].buflisted = false
+    end,
+  })
   vim.api.nvim_create_autocmd("User", { group = group, pattern = "GitSignsUpdate", callback = redraw })
   vim.api.nvim_create_autocmd("User", { group = group, pattern = "NimbleModuleOn", callback = M.refresh })
   vim.api.nvim_create_autocmd("ColorScheme", {
