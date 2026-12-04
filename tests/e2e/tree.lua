@@ -341,6 +341,29 @@ t.check(
 )
 t.check("and the file has the cursor", vim.api.nvim_get_current_win() == left)
 
+-- A refresh of the tree (on a git or file event) still running when a file opens draws the tree
+-- when it ends: the tree stays closed.
+t.keys("<leader>e")
+t.wait(5000, function()
+  return tree_win() ~= nil and tree_text():find("alpha.lua", 1, true) ~= nil
+end)
+require("neo-tree.sources.manager").refresh("filesystem")
+require("neo-tree.sources.manager").refresh("filesystem")
+enter_on("alpha.lua")
+t.check(
+  "the tree closes with a refresh running",
+  t.wait(10000, function()
+    return tree_win() == nil
+  end)
+)
+t.check(
+  "and the refresh does not open it again",
+  not t.wait(1000, function()
+    return tree_win() ~= nil
+  end)
+)
+t.check("the file keeps the cursor", name_in(vim.api.nvim_get_current_win()) == "alpha.lua")
+
 vim.api.nvim_set_current_win(left)
 vim.cmd.edit(vim.fn.fnameescape(project .. "/src/alpha.lua"))
 vim.cmd("rightbelow vsplit")
