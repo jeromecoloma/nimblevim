@@ -271,6 +271,23 @@ t.check(
   end),
   vim.inspect(outline_lines())
 )
+t.check(
+  "the cursor past every symbol: its cursor starts on the first symbol, not the title",
+  vim.api.nvim_win_get_cursor(outline_win())[1] == 2,
+  vim.inspect(vim.api.nvim_win_get_cursor(outline_win()))
+)
+vim.cmd("OutlineClose")
+vim.api.nvim_set_current_win(lua_win)
+vim.api.nvim_win_set_cursor(lua_win, { 2, 0 })
+vim.cmd("Outline")
+t.wait(20000, function()
+  return row_of("M.add") ~= nil or row_of("add") ~= nil
+end)
+t.check(
+  "the cursor between symbols: on the nearest one after it",
+  vim.api.nvim_win_get_cursor(outline_win())[1] == (row_of("M.add") or row_of("add")),
+  vim.inspect(vim.api.nvim_win_get_cursor(outline_win())) .. vim.inspect(outline_lines())
+)
 local add = row_of("M.add") or row_of("add")
 t.check("a function is a function", kind_at(add) == "function", kind_at(add))
 local width = vim.fn.strdisplaywidth(outline_lines()[add])

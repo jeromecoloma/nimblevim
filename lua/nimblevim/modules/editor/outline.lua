@@ -297,6 +297,18 @@ local function mark_here(st)
     st.place = nil
   end
   if not index then
+    -- No symbol holds the cursor: the outline's cursor goes to the nearest one after it, or the
+    -- first, rather than the title row.
+    if valid(st.win) and #st.rows > 0 and (place or vim.api.nvim_get_current_win() ~= st.win) then
+      local near
+      for i, row in ipairs(st.rows) do
+        local r = row.symbol.range
+        if before(pos, r) and (not near or not before(st.rows[near].symbol.range, r)) then
+          near = i
+        end
+      end
+      vim.api.nvim_win_set_cursor(st.win, { FIRST + (near or 1), 0 })
+    end
     return
   end
   st.here = index
