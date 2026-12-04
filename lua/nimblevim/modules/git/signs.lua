@@ -1,10 +1,3 @@
-local function gitsigns(fn, ...)
-  local args = { ... }
-  return function()
-    require("gitsigns")[fn](unpack(args))
-  end
-end
-
 -- The change preview: the change under the cursor in a window under its line, "Change 1 of 2"
 -- with its icon and its lines at the top, the removed and added lines without the indent they
 -- share, a blank row, and the keys under a rule. ]h and [h move it along while it is open; gp
@@ -126,6 +119,84 @@ local function show_blame(buf, win, f)
   draw()
 end
 
+-- The porcelain output of git blame for one line -> { sha, author, time, summary }.
+local function parse_blame(out)
+  local sha = out:match("^(%x+) ")
+  if not sha then
+    return nil
+  end
+  local info = { sha = sha }
+  for line in out:gmatch("[^\n]+") do
+    local key, value = line:match("^([%w-]+) (.*)$")
+    if key == "author" or key == "summary" then
+      info[key] = value
+    elseif key == "author-time" then
+      info.time = tonumber(value)
+    end
+  end
+  return info
+end
+
+-- gb: who last changed the cursor's line, in a window under it lined up with its text: the author
+-- behind the commit icon and the time in the header, the commit and its subject under them. git
+-- reads the buffer as it is, so the line is the one on screen even with unsaved changes. Again
+-- from the same place: go into it.
+local function blame()
+  local lsp = require("nimblevim.util.lsp")
+  if lsp.enter_popup("blame") then
+    return
+  end
+  local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
+  local file = vim.api.nvim_buf_get_name(buf)
+  if vim.bo[buf].buftype ~= "" or file == "" then
+    return
+  end
+  local cursor = vim.api.nvim_win_get_cursor(win)
+  local text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n") .. "\n"
+  local cmd = { "git", "-C", vim.fs.dirname(file), "blame", "--porcelain", "-L", cursor[1] .. ",+1" }
+  vim.list_extend(cmd, { "--contents", "-", "--", vim.fs.basename(file) })
+  vim.system(cmd, { stdin = text, text = true }, function(r)
+    vim.schedule(function()
+      if
+        vim.api.nvim_get_current_win() ~= win
+        or vim.api.nvim_win_get_buf(win) ~= buf
+        or not vim.deep_equal(vim.api.nvim_win_get_cursor(win), cursor)
+      then
+        return
+      end
+      local info = r.code == 0 and parse_blame(r.stdout)
+      if not info then
+        local why = vim.split(vim.trim(r.stderr or ""), "\n")[1]
+        return vim.notify("Blame: " .. (why ~= "" and why or "git has no blame for this line"), vim.log.levels.WARN)
+      end
+      local title, count, body = info.author or "", info.time and os.date("%Y-%m-%d %H:%M", info.time) or "", {}
+      if info.sha:match("^0+$") then
+        title, count = "You", "not committed yet"
+      else
+        body[1] = { { info.sha:sub(1, 8), "NimbleFrameCount" }, { "  " }, { info.summary or "", "NimbleFrameText" } }
+      end
+      local width = 0
+      for _, line in ipairs(body) do
+        local w = 0
+        for _, chunk in ipairs(line) do
+          w = w + vim.api.nvim_strwidth(chunk[1])
+        end
+        width = math.max(width, w)
+      end
+      local wininfo = vim.fn.getwininfo(win)[1]
+      local col = wininfo.wincol - 1 + wininfo.textoff + vim.fn.indent(cursor[1]) - vim.fn.winsaveview().leftcol
+      lsp.open_popup("blame", col, {
+        icon = "git.commit",
+        title = title,
+        count = count,
+        body = body,
+        body_width = width + SLACK,
+        body_height = #body,
+      })
+    end)
+  end)
+end
+
 local function preview()
   local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
   local lsp = require("nimblevim.util.lsp")
@@ -182,7 +253,7 @@ local function preview()
   end)
   f:map("gb", function()
     vim.api.nvim_set_current_win(win)
-    require("gitsigns").blame_line()
+    blame()
   end)
 end
 
@@ -221,7 +292,7 @@ return {
       desc = "Previous change",
     },
     { "n", "gp", preview, desc = "Preview the change" },
-    { "n", "gb", gitsigns("blame_line"), desc = "Blame this line" },
+    { "n", "gb", blame, desc = "Blame this line" },
   },
   plugins = function()
     return {

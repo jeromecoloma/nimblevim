@@ -4,7 +4,7 @@ A Neovim setup with flat shortcuts and features you switch on and off in a panel
 
 ## What it is
 
-Nimble Vim is a Neovim setup with flat shortcuts: one or two keys after Space or comma, no menus to walk through. Diagnostic text shows beside the cursor's line only, format on save is off, and indent is 2 spaces. Most features are modules that you switch on and off in a panel (`,m`). It is built on plain lazy.nvim, with no LazyVim underneath.
+Nimble Vim is a Neovim setup with flat shortcuts: one or two keys after Space or comma, no menus to walk through. Diagnostic text shows beside the cursor's line only, format on save is off, and indent is 2 spaces (4 in PHP and Blade, as Pint writes PHP). Most features are modules that you switch on and off in a panel (`,m`). It is built on plain lazy.nvim, with no LazyVim underneath.
 
 It comes in two repositories: this plugin (`nimblevim`) and a starter config ([nimblevim-starter](https://github.com/jeromecoloma/nimblevim-starter)) that loads it and holds your own settings. You clone the starter; lazy.nvim installs the plugin.
 
@@ -528,7 +528,7 @@ What is yours lives in the starter folder, `~/.config/nimble`:
 | Setting | Choices | Default | Where it applies |
 | --- | --- | --- | --- |
 | Colour theme | nimble, tokyonight | nimble | at once |
-| Indent width | 2, 4 | 2 | at once; a file type or `.editorconfig` may set its own |
+| Indent width | 2, 4 | 2 | at once; PHP and Blade files use 4, and a file type or `.editorconfig` may set its own |
 | Format on save (`editor.format`) | yes, no | no | at once |
 | PHP version (`lang.php`) | 8.2, 8.3, 8.4, 8.5 | 8.4 | at once, for Intelephense |
 | AI tool (`ai.sidekick`) | ask, claude, codex, gemini, copilot, opencode, cursor, aider, crush, grok, qwen, amazon_q, pi | claude | at once |

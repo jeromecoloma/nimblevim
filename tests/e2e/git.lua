@@ -286,6 +286,8 @@ t.check(
 )
 t.check("and gitsigns draws nothing", blame() == nil, vim.inspect({ blame() }))
 
+-- gb: a window over the editor under the line, its text lined up with the line's: the commit icon,
+-- the author and the time in the header, then the commit and its subject.
 vim.api.nvim_win_set_cursor(0, { 2, 0 })
 t.keys("gb")
 t.check(
@@ -296,6 +298,38 @@ t.check(
   end),
   float_text()
 )
+local bwin = preview()
+local blines = bwin and vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(bwin), 0, -1, false) or {}
+local head = vim.system({ "git", "-C", dir, "rev-parse", "--short=8", "HEAD" }, { text = true }):wait().stdout
+t.check("in a window with a border", bwin ~= nil, float_text())
+if bwin then
+  local commit = require("nimblevim.ui.icons").get("git.commit").glyph
+  t.check(
+    "a square border on the window fill",
+    t.border(t.outer(bwin), t.hex("NimbleFrameBorder"), t.hex("NimbleFrame", "bg")),
+    vim.wo[bwin].winhighlight
+  )
+  t.check(
+    "the header: the commit icon, the author, the time",
+    blines[1]:match("^  " .. vim.pesc(commit) .. " Nimble Test%s+%d%d%d%d%-%d%d%-%d%d %d%d:%d%d$") ~= nil,
+    blines[1]
+  )
+  t.check(
+    "then a blank row, the commit and its subject",
+    blines[2] == "" and blines[3] == "  " .. vim.trim(head) .. "  first",
+    vim.inspect(blines)
+  )
+  local bcfg, crow = vim.api.nvim_win_get_config(bwin), vim.fn.screenpos(main, 2, 1)
+  t.check("under the line", bcfg.row == crow.row, vim.inspect({ bcfg.row, crow.row }))
+  t.check("its text lined up with the line's", bcfg.col + 1 + 2 == crow.col - 1, vim.inspect({ bcfg.col, crow.col }))
+  t.keys("<Esc>")
+  t.check(
+    "Esc closes it",
+    t.wait(2000, function()
+      return preview() == nil
+    end)
+  )
+end
 close_floats()
 
 -- A line that became three is one change, as in the Git drawing: not split by 'diffopt' linematch.
