@@ -196,6 +196,26 @@ t.check("the top bar numbers them again", shown:find("   2  " .. TXT .. "three.t
 t.keys("<leader>2")
 t.check("<leader>2 follows the new numbers", current() == "three", current())
 
+-- The quickfix and location lists (grr, Ctrl-q in the finder) are not files: not in the top bar.
+local file_win = vim.api.nvim_get_current_win()
+tabline() -- drawn with the file current, as a screen would before the lists open
+vim.fn.setqflist({ { filename = files[1], lnum = 1, text = "one" } })
+vim.cmd("copen")
+vim.fn.setloclist(file_win, { { filename = files[3], lnum = 1, text = "three" } })
+vim.api.nvim_set_current_win(file_win)
+vim.cmd("lopen")
+t.check("the lists are open", vim.bo.buftype == "quickfix" and #vim.fn.getwininfo() >= 3)
+shown = tabline()
+t.check("not in the top bar", not shown:find("No Name", 1, true) and not shown:find("   3  ", 1, true), shown)
+t.check("still two buffers, for the numbers and space b", listed() == 2 and #require("nimblevim.util.buffers").list() == 2, listed())
+local res = vim.api.nvim_eval_statusline(vim.o.tabline, { use_tabline = true, highlights = true })
+local cur = vim.iter(res.highlights):find(function(h)
+  return h.group == "NimbleBarTabNumberCurrent"
+end)
+t.check("the file beside them stays the current tab", cur and res.str:sub(cur.start + 1, cur.start + 1) == "2", shown)
+vim.cmd("lclose | cclose")
+vim.api.nvim_set_current_win(file_win)
+
 t.keys("<leader>Q")
 t.check(
   "<leader>Q closes every file buffer",
