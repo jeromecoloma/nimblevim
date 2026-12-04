@@ -246,6 +246,15 @@ keys("q")
 check("q cancels, back to the float", vim.api.nvim_get_current_win() == panel)
 vim.api.nvim_win_close(panel, true)
 
+-- With a key for each item (phpactor's letters): the keys in place of the numbers, and they pick.
+vim.api.nvim_set_current_win(edit)
+h = pick.open({ "copy", "inflect", "move" }, { title = "Class", keys = { "c", "i", "j" } }, choose)
+text = lines(h.frame.buf)
+check("each row starts with its key", text[3] == "  c  copy" and text[5] == "  j  move", vim.inspect(text))
+check("a-z pick", text[8]:find("a-z pick", 1, true) ~= nil, text[8])
+keys("j")
+check("an item's key picks it, even j", choice == "move" and index == 3 and #floats() == 0)
+
 -- The floating terminal: 122 x 32 at 150 x 42, the shell inside the deep box.
 local term = require("nimblevim.util.terminal")
 vim.api.nvim_set_current_win(edit)

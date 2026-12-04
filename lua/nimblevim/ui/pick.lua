@@ -40,6 +40,7 @@ end
 --   confirm     the word after enter in the key row (default "choose")
 --   width       outer width (default 52, wider for long items)
 --   at          as ui/input.lua takes it (default "cursor")
+--   keys        a key for each item (a letter), shown and taken instead of the numbers
 --   backdrop    default: on over the editor, off over another float
 -- on_choice(item, index) gets the item picked, or nil, nil on esc or when focus leaves.
 -- Returns { frame, select = fn(index), close = fn } (close cancels).
@@ -53,6 +54,12 @@ function M.open(items, opts, on_choice)
   end
 
   local nw = #tostring(n)
+  if opts.keys then
+    nw = 1
+    for _, key in pairs(opts.keys) do
+      nw = math.max(nw, vim.api.nvim_strwidth(key))
+    end
+  end
   local labels, widest = {}, 0
   for i, item in ipairs(items) do
     local label = (opts.format or tostring)(item)
@@ -66,10 +73,10 @@ function M.open(items, opts, on_choice)
     end
     widest = math.max(widest, w)
   end
-  local digits = math.min(n, 9)
+  local digits = opts.keys and 0 or math.min(n, 9)
   local keys = {
     { "<CR>", opts.confirm or "choose" },
-    { digits > 1 and ("1-" .. digits) or "1", "pick" },
+    { opts.keys and "a-z" or digits > 1 and ("1-" .. digits) or "1", "pick" },
     { "<Esc>", "cancel", right = true },
   }
 
@@ -131,7 +138,10 @@ function M.open(items, opts, on_choice)
     for i = handle.top, math.min(n, handle.top + shown - 1) do
       local selected = i == handle.selected
       local row = {
-        { ("%" .. nw .. "d"):format(i), selected and "NimblePrompt" or "NimbleKeyLabel" },
+        {
+          ("%" .. nw .. "s"):format(opts.keys and (opts.keys[i] or "") or i),
+          selected and "NimblePrompt" or "NimbleKeyLabel",
+        },
         { string.rep(" ", M.gap) },
       }
       rows[#rows + 1] = vim.list_extend(row, labels[i])
@@ -172,6 +182,12 @@ function M.open(items, opts, on_choice)
   end
   for _, lhs in ipairs({ "<Esc>", "q", "<C-c>" }) do
     f:map(lhs, handle.close)
+  end
+  -- An item's own key wins over j, k and q.
+  for i, key in pairs(opts.keys or {}) do
+    f:map(key, function()
+      finish(i, true)
+    end)
   end
   handle.draw()
   return handle
