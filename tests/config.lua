@@ -255,17 +255,19 @@ check("a write leaves a backup", #backups == 1 and vim.fn.readfile(backups[1])[1
 vim.cmd("silent bwipeout")
 
 local events =
-  { "BufEnter", "CursorHold", "CursorHoldI", "FocusGained", "BufReadPost", "CursorMoved", "TextYankPost", "VimEnter" }
+  { "CursorHold", "CursorHoldI", "FocusGained", "BufReadPost", "CursorMoved", "TextYankPost", "VimEnter", "VimLeavePre" }
 for _, event in ipairs(events) do
   local n = #vim.api.nvim_get_autocmds({ group = "nimblevim", event = event })
   check("one " .. event .. " autocmd", n == 1, n)
 end
+local n = #vim.api.nvim_get_autocmds({ group = "nimblevim", event = "BufEnter" })
+check("two BufEnter autocmds: reload, and note the file opened", n == 2, n)
 for _, ft in ipairs(autocmds.prose) do
   local n = #vim.api.nvim_get_autocmds({ group = "nimblevim", event = "FileType", pattern = ft })
   check("one FileType " .. ft .. " autocmd", n == 1, n)
 end
 local total = #vim.api.nvim_get_autocmds({ group = "nimblevim" })
-check("no other autocmds", total == #events + #autocmds.prose, total)
+check("no other autocmds", total == #events + 2 + #autocmds.prose, total)
 
 local md = vim.api.nvim_create_buf(true, false)
 vim.api.nvim_set_current_buf(md)

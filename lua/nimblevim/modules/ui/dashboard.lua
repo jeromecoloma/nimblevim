@@ -65,7 +65,7 @@ end
 
 -- Data ------------------------------------------------------------------------------------------
 
--- The files last opened under this folder, newest first: { path, name, folder }.
+-- The files last opened under this folder, newest first (util/recent.lua): { path, name, folder }.
 local function recent(cwd)
   local roots = { cwd }
   local real = vim.uv.fs_realpath(cwd)
@@ -73,8 +73,7 @@ local function recent(cwd)
     roots[2] = real
   end
   local out, seen = {}, {}
-  for _, file in ipairs(vim.v.oldfiles) do
-    local path = vim.fs.normalize(file)
+  for _, path in ipairs(require("nimblevim.util.recent").files()) do
     for _, root in ipairs(roots) do
       local rel = vim.startswith(path, root .. "/") and path:sub(#root + 2)
       if rel and not seen[rel] and not rel:find("^%.git/") and vim.fn.filereadable(path) == 1 then

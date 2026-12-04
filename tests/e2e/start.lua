@@ -128,6 +128,8 @@ vim.fn.chdir(shop)
 local session = require("nimblevim.modules").get("editor.session")
 vim.fn.delete(session.file())
 vim.fn.delete(session.file(false))
+-- Opened before, the newest last; and Neovim's list, as the last start read it.
+vim.cmd("edit README.md | edit routes/web.php | edit app/Services/CartService.php")
 vim.v.oldfiles = {
   shop .. "/app/Services/CartService.php",
   shop .. "/routes/web.php",
@@ -234,6 +236,42 @@ vim.cmd("NimbleStart")
 buf = vim.api.nvim_get_current_buf()
 t.keys("3")
 t.check("3 opens the third file", vim.fn.expand("%:t") == "README.md", vim.fn.expand("%:t"))
+
+-- Files opened within one second (Neovim's own list keeps times to the second): newest first.
+vim.cmd("edit app/Services/CartService.php | edit routes/web.php | edit README.md")
+vim.cmd("NimbleStart")
+buf = vim.api.nvim_get_current_buf()
+local order = {}
+for _, l in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+  local n, name = l:match("^%s*([1-5])  %S+ (%S+)")
+  if n then
+    order[#order + 1] = name
+  end
+end
+t.check(
+  "files opened in one go: newest first",
+  vim.deep_equal(order, { "README.md", "web.php", "CartService.php" }),
+  vim.inspect(order)
+)
+t.keys("<leader>h")
+local recent_prompt
+t.wait(5000, function()
+  recent_prompt = vim.iter(vim.api.nvim_list_bufs()):find(function(b)
+    return vim.api.nvim_buf_is_valid(b) and vim.bo[b].filetype == "TelescopePrompt"
+  end)
+  return recent_prompt
+end)
+local listed = {}
+if recent_prompt then
+  local picker = require("telescope.actions.state").get_current_picker(recent_prompt)
+  for i = 1, 3 do
+    local entry = picker.finder.results[i]
+    listed[i] = entry and vim.fs.basename(entry.value)
+  end
+  t.check("space h is Recent files", picker.prompt_title == "Recent files", picker.prompt_title)
+  require("telescope.actions").close(recent_prompt)
+end
+t.check("space h lists them newest first too", vim.deep_equal(listed, { "README.md", "web.php", "CartService.php" }), vim.inspect(listed))
 
 -- A smaller screen lays it out again.
 vim.cmd("NimbleStart")

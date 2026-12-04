@@ -171,8 +171,28 @@ function M.buffers()
   builtin().buffers()
 end
 
+-- Telescope's oldfiles picker with its settings, on the files last opened, newest first
+-- (util/recent.lua), but for the current one.
 function M.recent()
-  builtin().oldfiles()
+  local opts = vim.deepcopy(require("telescope.config").pickers.oldfiles or {})
+  local conf = require("telescope.config").values
+  local current = vim.api.nvim_buf_get_name(0)
+  local files = vim.tbl_filter(function(path)
+    local stat = path ~= current and vim.uv.fs_stat(path)
+    return stat and stat.type == "file" or false
+  end, require("nimblevim.util.recent").files())
+  require("telescope.pickers")
+    .new(opts, {
+      prompt_title = "Recent files",
+      __locations_input = true,
+      finder = require("telescope.finders").new_table({
+        results = files,
+        entry_maker = opts.entry_maker or require("telescope.make_entry").gen_from_file(opts),
+      }),
+      sorter = conf.file_sorter(opts),
+      previewer = conf.grep_previewer(opts),
+    })
+    :find()
 end
 
 local function has_symbols(bufnr)
