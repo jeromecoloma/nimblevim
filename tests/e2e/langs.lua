@@ -54,7 +54,7 @@ local LANGS = {
   {
     id = "lang.rust",
     file = write("rs/src/main.rs", { "fn main(){", 'println!("hi");}' }),
-    servers = { "rust_analyzer" },
+    servers = { "rust-analyzer" },
     formatters = { "rustfmt" },
     parsers = { "rust", "toml" },
     tools = {},

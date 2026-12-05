@@ -3,6 +3,12 @@
 -- Your own go in lua/user/presets.lua in your config, in the same shape.
 return {
   {
+    name = "Rust",
+    desc = "Rust and Cargo, plus cargo tests and git commands",
+    on = { "git.fugitive", "tools.test", "tools.diagnostics-list" },
+    off = { "lang.python", "lang.dart", "lang.php", "lang.web", "tools.php-refactor" },
+  },
+  {
     name = "PHP / Laravel",
     desc = "PHP and web, plus Pest tests and git commands",
     on = { "git.fugitive", "tools.test", "tools.diagnostics-list" },

@@ -1,5 +1,5 @@
--- lang.rust alone: rust-analyzer from the toolchain attaches in a Cargo project, rustfmt on
--- <leader>f, highlighting. Needs rust-analyzer and rustfmt on PATH (rustup).
+-- lang.rust alone: rust-analyzer from the toolchain attaches in a Cargo project through
+-- rustaceanvim, with the Rust keys, rustfmt on <leader>f, highlighting. Needs rust-analyzer and rustfmt on PATH (rustup).
 local t = require("e2e.helper")
 
 vim.o.swapfile = false
@@ -52,10 +52,14 @@ local client
 t.check(
   "rust-analyzer attaches",
   t.wait(60000, function()
-    client = vim.lsp.get_clients({ bufnr = buf, name = "rust_analyzer" })[1]
+    client = vim.lsp.get_clients({ bufnr = buf, name = "rust-analyzer" })[1]
     return client and client.initialized
   end)
 )
+t.check("rustaceanvim starts the only Rust server", #vim.lsp.get_clients({ bufnr = buf }) == 1)
+for _, lhs in ipairs({ "<leader>cr", "<leader>ce", "<leader>cm", "<leader>co" }) do
+  t.check(lhs .. " is set in the Rust buffer", vim.fn.maparg(lhs, "n", false, true).buffer == 1)
+end
 t.check("its root is the Cargo.toml folder", client.root_dir == vim.uv.fs_realpath(dir), client.root_dir)
 
 local names = vim.tbl_map(function(f)
@@ -77,7 +81,7 @@ vim.env.PATH = "/usr/bin:/bin"
 local spec = require("nimblevim.modules").get("lang.rust").plugins()
 t.check(
   "without rust-analyzer the server is left out",
-  vim.tbl_get(spec[1], "opts", "servers", "rust_analyzer") == false
+  vim.tbl_get(spec[1], "opts", "servers", "rust_analyzer") == false and vim.g.rustaceanvim.server.auto_attach() == false
 )
 vim.cmd.source(vim.fs.joinpath(t.repo, "ftplugin/rust.lua"))
 vim.env.PATH = path

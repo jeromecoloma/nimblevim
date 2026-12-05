@@ -11,7 +11,7 @@ end
 
 return {
   id = "tools.test",
-  name = "Test runner (Pest)",
+  name = "Test runner (cargo, Pest)",
   group = "Tools",
   default = false,
   needs = { "editor.syntax" },
@@ -22,7 +22,7 @@ return {
   },
   plugins = function()
     return {
-      { "nvim-treesitter/nvim-treesitter", opts = { ensure_installed = { "php" } } },
+      { "nvim-treesitter/nvim-treesitter", opts = { ensure_installed = { "rust", "php" } } },
       {
         "nvim-neotest/neotest",
         cmd = "Neotest",
@@ -51,8 +51,13 @@ return {
           -- after a run and its signs. Tests print for the frame's width.
           local tests = require("nimblevim.ui.tests")
           local neotest = require("neotest")
+          -- cargo tests come from rustaceanvim, which lang.rust brings.
+          local adapters = { require("neotest-pest") }
+          if require("nimblevim.modules").running("lang.rust") then
+            table.insert(adapters, 1, require("rustaceanvim.neotest"))
+          end
           neotest.setup({
-            adapters = { require("neotest-pest") },
+            adapters = adapters,
             consumers = { nimble_tests = tests.consumer },
             summary = { enabled = false },
             output = { open_on_run = false },
