@@ -4,7 +4,7 @@ A Neovim setup with flat shortcuts and features you switch on and off in a panel
 
 ## What it is
 
-Nimble Vim is a Neovim setup with flat shortcuts: one or two keys after Space or comma, no menus to walk through. Diagnostic text shows beside the cursor's line only, format on save is off, and indent is 2 spaces (4 in PHP and Blade, as Pint writes PHP). Most features are modules that you switch on and off in a panel (`,m`). It is built on plain lazy.nvim, with no LazyVim underneath.
+Nimble Vim is a Neovim setup with flat shortcuts: one or two keys after Space or comma, no menus to walk through. Diagnostic text shows beside the cursor's line only, format on save is off, and indent is 2 spaces (4 in PHP and Blade, as Pint writes PHP). Rust is the lead language: rust-analyzer through rustaceanvim, with clippy on save, Cargo runnables, macro expansion and error explanations on keys, crate versions in `Cargo.toml` from crates.nvim, and cargo tests in a sidebar. PHP and Laravel, the web, Python, Dart, Markdown and more are there too. Most features are modules that you switch on and off in a panel (`,m`). It is built on plain lazy.nvim, with no LazyVim underneath.
 
 It comes in two repositories: this plugin (`nimblevim`) and a starter config ([nimblevim-starter](https://github.com/jeromecoloma/nimblevim-starter)) that loads it and holds your own settings. You clone the starter; lazy.nvim installs the plugin.
 
@@ -37,10 +37,10 @@ Optional. Nimble Vim works without them:
 
 | Program | Used for | Module |
 | --- | --- | --- |
+| rust-analyzer, rustfmt, cargo, clippy (from rustup) | the Rust language server, formatter, runnables and tests; clippy checks each save (cargo check without it) | `lang.rust` |
 | fd | lists files faster; rg is used without it | `editor.finder` |
 | ipython | the REPL uses it when it is there | `tools.repl` |
 | flutter or dart | the Dart language server and Flutter commands; without it Dart files get highlighting only | `lang.dart` |
-| rust-analyzer, rustfmt, cargo (from rustup) | the Rust language server and formatter | `lang.rust` |
 | claude (Claude Code) | the AI tool Sidekick (an AI terminal beside your code) opens by default, and what Claude Code integration talks to | `ai.sidekick`, `ai.claudecode` |
 | tmux | keeps Sidekick's AI sessions running | `ai.sidekick` |
 | wl-clipboard or xclip (Linux only) | yanks reach the system clipboard; without one they stay inside Nimble Vim. macOS has `pbcopy` | always |
@@ -160,7 +160,7 @@ The same keys do the same thing on every tab. Space switches or changes the row,
 - **Modules** (`1`): every module by group, on (a checked box) or off (an empty one); the details show its state ("on", "on, live" switched on this session, "on, needed" another module needs it, "on after restart", "off", "off after restart"), keys, what it needs, installs and sets, and its plugins. `s` opens its settings.
 - **Keys** (`2`): the keys that work now, by owner. `a` shows every key Nimble Vim knows, marked when it does nothing (module off, or replaced by yours). Enter goes to the key's module.
 - **Settings** (`3`): colour theme, indent width, PHP version, format on save, Sidekick's AI tool. Saved in `nimble.json` and put to use at once where the setting allows. The details show the choices and when a change takes effect. In a narrow terminal Enter opens them under the row and Space changes the setting.
-- **Presets** (`4`): PHP / Laravel, Python, Flutter, Writing, Minimal and Defaults, plus yours from `lua/user/presets.lua`. The details show what a preset changes; Enter asks once, a second Enter applies it.
+- **Presets** (`4`): Rust, PHP / Laravel, Python, Flutter, Writing, Minimal and Defaults, plus yours from `lua/user/presets.lua`. The details show what a preset changes; Enter asks once, a second Enter applies it.
 - **Health** (`5`): what needs a look comes first, then what is all good and what is worth knowing, each kind of check in a section that Enter opens and closes: tools (`i` installs a missing one), programs on your PATH, plugin updates (`u` checks, `U` updates), plugins with no upstream commit for a year, and problems with `nimble.json`, module files or keys. The details say what a row is, what it is for, which modules use it and what to do. `r` checks again.
 
 Switching a module on happens now. Switching one off waits for a restart. The footer then shows `R restart (N pending)`: `R` saves the list of open files, quits, and `bin/nv` starts Nimble Vim again with them open. `R` refuses while a file has unsaved changes. While a program runs in a terminal, `R` first opens a window that lists what waits for the restart and the programs it would end: `R` there restarts, Esc goes back to the panel.
@@ -277,6 +277,21 @@ Without an Intelephense licence, PHP has no rename, code actions, implementation
 - On a class name, `p` adds its `use` line. Other entries extract a constant, generate a method or go to the type.
 
 `r` (replace references) writes every file it changes to disk at once, the file you are in too, without asking first. Nimble Vim cannot ask for you: phpactor does the writing itself, in one step after you type the new name. `u` takes back only the change in the file you are in, and only in its buffer. Commit or stash your work first. Afterwards `git diff` shows what changed, and `git restore <file>` takes a file back. A changed file that is open in another buffer reloads when you go to it. If that buffer had unsaved changes, Neovim warns (W12): choose Load File (`u` then brings your changes back, with the old name), because OK keeps the old name in the buffer and saving it later writes the old name back. In the same menu, `m` (move the class) asks first, with phpactor's own warning, and `c` (copy the class) writes the new file and adds it to git.
+
+### Rust
+
+`lang.rust` sets these keys in Rust buffers once rust-analyzer is running, and in `Cargo.toml`. rustaceanvim starts rust-analyzer itself and checks each save with clippy when it is installed (`rustup component add clippy`); its popups and crates.nvim's use Nimble Vim's frame.
+
+| Key | Mode | What it does | Module |
+| --- | --- | --- | --- |
+| `space cr` | normal | Rust runnables: pick a cargo target or test and run it | `lang.rust` |
+| `space ce` | normal | Explain the error under the cursor (`rustc --explain`) | `lang.rust` |
+| `space cm` | normal | Expand the macro under the cursor | `lang.rust` |
+| `space co` | normal | Open the crate's `Cargo.toml` | `lang.rust` |
+| `space cu` | normal | Update the crate under the cursor to its newest version (in `Cargo.toml`) | `lang.rust` |
+| `space ci` | normal | The crate's versions, features and links in a popup (in `Cargo.toml`) | `lang.rust` |
+
+In `Cargo.toml`, crates.nvim shows each dependency's newest version at the end of its line, completes crate names, versions and features, and offers code actions (`gra`) to update or upgrade crates. With `tools.test` on, `space tn` and `space tf` run cargo tests, and the test sidebar lists them.
 
 ### Git
 
@@ -480,11 +495,11 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `editor.outline` | on | Outline sidebar: the file's symbols from its language server (Markdown headings from the file), the one under the cursor marked | none, Nimble Vim's own |
 | `editor.remote-copy` | on | Copy through the terminal, for SSH | Neovim's own OSC 52 |
 | `keys.mac-option` | on | Option-key twins of the finder and buffer keys, for a US Mac layout; sets nothing on Linux | none |
+| `lang.rust` | on | rust-analyzer (clippy on save), runnables, macro expansion and error explanations, rustfmt; crate versions, completion and updates in `Cargo.toml` | rustaceanvim, crates.nvim |
 | `lang.php` | on | Intelephense (PHP 8.4), Pint, blade-formatter, Blade parsers, Laravel `gf` | blade-nav |
 | `lang.web` | on | vtsls with Vue, vue_ls, Tailwind, CSS, HTML, Emmet wrap on `Ctrl-e`, prettier | none |
 | `lang.python` | on | pyright, the ruff server, ruff format | none |
 | `lang.dart` | on | Dart server and Flutter commands from the Flutter SDK; highlighting only without it | flutter-tools.nvim |
-| `lang.rust` | on | rust-analyzer and rustfmt from your Rust toolchain | none |
 | `lang.markdown` | on | marksman, prettier, markdown-toc | none |
 | `lang.data` | on | Docker, docker compose, JSON and YAML servers with schemas, prettier | SchemaStore.nvim |
 | `lang.shell` | on | shfmt for sh and bash, bash highlighting | none |
@@ -502,7 +517,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `ui.rainbow` | on | Rainbow brackets | rainbow-delimiters.nvim |
 | `ui.illuminate` | on | Highlights the word under the cursor where the language server finds it | vim-illuminate |
 | `tools.repl` | off | Python REPL beside the file | iron.nvim |
-| `tools.test` | off | Run the nearest test or the file's tests with Pest; a sidebar with the tests and their results (`r` run, `o` output, `i` go to test, `J` next failed, `w` watch, `enter` expand), pass and fail marks in the test file's gutter, a failed test's output in a frame | neotest, neotest-pest |
+| `tools.test` | off | Run the nearest test or the file's tests with cargo (with `lang.rust`) or Pest; a sidebar with the tests and their results (`r` run, `o` output, `i` go to test, `J` next failed, `w` watch, `enter` expand), pass and fail marks in the test file's gutter, a failed test's output in a frame | neotest, rustaceanvim, neotest-pest |
 | `tools.php-refactor` | on | PHP refactor menu and new class | phpactor (built with Composer) |
 | `tools.diagnostics-list` | off | Diagnostics list (`:Trouble diagnostics`) | trouble.nvim |
 | `tools.markdown-render` | on | Renders Markdown in the buffer | render-markdown.nvim |

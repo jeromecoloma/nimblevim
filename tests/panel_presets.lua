@@ -119,14 +119,14 @@ end
 
 -- The built-in presets are plain data over real modules, and name only changes from the defaults.
 
-check("five built-in presets", #builtin == 5, #builtin)
+check("six built-in presets", #builtin == 6, #builtin)
 check(
   "in the plan's order",
   vim.deep_equal(
     vim.tbl_map(function(p)
       return p.name
     end, builtin),
-    { "PHP / Laravel", "Python", "Flutter", "Writing", "Minimal" }
+    { "Rust", "PHP / Laravel", "Python", "Flutter", "Writing", "Minimal" }
   )
 )
 for _, p in ipairs(builtin) do
@@ -159,6 +159,7 @@ check(
       return p.name
     end, list),
     {
+      "Rust",
       "PHP / Laravel",
       "Python",
       "Flutter",
@@ -399,7 +400,7 @@ check(
   #problems == 1 and problems[1]:find("failed", 1, true),
   vim.inspect(problems)
 )
-check("the built-in presets stay", #list == 6)
+check("the built-in presets stay", #list == 7)
 vim.fn.writefile({ "return { name = 'not a list' }" }, dir .. "/lua/user/presets.lua")
 _, problems = presets.list()
 check(

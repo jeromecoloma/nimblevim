@@ -25,6 +25,12 @@ lean: diagnostic text shows beside the cursor's line only, format on save
 is off, and indent is 2 spaces (4 in PHP and Blade, as Pint writes PHP; a
 .editorconfig still has the last word).
 
+Rust is the lead language (|nimblevim-rust|): rust-analyzer through
+rustaceanvim with clippy on save, Cargo runnables, macro expansion and
+error explanations on keys, crate versions in Cargo.toml from crates.nvim,
+and cargo tests in the test sidebar. PHP and Laravel, the web, Python,
+Dart, Markdown and more are modules too.
+
 It comes in two parts:
 
   nimblevim          the plugin: modules, keys, panel, theme, this help.
@@ -208,8 +214,8 @@ saved.
 
 Presets tab                                          *nimblevim-panel-presets*
 
-Sets of modules to switch in one go: PHP / Laravel, Python, Flutter,
-Writing, Minimal and Defaults, then yours from lua/user/presets.lua. A
+Sets of modules to switch in one go: Rust, PHP / Laravel, Python,
+Flutter, Writing, Minimal and Defaults, then yours from lua/user/presets.lua. A
 preset names only what it changes from the module defaults. Every module
 it does not name goes back to its default. Settings stay as they are.
 
@@ -346,6 +352,26 @@ numbered list: a digit applies one at once, j and k move, Enter applies the
 selected one, Esc cancels. Anything else that asks through vim.ui.input or
 vim.ui.select uses the same two windows, unless a plugin of yours replaces
 them.
+
+                                                            *nimblevim-rust*
+lang.rust: rustaceanvim starts rust-analyzer (from rustup, not Mason) and
+checks each save with clippy when `cargo clippy` is there, cargo check
+when not. Without rust-analyzer the server is left out and a Rust file
+says so once. rustfmt formats. These keys are set in each Rust buffer once
+rust-analyzer is running, and in Cargo.toml:
+
+  space cr   Rust runnables: pick a cargo target or test and run it
+  space ce   explain the error under the cursor (rustc --explain)
+  space cm   expand the macro under the cursor
+  space co   open the crate's Cargo.toml
+  space cu   Cargo.toml: update the crate under the cursor
+  space ci   Cargo.toml: the crate's versions, features and links
+
+In Cargo.toml, crates.nvim shows each dependency's newest version at the
+end of its line, completes crate names, versions and features, and offers
+code actions (`gra`) to update or upgrade crates. Popups from both use
+Nimble Vim's frame. With tools.test on, `space tn` and `space tf` run cargo
+tests through rustaceanvim's neotest adapter, beside Pest for PHP.
 
                                                    *nimblevim-php-licence*
 Without an Intelephense licence, PHP has no rename (`space rn`, `grn`), no

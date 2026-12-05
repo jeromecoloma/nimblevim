@@ -118,7 +118,15 @@ M.programs = {
     name = "cargo",
     install = "the Rust toolchain with rustup",
     optional = true,
-    why = "rust-analyzer reads Rust projects with it",
+    why = "rust-analyzer reads Rust projects with it, and it runs Rust tests",
+    by = { "lang.rust" },
+  },
+  {
+    name = "clippy",
+    any = { "cargo-clippy" },
+    install = "it with rustup component add clippy",
+    optional = true,
+    why = "rust-analyzer checks each save with it; without it, with cargo check",
     by = { "lang.rust" },
   },
   {
