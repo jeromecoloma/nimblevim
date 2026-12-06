@@ -4,7 +4,11 @@
 -- hole in the current line's band or a diff line's colour. So while the scrollbar is drawn, each
 -- mark is laid again over itself with the background of the cell under it, read from the screen
 -- as its window drew it (the window comes first in the redraw, floats after), and the scrollbar is
--- drawn again each time its window is.
+-- drawn again when its window is drawn after a change that can colour its rows: a scroll, a cursor
+-- move, an edit, another mode, an option, a diff or a colour scheme. Not on every draw of the window:
+-- a plugin that changes an extmark in that window's buffer while the scrollbar is drawn (nvim-cmp's
+-- ghost text, in every window it is drawn for) would have the two draw each other again without
+-- end, and Neovim would never be idle (no CursorHold).
 --
 -- All of it runs during the redraw, so it only reads, sets ephemeral extmarks and highlight groups,
 -- and marks a scrollbar to be drawn: no option is read there (that steps into the window or buffer)
@@ -18,6 +22,8 @@ local source = {} -- scrollbar float -> its window
 local at = {} -- scrollbar float -> screen row of its buffer's first line, and its column
 local drawn_at = {} -- scrollbar float -> its screen position when it was last drawn
 local bar_bufs = {} -- buffers of the scrollbar file type, from FileType
+local marked = {} -- window -> its state when its scrollbars were last marked for drawing
+local generation = 0 -- counts option, diff and colour scheme changes
 
 local function group(bg)
   local name = groups[bg]
@@ -101,6 +107,19 @@ function M.setup()
     group = augroup,
     callback = function()
       groups = {}
+      generation = generation + 1
+    end,
+  })
+  vim.api.nvim_create_autocmd({ "OptionSet", "DiffUpdated", "WinResized" }, {
+    group = augroup,
+    callback = function()
+      generation = generation + 1
+    end,
+  })
+  vim.api.nvim_create_autocmd("WinClosed", {
+    group = augroup,
+    callback = function(ev)
+      marked[tonumber(ev.match)] = nil
     end,
   })
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
@@ -125,12 +144,25 @@ function M.setup()
       scan()
       return true
     end,
-    on_win = function(_, win, _, top)
+    on_win = function(_, win, buf, top, bottom)
       if bars[win] then
-        -- Marked only: without flush = false, nvim__redraw would redraw and flush the screen, from
-        -- inside this redraw.
-        for _, bar in ipairs(bars[win]) do
-          pcall(vim.api.nvim__redraw, { win = bar, valid = false, flush = false })
+        local cursor = vim.api.nvim_win_get_cursor(win)
+        local state = table.concat({
+          top,
+          bottom,
+          cursor[1],
+          cursor[2],
+          vim.api.nvim_buf_get_changedtick(buf),
+          vim.api.nvim_get_mode().mode,
+          generation,
+        }, " ")
+        if marked[win] ~= state then
+          marked[win] = state
+          -- Marked only: without flush = false, nvim__redraw would redraw and flush the screen, from
+          -- inside this redraw.
+          for _, bar in ipairs(bars[win]) do
+            pcall(vim.api.nvim__redraw, { win = bar, valid = false, flush = false })
+          end
         end
         return false
       end

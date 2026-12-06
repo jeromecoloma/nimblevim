@@ -216,7 +216,37 @@ local placed = remote([[
   end
   return { pos = pos }
 ]])
+-- A plugin that sets an extmark in the window's buffer as the window is drawn and takes it away as
+-- any other window is, as nvim-cmp's ghost text does: drawing the scrollbar must not make the two
+-- draw each other again without end.
+remote([[
+  local ns = vim.api.nvim_create_namespace("ghost_test")
+  local id
+  vim.api.nvim_set_decoration_provider(ns, {
+    on_win = function(_, win)
+      if id then
+        pcall(vim.api.nvim_buf_del_extmark, vim.api.nvim_win_get_buf(src), ns, id)
+        id = nil
+      end
+      if win == src then
+        id = vim.api.nvim_buf_set_extmark(vim.api.nvim_win_get_buf(src), ns, 2, 0, { virt_text = { { "ghost", "Comment" } } })
+      end
+      return false
+    end,
+  })
+  _G.draws = 0
+  vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace("count_test"), {
+    on_start = function()
+      _G.draws = _G.draws + 1
+      return false
+    end,
+  })
+  vim.api.nvim__redraw({ win = src, valid = false })
+]])
+vim.wait(300)
+local draws = remote("return _G.draws")
 vim.rpcnotify(sock, "nvim_command", "qall!")
 vim.fn.jobwait({ child }, 5000)
 check("the float is where its window is now", placed.pos[2] == placed.edge, vim.inspect(placed))
 check("a mark on the current line is on the band there", placed.bg == band, vim.inspect(placed))
+check("a plugin's extmark drawn with the window does not redraw without end", draws < 10, draws)

@@ -242,13 +242,28 @@ local function open(mode, n)
   shown = { mode = mode, count = n }
 end
 
+local function wanted()
+  local n = #M.selections(vim.api.nvim_get_current_buf())
+  return M.mode() or (n > 0 and shown.mode) or nil, n
+end
+
+-- Whether M.update() would change anything.
+local function stale()
+  local mode, n = wanted()
+  if not mode or n == 0 then
+    return panel ~= nil
+  end
+  return mode ~= shown.mode
+    or n ~= shown.count
+    or not (panel and panel:valid())
+    or (restore_cursor ~= nil) ~= (mode ~= "MC Insert")
+end
+
 -- Brings the panel in line with the plugin: open for the active hydra, closed when it is gone.
 -- Between two hydras (the plugin waits a moment before going back to normal) the panel keeps the
 -- mode it shows while selections remain.
 function M.update()
-  local buf = vim.api.nvim_get_current_buf()
-  local n = #M.selections(buf)
-  local mode = M.mode() or (n > 0 and shown.mode) or nil
+  local mode, n = wanted()
   if not mode or n == 0 then
     return close()
   end
@@ -315,8 +330,10 @@ function M.setup()
       if not package.loaded["hydra"] then
         return false
       end
-      -- M.update() changes windows only when what the panel shows is out of date.
-      if panel or M.mode() then
+      -- Scheduled only when what the panel shows is out of date: a callback on every redraw keeps
+      -- Neovim from ever being idle when something redraws on SafeState (nvim-scrollbar's search
+      -- marks), and so from firing CursorHoldI, which multicursors.nvim types at the other cursors on.
+      if (panel or M.mode()) and stale() then
         later()
       end
       return true

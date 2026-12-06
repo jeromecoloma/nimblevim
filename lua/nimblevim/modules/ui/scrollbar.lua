@@ -1,3 +1,5 @@
+-- The user's fork of nvim-scrollbar: its search marks check 'smartcase' once per search, not on
+-- every SafeState, where the check redrew the window each time.
 return {
   id = "ui.scrollbar",
   name = "Scrollbar",
@@ -6,7 +8,7 @@ return {
   plugins = function()
     return {
       {
-        "petertriho/nvim-scrollbar",
+        "jeromecoloma/nvim-scrollbar",
         lazy = false,
         config = function(_, opts)
           require("scrollbar").setup(opts)
