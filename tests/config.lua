@@ -232,7 +232,7 @@ for _, level in ipairs({ "ERROR", "WARN", "INFO", "HINT" }) do
 end
 for _, name in ipairs({ ".env", ".env.local", ".env.production" }) do
   local ft = vim.filetype.match({ filename = name })
-  check(name .. " detected as conf", ft == "conf", ft)
+  check(name .. " detected as dotenv", ft == "dotenv", ft)
 end
 check(":Rfinder exists", vim.fn.exists(":Rfinder") == 2)
 check("backup dir created", vim.fn.isdirectory(vim.fn.stdpath("state") .. "/backup") == 1)
