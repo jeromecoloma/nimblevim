@@ -232,7 +232,7 @@ function M.setup()
     },
   })
 
-  vim.filetype.add({ pattern = { ["%.env.*"] = "conf" } })
+  require("nimblevim.config.filetypes").setup()
 
   local mac = vim.fn.has("mac") == 1
   vim.api.nvim_create_user_command("Rfinder", function()

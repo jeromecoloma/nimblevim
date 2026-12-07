@@ -82,7 +82,16 @@ return {
         build = update,
         opts_extend = { "ensure_installed" },
         opts = {
-          ensure_installed = { "diff", "git_config", "git_rebase", "gitattributes", "gitcommit", "gitignore", "regex" },
+          ensure_installed = {
+            "bash", -- .env files (config/filetypes.lua)
+            "diff",
+            "git_config",
+            "git_rebase",
+            "gitattributes",
+            "gitcommit",
+            "gitignore",
+            "regex",
+          },
         },
         config = setup,
       },

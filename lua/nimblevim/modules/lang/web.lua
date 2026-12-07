@@ -156,7 +156,7 @@ return {
       { "stevearc/conform.nvim", optional = true, opts = { formatters_by_ft = prettier() } },
       {
         "nvim-treesitter/nvim-treesitter",
-        opts = { ensure_installed = { "css", "html", "javascript", "tsx", "typescript", "vue" } },
+        opts = { ensure_installed = { "css", "html", "http", "javascript", "scss", "tsx", "typescript", "vue" } },
       },
     }
   end,
