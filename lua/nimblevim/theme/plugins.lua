@@ -127,6 +127,17 @@ function M.by_plugin(p)
     NeoTreeGitIgnored = { fg = p.muted3 },
   }
 
+  -- The command line's box (modules/ui/messages.lua): border, title and icon in the key colour, a
+  -- search's in the colour of search matches.
+  g["noice.nvim"] = {
+    NoiceCmdlinePopup = { fg = p.fg, bg = p.bg },
+    NoiceCmdlinePopupBorder = { fg = p.type, bg = p.bg },
+    NoiceCmdlinePopupTitle = { fg = p.type, bg = p.bg },
+    NoiceCmdlineIcon = { fg = p.type },
+    NoiceCmdlinePopupBorderSearch = { fg = p.number, bg = p.bg },
+    NoiceCmdlineIconSearch = { fg = p.number },
+  }
+
   -- Completion menu
   local cmp = {
     CmpItemAbbr = { fg = p.fg },
