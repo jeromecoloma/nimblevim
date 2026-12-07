@@ -337,6 +337,19 @@ function M.by_plugin(p)
     MasonMutedBlockBold = { fg = p.muted, bg = p.bg_deep, bold = true },
   }
 
+  -- Crate popup (Cargo.toml): enabled features in the added colour, ones another feature turns on
+  -- in blue, the version pills on the selection colour like the tool installer's. Versions, features
+  -- and dependencies are plain text (the plugin links them to None).
+  g["crates.nvim"] = {
+    CratesNvimPopupVersion = { fg = p.fg },
+    CratesNvimPopupFeature = { fg = p.fg },
+    CratesNvimPopupDependency = { fg = p.fg },
+    CratesNvimPopupEnabled = { fg = p.ok },
+    CratesNvimPopupTransitive = { fg = p.info },
+    CratesNvimPopupPillText = { fg = p.fg_bright, bg = p.selection },
+    CratesNvimPopupPillBorder = { fg = p.selection },
+  }
+
   -- Jump on screen: the window's text muted on the editor's background, over any block, what was
   -- typed bright in each match, the labels dark on a peach block (f and t mark their stops so too).
   g["flash.nvim"] = {
