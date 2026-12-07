@@ -2,6 +2,8 @@
 
 A Neovim setup with flat shortcuts and features you switch on and off in a panel.
 
+Documentation, with a short replay of the editor for each feature: [jeromecoloma.github.io/nimblevim](https://jeromecoloma.github.io/nimblevim/).
+
 ## What it is
 
 Nimble Vim is a Neovim setup with flat shortcuts: one or two keys after Space or comma, no menus to walk through. Diagnostic text shows beside the cursor's line only, format on save is off, and indent is 2 spaces (4 in PHP and Blade, as Pint writes PHP). Rust is the lead language: rust-analyzer through rustaceanvim, with clippy on save, Cargo runnables, macro expansion and error explanations on keys, crate versions in `Cargo.toml` from crates.nvim, and cargo tests in a sidebar. PHP and Laravel, the web, Python, Dart, Markdown and more are there too. Most features are modules that you switch on and off in a panel (`,m`). It is built on plain lazy.nvim, with no LazyVim underneath.
