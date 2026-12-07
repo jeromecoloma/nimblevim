@@ -76,11 +76,11 @@ local ITEMS = {
   "tools.tag-jump",
   "tools.test",
 }
-local function menu(selected)
+local function menu(selected, col)
   local items = vim.tbl_map(function(word)
     return { word, "", "", "" }
   end, ITEMS)
-  require("noice.ui.popupmenu").on_show("popupmenu_show", items, selected, 0, #"NimbleOn ", -1)
+  require("noice.ui.popupmenu").on_show("popupmenu_show", items, selected, 0, col or #"NimbleOn ", -1)
 end
 
 -- A float's screen cell; nui puts a window inside its border's window.
@@ -96,9 +96,63 @@ local function screen_row(win)
   return (screen_pos(win))
 end
 
--- The command line on the bottom row: two blank cells, ":" in the key colour, the command plain;
--- its completion list above it, the items lined up with the word, the selected row marked, a blank
--- row, and "tab next    enter run" under a rule joined to the border.
+-- The command line's box: the text window inside the border window noice draws around it; its
+-- border's lines, the icon before the command, and where it all sits.
+local function box()
+  local pos = require("noice.ui.cmdline").position
+  if not (pos and pos.win and vim.api.nvim_win_is_valid(pos.win)) then
+    return
+  end
+  local c = vim.api.nvim_win_get_config(pos.win)
+  if c.relative ~= "win" then
+    return
+  end
+  local frame = c.win
+  local fc = vim.api.nvim_win_get_config(frame)
+  local icon
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(pos.buf, -1, 0, -1, { details = true })) do
+    icon = icon or (m[4].virt_text and m[4].virt_text[1])
+  end
+  local hl = vim.wo[pos.win].winhighlight
+  return {
+    text = vim.trim(vim.api.nvim_buf_get_lines(pos.buf, 0, 1, false)[1] or ""),
+    border = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(frame), 0, -1, false),
+    row = fc.row,
+    col = fc.col,
+    width = fc.width,
+    inner = c.width,
+    icon = icon,
+    border_hl = hl:match("FloatBorder:([%w_]+)"),
+    title_hl = hl:match("FloatTitle:([%w_]+)"),
+    -- The command's first cell.
+    start = pos.screenpos.col,
+  }
+end
+local function title(b)
+  return b and b.border[1] and b.border[1]:gsub("─", ""):match("^╭ (.-) ╮$")
+end
+
+-- Any window over the editor on the bottom row.
+local function bottom_row_covered()
+  for _, w in ipairs(vim.api.nvim_list_wins()) do
+    local c = vim.api.nvim_win_get_config(w)
+    if c.relative == "editor" then
+      local h = c.height + (c.border and 2 or 0)
+      if c.row + h > vim.o.lines - 1 then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+local palette = require("nimblevim.theme.palette")
+local icons = require("nimblevim.ui.icons")
+
+-- The command line in a box near the top, centred: a rounded border with "Cmdline" in it, the
+-- chevron, then the command without its colon; its completion list under the box, the items lined
+-- up with the word, the selected row marked, a blank row, and "tab next    enter run" under a rule
+-- joined to the border.
 local seen = {}
 typing(":NimbleOn ", {
   {
@@ -108,15 +162,11 @@ typing(":NimbleOn ", {
         return false
       end
       show(":", "NimbleOn ")
-      return (row_text() or ""):find("NimbleOn", 1, true)
+      return (row_text() or ""):find("NimbleOn", 1, true) and box()
     end,
     run = function()
-      local text, buf = row_text()
-      seen.text = text
-      seen.key_col = cmdline.key_col(buf)
-      local pos = require("noice.ui.cmdline").position
-      -- Read while it shows: once hidden, nui may have closed its border window already.
-      seen.row = screen_row(pos.win)
+      seen.box = box()
+      seen.bottom = bottom_row_covered()
       menu(0)
     end,
   },
@@ -153,26 +203,37 @@ typing(":NimbleOn ", {
     end,
   },
 })
-t.check("the command line is the bottom row", seen.row == vim.o.lines - 1, seen.row)
-t.check("two blank cells, then the colon and the command", seen.text:find("^  :NimbleOn ") ~= nil, seen.text)
-t.check("the colon is drawn in the key colour", seen.key_col == 2, seen.key_col)
-t.check("on the deep background", t.hex("NoiceCmdline", "bg") == "#141b27", t.hex("NoiceCmdline", "bg"))
+local b = seen.box
+t.check("the box's border is level with the message box's", b.row == 2, b.row)
+t.check("centred", b.col == math.floor((vim.o.columns - b.width) / 2), vim.inspect({ b.col, b.width }))
+t.check("60 cells inside, then the padding and border", b.inner == 60 and b.width == 64, vim.inspect({ b.inner, b.width }))
+t.check("a rounded border with Cmdline in it", title(b) == "Cmdline" and b.border[3]:gsub("─", "") == "╰╯", vim.inspect(b.border))
+t.check("the command without its colon", b.text == "NimbleOn", b.text)
+local chevron = icons.get("chevron.closed")
+t.check("after the chevron", b.icon and b.icon[1] == chevron.glyph, vim.inspect(b.icon))
+t.check(
+  "the border, title and chevron in the key colour",
+  t.hex(b.border_hl) == palette.type and t.hex(b.title_hl) == palette.type and t.hex(b.icon[2]) == palette.type,
+  vim.inspect({ t.hex(b.border_hl), t.hex(b.title_hl), t.hex(b.icon[2]) })
+)
+t.check("on the editor's background", t.hex("NoiceCmdlinePopup", "bg") == palette.bg, t.hex("NoiceCmdlinePopup", "bg"))
+t.check("and nothing on the bottom row", vim.o.cmdheight == 0 and not seen.bottom)
 local lines, config = seen.lines, seen.config
 local n = #lines - 3
 t.check("the items, two cells in", lines[1] == "  tools.diagnostics-list" and lines[n] == "  tools.test", lines[1])
 t.check("a blank row, then a rule", lines[n + 1] == "" and lines[n + 2]:gsub("─", "") == "", lines[n + 2])
 t.check("and the keys", lines[n + 3]:match("^  tab next    enter run%s*$") ~= nil, lines[n + 3])
 local rule = config.row + 1 + n + 1
-table.sort(seen.joins, function(a, b)
-  return a[2] < b[2]
+table.sort(seen.joins, function(x, y)
+  return x[2] < y[2]
 end)
 t.check(
   "the rule joins the border",
   vim.deep_equal(seen.joins, { { rule, config.col, "├" }, { rule, config.col + config.width + 1, "┤" } }),
   vim.inspect(seen.joins)
 )
-t.check("the items line up with the word being completed", config.col + 1 + 2 == #"  :NimbleOn ", config.col)
-t.check("the list sits just above the command line", config.row + config.height + 2 == vim.o.lines - 1, config.row)
+t.check("the items line up with the word being completed", config.col + 1 + 2 == b.start + #"NimbleOn ", config.col)
+t.check("the list sits just under the box", config.row == b.row + 3, config.row)
 t.check("as wide as drawn", config.width == 2 + #"tools.diagnostics-list" + 4, config.width)
 t.check(
   "in the frame colours",
@@ -190,39 +251,114 @@ t.check("and its joins with it", #vim.tbl_filter(function(w)
   return c.relative ~= "" and c.width == 1 and c.height == 1
 end, vim.api.nvim_list_wins()) == 0)
 
--- The search row: the search icon, muted, then "/" in the key colour and the pattern.
-typing("/tea", {
+-- The box leaves out "lua " (its title says Lua): the list still lines up with the word.
+typing(":lua vim.api.", {
   {
-    name = "the search row shows",
+    name = "a Lua line shows with its list",
     ready = function()
       if vim.fn.mode() ~= "c" then
         return false
       end
-      show("/", "tea")
-      return (row_text() or ""):find("tea", 1, true)
+      show(":", "lua vim.api.")
+      local bx = box()
+      return bx and bx.text == "vim.api."
     end,
     run = function()
-      local text, b = row_text()
-      seen.search, seen.search_col = text, cmdline.key_col(b)
-      for _, m in ipairs(vim.api.nvim_buf_get_extmarks(b, -1, 0, -1, { details = true })) do
-        seen.icon = seen.icon or (m[4].virt_text and m[4].virt_text[1])
-      end
+      seen.lua = box()
+      menu(0, #"lua vim.api.")
+    end,
+  },
+  {
+    name = "its list shows",
+    ready = function()
+      return cmdline.popupmenu_win()
+    end,
+    run = function()
+      seen.lua_list = vim.api.nvim_win_get_config((cmdline.popupmenu_win()))
+      require("noice.ui.popupmenu").on_hide()
       require("noice.ui.cmdline").on_hide("cmdline_hide", 1)
     end,
   },
 })
-local search = require("nimblevim.ui.icons").get("ui.search")
-t.check("the search row reads /tea after the icon's cells", seen.search:find("^    /tea") ~= nil, seen.search)
 t.check(
-  "the search icon in the third cell, muted",
-  seen.icon and seen.icon[1] == "  " .. search.glyph and seen.icon[2] == search.hl and t.hex(search.hl) == "#8c99ae",
-  vim.inspect(seen.icon)
+  "after a left-out word, the items still line up with the word",
+  seen.lua_list and seen.lua_list.col + 1 + 2 == seen.lua.start + #"vim.api.",
+  seen.lua_list and vim.inspect({ seen.lua_list.col, seen.lua.start })
 )
-t.check("its slash in the key colour", seen.search_col == 4, seen.search_col)
+
+-- Each kind of command line: its title in the border and its icon, the command after it; a search
+-- in the colour of search matches. show() hands noice a line as typed; input() has a prompt.
+local KINDS = {
+  { "a search", "/", "tea", "Search", "ui.search", "tea", palette.number },
+  { "a search up", "?", "tea", "Search up", "ui.search", "tea", palette.number },
+  { "Lua", ":", "lua print(1)", "Lua", "file.lua", "print(1)" },
+  { "help", ":", "help noice", "Help", "ui.help", "noice" },
+  { "a filter", ":", "!ls -la", "Filter", "ui.terminal", "ls -la" },
+  { "an expression", "=", "1 + 2", "Expression", "chevron.closed", "1 + 2" },
+  { "an input() prompt", "", "lineTotal", "New name", "chevron.closed", "lineTotal", nil, "New name: " },
+}
+local got = {}
+local steps = {}
+for i, k in ipairs(KINDS) do
+  steps[i] = {
+    name = k[1] .. " shows",
+    ready = function()
+      if vim.fn.mode() ~= "c" then
+        return false
+      end
+      require("noice.ui.cmdline").on_show("cmdline_show", { { 0, k[3] } }, #k[3], k[2], k[8] or "", 0, 1)
+      local bx = box()
+      return bx and title(bx) == k[4] and bx.text == k[6]
+    end,
+    run = function()
+      got[i] = box()
+      require("noice.ui.cmdline").on_hide("cmdline_hide", 1)
+    end,
+  }
+end
+typing(":", steps)
+for i, k in ipairs(KINDS) do
+  local bx, icon = got[i], icons.get(k[5])
+  local colour = k[7] or palette.type
+  t.check(
+    k[1] .. " shows " .. k[4] .. " in the border, its icon, and " .. k[6],
+    bx and title(bx) == k[4] and bx.text == k[6] and bx.icon and bx.icon[1] == icon.glyph,
+    bx and vim.inspect({ bx.border[1], bx.text, bx.icon })
+  )
+  t.check(
+    "its border, title and icon in " .. colour,
+    bx and t.hex(bx.border_hl) == colour and t.hex(bx.title_hl) == colour and t.hex(bx.icon[2]) == colour,
+    bx and vim.inspect({ t.hex(bx.border_hl), t.hex(bx.title_hl), t.hex(bx.icon[2]) })
+  )
+end
+
+-- A long command widens the box up to two cells inside each screen edge.
+local long = "echo '" .. string.rep("tea ", 60) .. "'"
+typing(":", {
+  {
+    name = "a long command shows",
+    ready = function()
+      if vim.fn.mode() ~= "c" then
+        return false
+      end
+      show(":", long)
+      local bx = box()
+      return bx and bx.width > 64
+    end,
+    run = function()
+      seen.long = box()
+      require("noice.ui.cmdline").on_hide("cmdline_hide", 1)
+    end,
+  },
+})
+t.check(
+  "a long command widens the box to two cells inside each edge",
+  seen.long and seen.long.col == 2 and seen.long.width == vim.o.columns - 4,
+  seen.long and vim.inspect({ seen.long.col, seen.long.width })
+)
 
 -- The message box at the top right: a bold title row, after Nimble Vim's leaf, over the message,
 -- which starts with its kind's icon.
-local icons = require("nimblevim.ui.icons")
 local leaf, info = icons.get("ui.nimble_vim"), icons.diagnostic("info")
 local function box(text)
   for _, win in ipairs(vim.api.nvim_list_wins()) do

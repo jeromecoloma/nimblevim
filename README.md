@@ -424,7 +424,7 @@ Use these after an operator (`d`, `c`, `y`) or in visual mode: `daf` deletes a f
 | `space na` | normal | All messages | `ui.messages` |
 | `space nd` | normal | Dismiss messages | `ui.messages` |
 
-With `ui.messages` on, the command line is the bottom row, Tab lists its completions just above it, and messages show for a few seconds in a box at the top right.
+With `ui.messages` on, the command line is a box near the top of the screen, its kind in the border (Cmdline, Search, Lua, Help, Filter, Expression, or an `input()` prompt) and its icon before what you type. Tab lists its completions just under it, and messages show for a few seconds in a box at the top right.
 
 ### Tools
 

@@ -40,7 +40,10 @@ return {
     { "n", "<leader>nd", noice("dismiss"), desc = "Dismiss messages" },
   },
   plugins = function()
-    local search = require("nimblevim.ui.icons").get("ui.search")
+    -- A kit icon's glyph; its colour is the command line kind's (NoiceCmdlineIcon, theme/plugins.lua).
+    local function icon(name)
+      return require("nimblevim.ui.icons").get(name).glyph
+    end
     local status = require("nimblevim.ui.icons").diagnostic
     return {
       now_if_live({
@@ -70,26 +73,32 @@ return {
               ["cmp.entry.get_documentation"] = true,
             },
           },
-          -- The command line on the bottom row: two blank cells, then ":" and the command, with no
-          -- icons. The "icon" is a blank cell, and noice adds one more after it. A search shows two blank
-          -- cells, the search icon and a blank before its "/" or "?".
+          -- The command line in a box near the top, centred (views.cmdline_popup): a rounded border
+          -- with the kind's title in it, the kind's icon, then the command without its ":", "/" or
+          -- "?". ui/cmdline.lua puts the completion list under it.
           cmdline = {
-            view = "cmdline",
+            view = "cmdline_popup",
             format = {
-              cmdline = { icon = " ", conceal = false, lang = false },
-              search_down = { icon = "  " .. search.glyph, icon_hl_group = search.hl, conceal = false, lang = false },
-              search_up = { icon = "  " .. search.glyph, icon_hl_group = search.hl, conceal = false, lang = false },
-              filter = { icon = " ", conceal = false },
-              lua = { icon = " ", conceal = false },
-              help = { icon = " ", conceal = false },
-              calculator = { icon = " ", conceal = false },
-              input = { icon = false },
+              cmdline = { icon = icon("chevron.closed"), lang = false },
+              search_down = { icon = icon("ui.search"), lang = false },
+              search_up = { icon = icon("ui.search"), title = " Search up ", lang = false },
+              filter = { icon = icon("ui.terminal") },
+              lua = { icon = icon("file.lua") },
+              help = { icon = icon("ui.help") },
+              calculator = { icon = icon("chevron.closed"), title = " Expression " },
+              input = { icon = icon("chevron.closed") },
             },
           },
           -- Notifications and messages pop up in a box at the top right (ui/cmdline.lua titles them).
           messages = { view = "nimble_message", view_error = "nimble_message", view_warn = "nimble_message" },
           notify = { view = "nimble_message" },
           views = {
+            -- Its border level with the message box's, 60 cells wide or as wide as the command.
+            cmdline_popup = {
+              position = { row = 3, col = "50%" },
+              size = { min_width = 60, width = "auto", height = "auto" },
+              border = { style = "rounded", padding = { 0, 1 } },
+            },
             nimble_message = {
               backend = "mini",
               relative = "editor",
@@ -168,7 +177,7 @@ return {
               },
             },
           },
-          presets = { bottom_search = true, command_palette = false },
+          presets = { bottom_search = false, command_palette = false },
           -- The level in the last message and the history: the kit's status icons.
           format = {
             level = {

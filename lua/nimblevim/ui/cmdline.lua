@@ -1,9 +1,7 @@
 -- The command line's look on top of noice.nvim (modules/ui/messages.lua):
---   - the ":", "/" or "?" on the bottom row in the key colour, the text after it plain (noice puts
---     a space after an icon, so the character itself is coloured, not given as an icon)
---   - the completion list above the command line: a frame with the items lined up with the word
---     being completed, the selected row marked, a blank row, and "tab next    enter run" under a
---     rule joined to the border
+--   - the completion list under the command line's box: a frame with the items lined up with the
+--     word being completed, the selected row marked, a blank row, and "tab next    enter run" under
+--     a rule joined to the border
 --   - the message box at the top right: a bold title row ("Nimble Vim" with its leaf, a
 --     notification's title, Error, Warning) over the message, which starts with its kind's icon
 local M = {}
@@ -11,42 +9,6 @@ local M = {}
 local icons = require("nimblevim.ui.icons")
 local keyrow = require("nimblevim.ui.keyrow")
 local mark = require("nimblevim.ui.mark")
-
-M.ns = vim.api.nvim_create_namespace("nimblevim.cmdline")
-
--- The command line's buffer: noice keeps it in ui.cmdline.position while it is shown.
-local function cmdline_buf()
-  local cmdline = package.loaded["noice.ui.cmdline"]
-  local pos = cmdline and cmdline.position
-  return pos and pos.buf
-end
-
-local FIRST = { [":"] = true, ["/"] = true, ["?"] = true, ["="] = true }
-
--- The byte of the ":", "/" or "?" on the command line's row, if it shows one.
-function M.key_col(buf)
-  if not buf or buf ~= cmdline_buf() then
-    return
-  end
-  local line = vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] or ""
-  local col = #line:match("^ *")
-  if FIRST[line:sub(col + 1, col + 1)] then
-    return col
-  end
-end
-
-local function draw_first(_, _, buf)
-  local col = M.key_col(buf)
-  if col then
-    pcall(vim.api.nvim_buf_set_extmark, buf, M.ns, 0, col, {
-      end_col = col + 1,
-      hl_group = "NimbleKey",
-      ephemeral = true,
-      priority = 5000,
-    })
-  end
-  return false
-end
 
 -- The completion list, as a noice popupmenu backend for the command line. Insert mode's list
 -- (Vim's own completion, when nvim-cmp does not have it) stays with noice's nui backend.
@@ -76,26 +38,43 @@ local function label(item)
   return ((item.abbr or item.word or ""):gsub("[\n\r]+", " "))
 end
 
--- Where the list goes: its outer row, col, and the rows it may take.
+-- The first byte of the command the box shows: it leaves out what the kind's title says ("lua ",
+-- "help "), matched as noice matches its formats. noice's own record of the line can lag behind
+-- the list.
+local function shown_from(cmd)
+  local line = vim.fn.getcmdtype() .. cmd
+  local to, conceal = 0, false
+  for _, format in pairs(require("noice.config").options.cmdline.format) do
+    local patterns = type(format.pattern) == "table" and format.pattern or { format.pattern }
+    for _, pattern in ipairs(patterns) do
+      local _, e = line:find(pattern)
+      if e and e > to then
+        to, conceal = e, format.conceal
+      end
+    end
+  end
+  return conceal and math.max(1, to) or 1
+end
+
+-- Where the list goes: its outer row, col, and the rows it may take. Under the command line's box,
+-- its border on the row after the box's; above the command line when there is no room under it.
 local function geometry(state, inner_w, rows)
   local pos = require("noice.api").get_cmdline_position()
   local row = vim.o.lines - 1
   local col = 0
-  -- noice's column is the cell of the ":" (or "/"); the command starts one cell after it.
   if pos then
     row = pos.screenpos.row - 1
-    col = pos.screenpos.col + 1
+    col = pos.screenpos.col
   end
-  local typed = vim.fn.getcmdline():sub(1, state.col)
+  local cmd = vim.fn.getcmdline()
+  local typed = cmd:sub(shown_from(cmd), state.col)
   local word = col + vim.api.nvim_strwidth(typed)
-  local outer_h = rows + 5
-  local top
-  if row >= vim.o.lines - 1 or row - outer_h >= 0 then
-    top = math.max(0, row - outer_h)
-    rows = math.min(rows, row - 5)
-  else
-    top = row + 1
+  local top = row + 2
+  if vim.o.lines - top - 5 >= 1 then
     rows = math.min(rows, vim.o.lines - top - 5)
+  else
+    top = math.max(0, row - rows - 5)
+    rows = math.min(rows, row - 5)
   end
   local left = math.max(0, math.min(word - PAD - 1, vim.o.columns - inner_w - 2))
   return top, left, rows
@@ -251,10 +230,30 @@ local function format_message(message, _, input)
   end
 end
 
+-- The command line's box is 60 cells wide and widens with a long command up to two cells inside
+-- each screen edge, as every window over the editor (noice's own limit lets the border touch the edges). Set on each
+-- view's own options as the command line opens: noice makes its views once, and the screen may have changed size.
+local BOXES = { cmdline_popup = true, cmdline_input = true }
+local function fit()
+  local max = math.max(20, vim.o.columns - 2 * (2 + 1 + 1))
+  for view in pairs(require("noice.message.router").get_views()) do
+    local size = view._view_opts and BOXES[view._view_opts.view] and view._view_opts.size
+    if type(size) == "table" then
+      size.max_width = max
+      size.min_width = math.min(60, max)
+    end
+  end
+end
+
 -- Run when noice is set up (its own setup finishes later, on the event loop): noice picks the
 -- popupmenu backend at the first list it shows.
 function M.setup()
-  vim.api.nvim_set_decoration_provider(M.ns, { on_win = draw_first })
+  vim.api.nvim_create_autocmd("CmdlineEnter", {
+    group = vim.api.nvim_create_augroup("nimblevim.cmdline", { clear = true }),
+    callback = function()
+      pcall(fit)
+    end,
+  })
   require("noice.text.format.formatters").nimble_message = format_message
   local popupmenu = require("noice.ui.popupmenu")
   popupmenu.setup = function()
