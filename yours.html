@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configuration - Nimble Vim docs</title>
+<script>try { var t = localStorage.getItem("nvdocs-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/nvreplay.css">
+<link rel="stylesheet" href="assets/pages.css">
+</head>
+<body>
+<nav class="top" aria-label="Pages"><div class="in"><span class="mode">DOCS</span><a href="index.html"><b>1</b><span class="nm">Start</span></a><a href="panel.html"><b>2</b><span class="nm">Panel</span></a><a href="keys.html"><b>3</b><span class="nm">Keys</span></a><a href="modules.html"><b>4</b><span class="nm">Modules</span></a><a href="yours.html" aria-current="page"><b>5</b><span class="nm">Yours</span></a><a href="help.html"><b>6</b><span class="nm">Help</span></a><span class="sp"></span><button type="button" id="themebtn" hidden>light</button></div></nav>
+<div class="frame">
+<nav class="side" aria-label="On this page"><p class="side-head">YOURS</p><ul><li class="l2"><a href="#configuration">Configuration</a></li><li class="l2"><a href="#your-own-keys-options-plugins-and-presets">Your own keys, options, plugins and presets</a></li><li class="l2"><a href="#updating">Updating</a></li></ul></nav>
+<main class="doc">
+<details class="toc"><summary>On this page</summary><ul><li class="l2"><a href="#configuration">Configuration</a></li><li class="l2"><a href="#your-own-keys-options-plugins-and-presets">Your own keys, options, plugins and presets</a></li><li class="l2"><a href="#updating">Updating</a></li></ul></details>
+<section class="rd"><h1 id="configuration">Configuration</h1>
+<p>What is yours lives in the starter folder, <code>~/.config/nimble</code>:</p>
+<ul>
+<li><code>nimble.json</code>: which modules are on, and your settings. The panel writes it. See <a href="modules.html#settings-and-nimblejson">Settings and nimble.json</a>.</li>
+<li><code>lua/user/</code>: your own options, keys, plugins and presets. See <a href="#your-own-keys-options-plugins-and-presets">Your own keys, options, plugins and presets</a>.</li>
+<li><code>lazy-lock.json</code>: the versions of Nimble Vim and of every plugin. See <a href="#updating">Updating</a>.</li>
+</ul>
+<p class="tags"><span>In Nimble Vim</span> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L508"><code>:help nimblevim-user</code></a> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L520"><code>:help nimblevim-key-entry</code></a> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L404"><code>:help nimblevim-module-format</code></a></p></section>
+<section class="rd"><h2 id="your-own-keys-options-plugins-and-presets">Your own keys, options, plugins and presets</h2>
+<p>Your own things go in the starter, under <code>lua/user/</code>. Nimble Vim reads these files and never writes them, so an update does not touch them.</p>
+<ul>
+<li><code>lua/user/options.lua</code>: options and autocmds. It runs after Nimble Vim's options, so it wins. Example: <code>vim.opt.relativenumber = false</code>.</li>
+<li><code>lua/user/keys.lua</code>: returns a list of keys, in the same shape as a module's keys. They are set last and replace Nimble Vim keys. The Keys tab marks a replaced key. Example: <code>{ "n", "&lt;leader&gt;xx", "&lt;cmd&gt;echo 'hi'&lt;cr&gt;", desc = "Say hi" }</code>. <code>desc</code> is required.</li>
+<li><code>lua/user/plugins/</code>: your own plugins, as lazy.nvim specs.</li>
+<li><code>lua/user/presets.lua</code>: your own presets for the Presets tab, each with <code>name</code>, <code>desc</code>, <code>on</code> and <code>off</code> lists. A preset with the name of a built-in one replaces it.</li>
+</ul>
+<p>Each file has an example in a comment. <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L508"><code>:help nimblevim-user</code></a> has the details.</p></section>
+<section class="rd"><h2 id="updating">Updating</h2>
+<p>lazy.nvim installs Nimble Vim like any other plugin, and the starter's <code>lazy-lock.json</code> pins its version, so it updates along with the plugins.</p>
+<p>The starter clone holds your changes. Nimble Vim saves your modules and settings in its <code>nimble.json</code>, and lazy.nvim writes plugin versions to its <code>lazy-lock.json</code>. The first start already changes <code>lazy-lock.json</code> when it leaves out a plugin your machine has no use for, such as flutter-tools.nvim without Flutter. Once the starter changes one of these files too, a plain <code>git pull</code> stops with "Your local changes to the following files would be overwritten by merge". Commit your changes first, then pull:</p>
+<pre><code>cd ~/.config/nimble
+git add -A
+git commit -m &quot;My Nimble Vim settings&quot;
+git pull --no-rebase</code></pre>
+<p>If git says there is nothing to commit, go on with the pull. The first time you commit, git may ask who you are. Tell it, then commit again:</p>
+<pre><code>git config --global user.name &quot;Your Name&quot;
+git config --global user.email &quot;you@example.com&quot;</code></pre>
+<p>If the pull reports a conflict in <code>lazy-lock.json</code>, take the starter's plugin versions and finish the merge:</p>
+<pre><code>git checkout --theirs lazy-lock.json
+git commit -am &quot;Take the starter&#39;s plugin versions&quot;</code></pre>
+<p>A conflict in <code>nimble.json</code> or in <code>lua/user/</code> is between your change and the starter's: edit the file to keep what you want, then run <code>git commit -am "Merge the starter"</code>. To keep your changes in a repository of your own, see "Make it your own" in the starter's README.</p>
+<p>Then restart Nimble Vim and run <code>:Lazy restore</code>, which moves Nimble Vim and the plugins to the versions in the starter's <code>lazy-lock.json</code>.</p>
+<p><code>:Lazy update</code> (or <code>U</code> in the Health tab) moves Nimble Vim and the plugins to their newest versions instead, and writes those versions to <code>lazy-lock.json</code> in your starter folder. Mason's tools update from <code>:Mason</code> (<code>U</code> updates all).</p></section>
+<footer class="foot">From the README of nimblevim 44ac7b9. The help file is the reference inside Nimble Vim.</footer>
+</main>
+</div>
+<script src="assets/pages.js"></script>
+</body>
+</html>

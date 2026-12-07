@@ -1,0 +1,54 @@
+/* site.css: the page around the replays, in Nimble's colours. Light values are the page-only light
+   twins of the same roles (docs/tool/light.json). */
+:root {
+  color-scheme: dark;
+  --page: #19212f; --bar: #141b27; --card: #1f2838; --raised: #212b3c; --edge: #35425a; --border: #55627a;
+  --ink: #d6deeb; --bright: #e2e8f1; --soft: #8c99ae; --sel: #2a3a52;
+  --leaf: #8fd694; --amber: #ffd479; --red: #ff7a85; --blue: #7fb4ff; --teal: #6fd7e3; --purple: #b69cff; --peach: #ebc3b5;
+  --on-accent: #141b27;
+  --mono: "NV Cove", "CaskaydiaCove Nerd Font Mono", ui-monospace, Menlo, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #f6f7f9; --bar: #eceff3; --card: #ffffff; --raised: #e3e7ee; --edge: #c3cad6; --border: #98a3b6;
+  --ink: #1e2633; --bright: #0f1520; --soft: #5a667a; --sel: #d3e0f2;
+  --leaf: #2c7a39; --amber: #8f6000; --red: #c22a3b; --blue: #1d5cbd; --teal: #0c7b88; --purple: #6a3fc8; --peach: #965441;
+  --on-accent: #ffffff;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  color-scheme: light;
+  --page: #f6f7f9; --bar: #eceff3; --card: #ffffff; --raised: #e3e7ee; --edge: #c3cad6; --border: #98a3b6;
+  --ink: #1e2633; --bright: #0f1520; --soft: #5a667a; --sel: #d3e0f2;
+  --leaf: #2c7a39; --amber: #8f6000; --red: #c22a3b; --blue: #1d5cbd; --teal: #0c7b88; --purple: #6a3fc8; --peach: #965441;
+  --on-accent: #ffffff;
+} }
+* { box-sizing: border-box; }
+html { background: var(--page); }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.6 var(--sans); }
+a { color: var(--blue); }
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 16px 120px; }
+/* the top bar, after the editor's own: mode block, numbered pages as tabs */
+.top { position: sticky; top: 0; z-index: 10; background: var(--bar); border-bottom: 1px solid var(--edge); font: 13px/1 var(--mono); }
+.top .in { max-width: 1180px; margin: 0 auto; padding: 0 16px; display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none; }
+.top .mode { background: var(--leaf); color: var(--on-accent); font-weight: 700; padding: 9px 12px; flex: none; }
+.top a { color: var(--soft); text-decoration: none; padding: 9px 10px; white-space: nowrap; flex: none; }
+.top a b { color: var(--soft); font-weight: 400; margin-right: 4px; }
+.top a[aria-current] { background: var(--page); color: var(--bright); }
+.top a[aria-current] b { color: var(--leaf); }
+.top a:hover, .top a:focus-visible { color: var(--bright); background: var(--page); }
+.top .sp { flex: 1; min-width: 12px; }
+.top button { font: inherit; color: var(--ink); background: var(--raised); border: 0; border-left: 1px solid var(--edge); padding: 0 12px; cursor: pointer; flex: none; }
+h1 { font-size: 30px; line-height: 1.2; margin: 34px 0 8px; color: var(--bright); }
+h2 { font-size: 23px; margin: 40px 0 8px; color: var(--bright); line-height: 1.25; }
+p { margin: 8px 0; max-width: 760px; }
+.hint { font-size: 13.5px; color: var(--soft); }
+code, kbd { font: 13px var(--mono); background: var(--raised); padding: 1px 5px; color: var(--ink); }
+td kbd, td code { color: var(--teal); background: none; padding: 0; }
+.sec { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 22px; align-items: start; }
+.sec > * { min-width: 0; }
+.sec .full { grid-column: 1 / -1; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; font: 12px var(--mono); color: var(--soft); padding: 6px 8px; border-bottom: 1px solid var(--edge); font-weight: 400; }
+td { padding: 6px 8px; border-bottom: 1px solid var(--edge); vertical-align: top; }
+@media (max-width: 760px) { .sec { grid-template-columns: minmax(0, 1fr); } }

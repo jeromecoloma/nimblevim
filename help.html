@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting - Nimble Vim docs</title>
+<script>try { var t = localStorage.getItem("nvdocs-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/nvreplay.css">
+<link rel="stylesheet" href="assets/pages.css">
+</head>
+<body>
+<nav class="top" aria-label="Pages"><div class="in"><span class="mode">DOCS</span><a href="index.html"><b>1</b><span class="nm">Start</span></a><a href="panel.html"><b>2</b><span class="nm">Panel</span></a><a href="keys.html"><b>3</b><span class="nm">Keys</span></a><a href="modules.html"><b>4</b><span class="nm">Modules</span></a><a href="yours.html"><b>5</b><span class="nm">Yours</span></a><a href="help.html" aria-current="page"><b>6</b><span class="nm">Help</span></a><span class="sp"></span><button type="button" id="themebtn" hidden>light</button></div></nav>
+<div class="frame">
+<nav class="side" aria-label="On this page"><p class="side-head">HELP</p><ul><li class="l2"><a href="#troubleshooting">Troubleshooting</a></li><li class="l2"><a href="#running-the-tests">Running the tests</a></li><li class="l2"><a href="#developing">Developing</a></li><li class="l2"><a href="#contributing">Contributing</a></li><li class="l2"><a href="#licence">Licence</a></li></ul></nav>
+<main class="doc">
+<details class="toc"><summary>On this page</summary><ul><li class="l2"><a href="#troubleshooting">Troubleshooting</a></li><li class="l2"><a href="#running-the-tests">Running the tests</a></li><li class="l2"><a href="#developing">Developing</a></li><li class="l2"><a href="#contributing">Contributing</a></li><li class="l2"><a href="#licence">Licence</a></li></ul></details>
+<section class="rd"><h1 id="troubleshooting">Troubleshooting</h1>
+<p><strong>No network on the first start.</strong> The starter cannot clone lazy.nvim and stops with "Failed to clone lazy.nvim". If lazy.nvim is there but the plugins cannot be downloaded, lazy.nvim's window marks each one "clone failed", and Neovim shows an error for each plugin it could not load ("Plugin neo-tree.nvim is not installed") with "Press ENTER or type command to continue". Press Enter until the errors stop (about ten times), then <code>q</code> closes lazy.nvim's window. Nimble Vim runs without those plugins; <code>:messages</code> says how many. When you are online, run <code>:Lazy install</code>, or simply start again.</p>
+<p><strong>A program is missing.</strong> Open Health (<code>,m</code> then <code>5</code>) or run <code>:checkhealth nimblevim</code>. It lists the programs the modules you have on need, and the language tools Mason could not install. Install the program, then restart. On a missing tool, <code>i</code> in the Health tab tries again; <code>:MasonLog</code> says why it failed.</p>
+<p><strong>Option keys type characters instead.</strong> The <code>Option</code> keys need the terminal to send Option as a normal key, not as Meta. In Terminal.app, turn off "Use Option as Meta key" (Settings, Profiles, Keyboard). In iTerm2, set the Option keys to "Normal" (Settings, Profiles, Keys). Copilot's <code>Option</code> keys work the other way round: they need Option sent as Meta. The twins assume a US layout. On another layout some of these characters are ordinary typing (for example <code>£</code>), so switch <code>keys.mac-option</code> off.</p>
+<p><strong>nimble.json is broken.</strong> If it is not valid JSON, Nimble Vim warns, uses every default, and saves nothing until you fix it, so it never overwrites your file. The panel shows the problem in its footer. Fix the file, or delete it to go back to the defaults.</p>
+<p><strong>Restart does not restart.</strong> The panel's <code>R</code> needs Nimble Vim started with <code>bin/nv</code>. See <a href="index.html#4-add-the-nv-command">Add the <code>nv</code> command</a>, or <a href="index.html#use-it-as-your-main-config">Use it as your main config</a> for <code>nvim</code>.</p>
+<p><strong>Health warns about plugins that have gone quiet.</strong> Health and <code>:checkhealth nimblevim</code> warn about a plugin with no upstream commit for a year. The warnings for nvim-cmp's sources, noice.nvim, multicursors.nvim and hydra.nvim end in "kept:" and say why Nimble Vim keeps them; there is nothing for you to do. The Flutter SDK, the Rust tools and a clipboard tool show as missing but optional until you install them.</p>
+<p><strong>A module file or key is wrong.</strong> Health lists module files that did not load and why, and keys that collide.</p>
+<p class="tags"><span>In Nimble Vim</span> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L584"><code>:help nimblevim-health</code></a></p></section>
+<section class="rd"><h2 id="running-the-tests">Running the tests</h2>
+<p>From the nimblevim checkout:</p>
+<pre><code>make test          # unit tests: offline, fast, no plugins needed
+make test-e2e      # real plugins, headless; needs the network the first time
+make test-linux    # installs and tests on a clean Debian machine in Docker</code></pre>
+<p>The e2e tests run in their own folder (<code>${XDG_CACHE_HOME:-~/.cache}/nimblevim-e2e</code>, or <code>NIMBLE_E2E_ROOT</code>), so your own <code>~/.local/share/nimble</code> is not touched. They expect the starter beside this checkout (<code>../nimblevim-starter</code>), or in <code>NIMBLEVIM_STARTER</code>. One test: <code>tests/e2e/run.sh tests/e2e/keys.lua</code>. See <code>tests/e2e/README.md</code>.</p></section>
+<section class="rd"><h2 id="developing">Developing</h2>
+<p>To work on Nimble Vim, clone both repositories side by side (the e2e tests look for the starter there), link that starter as the config in place of <code>~/.config/nimble</code> (move yours out of the way first), and start Nimble Vim with the checkout's own <code>bin/nv</code>:</p>
+<pre><code>mkdir -p ~/src &amp;&amp; cd ~/src
+git clone https://github.com/jeromecoloma/nimblevim.git
+git clone https://github.com/jeromecoloma/nimblevim-starter.git
+ln -s ~/src/nimblevim-starter ~/.config/nimble
+~/src/nimblevim/bin/nv</code></pre>
+<p>Started from a checkout, <code>bin/nv</code> sets <code>NIMBLEVIM_DEV</code> to it, and the starter loads Nimble Vim from there instead of from the copy lazy.nvim installed. lazy.nvim leaves the checkout alone on <code>:Lazy update</code>, and keeps Nimble Vim's pin in <code>lazy-lock.json</code> as it was.</p>
+<ul>
+<li><code>lua/nimblevim/init.lua</code>: <code>setup()</code>, the commands, and loading <code>lua/user/</code>.</li>
+<li><code>lua/nimblevim/config/</code>: editor options, the core settings, autocmds.</li>
+<li><code>lua/nimblevim/keys/</code>: the key registry (declare, apply, clash check) and the core keys no module owns.</li>
+<li><code>lua/nimblevim/modules/</code>: the loader (<code>init.lua</code>), live switch-on (<code>live.lua</code>), and one file per module at <code>&lt;group&gt;/&lt;name&gt;.lua</code>.</li>
+<li><code>lua/nimblevim/state.lua</code>: reads and writes <code>nimble.json</code>.</li>
+<li><code>lua/nimblevim/panel/</code>: the panel frame (<code>init.lua</code>) and one file per tab. <code>health.lua</code> beside it holds the checks the Health tab and <code>:checkhealth</code> share; <code>presets.lua</code> the built-in presets.</li>
+<li><code>lua/nimblevim/util/</code>: code modules share (finder pickers, LSP setup, Mason installs, tree-sitter).</li>
+<li><code>lua/nimblevim/theme/</code>: <code>palette.lua</code> (colours by role), <code>nimble.lua</code> (the scheme's groups), <code>plugins.lua</code> (each plugin's groups), <code>tokyonight.lua</code>, <code>leaf.lua</code> (the start screen's text-art leaf). <code>colors/nimble.lua</code> loads them.</li>
+<li><code>doc/nimblevim.txt</code>: the help file. <code>tests/docs.lua</code> checks that this README and the help file name the same commands, modules and keys as the code (add a key to a module and <code>make test</code> fails until the key table here lists it), and that <code>tests/linux/Dockerfile</code> installs exactly the Debian packages and the Neovim version the install steps name.</li>
+<li>Language modules add their servers, formatters and parsers to the plugins <code>editor.lsp</code>, <code>editor.format</code> and <code>editor.syntax</code> own, through lazy.nvim's spec merging, so a language switched on live reaches them without a restart.</li>
+</ul></section>
+<section class="rd"><h2 id="contributing">Contributing</h2>
+<p>Issues and pull requests are welcome: open them at <a href="https://github.com/jeromecoloma/nimblevim/issues"><span>https://github.com/jeromecoloma/nimblevim/issues</span></a> and <a href="https://github.com/jeromecoloma/nimblevim/pulls"><span>https://github.com/jeromecoloma/nimblevim/pulls</span></a>. Changes to the starter config go to <a href="https://github.com/jeromecoloma/nimblevim-starter">nimblevim-starter</a>.</p>
+<p>Before you open a pull request, run the tests from your checkout (see <a href="#running-the-tests">Running the tests</a>):</p>
+<pre><code>make test
+make test-e2e</code></pre>
+<p><code>make test</code> also checks that this README and the help file name the same keys, commands and modules as the code, so a new key needs a row in the key map too.</p></section>
+<section class="rd"><h2 id="licence">Licence</h2>
+<p>MIT. See <a href="https://github.com/jeromecoloma/nimblevim/blob/main/LICENSE">LICENSE</a>.</p></section>
+<footer class="foot">From the README of nimblevim 44ac7b9. The help file is the reference inside Nimble Vim.</footer>
+</main>
+</div>
+<script src="assets/pages.js"></script>
+</body>
+</html>

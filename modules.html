@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modules - Nimble Vim docs</title>
+<script>try { var t = localStorage.getItem("nvdocs-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/nvreplay.css">
+<link rel="stylesheet" href="assets/pages.css">
+</head>
+<body>
+<nav class="top" aria-label="Pages"><div class="in"><span class="mode">DOCS</span><a href="index.html"><b>1</b><span class="nm">Start</span></a><a href="panel.html"><b>2</b><span class="nm">Panel</span></a><a href="keys.html"><b>3</b><span class="nm">Keys</span></a><a href="modules.html" aria-current="page"><b>4</b><span class="nm">Modules</span></a><a href="yours.html"><b>5</b><span class="nm">Yours</span></a><a href="help.html"><b>6</b><span class="nm">Help</span></a><span class="sp"></span><button type="button" id="themebtn" hidden>light</button></div></nav>
+<div class="frame">
+<nav class="side" aria-label="On this page"><p class="side-head">MODULES</p><ul><li class="l2"><a href="#modules">Modules</a></li><li class="l2"><a href="#settings-and-nimblejson">Settings and nimble.json</a></li><li class="l2"><a href="#themes">Themes</a></li></ul></nav>
+<main class="doc">
+<details class="toc"><summary>On this page</summary><ul><li class="l2"><a href="#modules">Modules</a></li><li class="l2"><a href="#settings-and-nimblejson">Settings and nimble.json</a></li><li class="l2"><a href="#themes">Themes</a></li></ul></details>
+<section class="rd"><h1 id="modules">Modules</h1>
+<p>On: on by default. Off: switch it on in the panel (<code>,m</code>, then Space) or with <code>:NimbleOn &lt;id&gt;</code>. The panel lists modules by name (<code>tools.repl</code> is "Python REPL"); its <code>/</code> filter finds them by id too.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Default</th>
+<th>What it does</th>
+<th>Main plugins</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>editor.finder</code></td>
+<td>on</td>
+<td>Find files, text, buffers, recent files, symbols, functions</td>
+<td>telescope, live-grep-args, fzf-native</td>
+</tr>
+<tr>
+<td><code>editor.tree</code></td>
+<td>on</td>
+<td>File tree; Enter asks which window when there are several, and the tree closes once the file is open; <code>a</code> adds a file, or a folder when the name ends with <code>/</code>; <code>A</code> adds a folder</td>
+<td>neo-tree</td>
+</tr>
+<tr>
+<td><code>editor.syntax</code></td>
+<td>on</td>
+<td>Highlighting, indent, text objects, jumps, grow and shrink the selection, swap parameters</td>
+<td>nvim-treesitter, nvim-treesitter-textobjects</td>
+</tr>
+<tr>
+<td><code>editor.lsp</code></td>
+<td>on</td>
+<td>Language servers; Mason installs every running module's tools</td>
+<td>nvim-lspconfig, mason.nvim</td>
+</tr>
+<tr>
+<td><code>editor.format</code></td>
+<td>on</td>
+<td>Format on <code>space f</code>, and on save when that setting is on (off by default)</td>
+<td>conform.nvim</td>
+</tr>
+<tr>
+<td><code>editor.completion</code></td>
+<td>on</td>
+<td>Completion menu and snippets</td>
+<td>nvim-cmp, LuaSnip</td>
+</tr>
+<tr>
+<td><code>editor.editing</code></td>
+<td>on</td>
+<td>Comment, surround, pairs, split and join</td>
+<td>ts-comments, nvim-surround, nvim-autopairs, treesj</td>
+</tr>
+<tr>
+<td><code>editor.jump</code></td>
+<td>on</td>
+<td>Jump anywhere on screen (<code>s</code>): some characters, then the label of the match; select syntax nodes (<code>S</code>), act elsewhere after an operator (<code>r</code>), labels on <code>f</code> and <code>t</code></td>
+<td>flash.nvim</td>
+</tr>
+<tr>
+<td><code>editor.multicursor</code></td>
+<td>on</td>
+<td>Multi-cursor on the word, the selection or a pattern, with a panel of its keys</td>
+<td>multicursors.nvim (Nimble Vim's fork), hydra.nvim</td>
+</tr>
+<tr>
+<td><code>editor.buffers</code></td>
+<td>on</td>
+<td>Numbered files in the top bar, go to buffer N, next and previous with a short list of the open files, close buffers</td>
+<td>mini.bufremove</td>
+</tr>
+<tr>
+<td><code>editor.session</code></td>
+<td>on</td>
+<td>Saves the open files of a folder when you quit; the start screen or <code>:NimbleSession</code> brings them back</td>
+<td>Neovim's own <code>:mksession</code></td>
+</tr>
+<tr>
+<td><code>editor.terminal</code></td>
+<td>on</td>
+<td>Floating terminal; the shell keeps running while it is hidden</td>
+<td>Neovim's own terminal</td>
+</tr>
+<tr>
+<td><code>editor.outline</code></td>
+<td>on</td>
+<td>Outline sidebar: the file's symbols from its language server (Markdown headings from the file), the one under the cursor marked</td>
+<td>none, Nimble Vim's own</td>
+</tr>
+<tr>
+<td><code>editor.remote-copy</code></td>
+<td>on</td>
+<td>Copy through the terminal, for SSH</td>
+<td>Neovim's own OSC 52</td>
+</tr>
+<tr>
+<td><code>keys.mac-option</code></td>
+<td>on</td>
+<td>Option-key twins of the finder and buffer keys, for a US Mac layout; sets nothing on Linux</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>lang.rust</code></td>
+<td>on</td>
+<td>rust-analyzer (clippy on save), runnables, macro expansion and error explanations, rustfmt; crate versions, completion and updates in <code>Cargo.toml</code></td>
+<td>rustaceanvim, crates.nvim</td>
+</tr>
+<tr>
+<td><code>lang.php</code></td>
+<td>on</td>
+<td>Intelephense (PHP 8.4), Pint, blade-formatter, Blade parsers, Laravel <code>gf</code></td>
+<td>blade-nav</td>
+</tr>
+<tr>
+<td><code>lang.web</code></td>
+<td>on</td>
+<td>vtsls with Vue, vue_ls, Tailwind, CSS, HTML, Emmet wrap on <code>Ctrl-e</code>, prettier</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>lang.python</code></td>
+<td>on</td>
+<td>pyright, the ruff server, ruff format</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>lang.dart</code></td>
+<td>on</td>
+<td>Dart server and Flutter commands from the Flutter SDK; highlighting only without it</td>
+<td>flutter-tools.nvim</td>
+</tr>
+<tr>
+<td><code>lang.markdown</code></td>
+<td>on</td>
+<td>marksman, prettier, markdown-toc</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>lang.data</code></td>
+<td>on</td>
+<td>Docker, docker compose, JSON and YAML servers with schemas, prettier</td>
+<td>SchemaStore.nvim</td>
+</tr>
+<tr>
+<td><code>lang.shell</code></td>
+<td>on</td>
+<td>shfmt for sh and bash, bash highlighting</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>lang.lua</code></td>
+<td>on</td>
+<td>lua_ls set up for Neovim, stylua</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>git.signs</code></td>
+<td>on</td>
+<td>Change markers, preview, blame</td>
+<td>gitsigns</td>
+</tr>
+<tr>
+<td><code>git.fugitive</code></td>
+<td>off</td>
+<td>Git commands (<code>:Git</code>, <code>:G</code>)</td>
+<td>vim-fugitive</td>
+</tr>
+<tr>
+<td><code>git.diffview</code></td>
+<td>off</td>
+<td>Diff viewer (<code>:DiffviewOpen</code>, <code>:DiffviewFileHistory</code>)</td>
+<td>diffview-plus.nvim</td>
+</tr>
+<tr>
+<td><code>ui.statusline</code></td>
+<td>on</td>
+<td>Status line: the mode, a macro being recorded, branch, changes, errors and warnings and position in the top bar; there is no bottom status line</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>ui.dashboard</code></td>
+<td>on</td>
+<td>Start screen when Nimble Vim starts with no file: the files last opened in this folder (<code>1</code> to <code>5</code> open them), the folder's git branch and changes, plugin updates waiting</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>ui.indent</code></td>
+<td>on</td>
+<td>A guide on the block the cursor is in, <code>ii</code> and <code>ai</code></td>
+<td>mini.indentscope</td>
+</tr>
+<tr>
+<td><code>ui.messages</code></td>
+<td>on</td>
+<td>Message popups and history</td>
+<td>noice</td>
+</tr>
+<tr>
+<td><code>ui.breadcrumbs</code></td>
+<td>on</td>
+<td>Path row at the top of each window, with an empty row under it</td>
+<td>dropbar.nvim</td>
+</tr>
+<tr>
+<td><code>ui.scrollbar</code></td>
+<td>on</td>
+<td>Scrollbar on the right of each window, with marks for search matches, changed lines and diagnostics</td>
+<td>nvim-scrollbar</td>
+</tr>
+<tr>
+<td><code>ui.colorizer</code></td>
+<td>on</td>
+<td>Colour previews, Tailwind classes too</td>
+<td>nvim-colorizer.lua</td>
+</tr>
+<tr>
+<td><code>ui.rainbow</code></td>
+<td>on</td>
+<td>Rainbow brackets</td>
+<td>rainbow-delimiters.nvim</td>
+</tr>
+<tr>
+<td><code>ui.illuminate</code></td>
+<td>on</td>
+<td>Highlights the word under the cursor where the language server finds it</td>
+<td>vim-illuminate</td>
+</tr>
+<tr>
+<td><code>tools.repl</code></td>
+<td>off</td>
+<td>Python REPL beside the file</td>
+<td>iron.nvim</td>
+</tr>
+<tr>
+<td><code>tools.test</code></td>
+<td>off</td>
+<td>Run the nearest test or the file's tests with cargo (with <code>lang.rust</code>) or Pest; a sidebar with the tests and their results (<code>r</code> run, <code>o</code> output, <code>i</code> go to test, <code>J</code> next failed, <code>w</code> watch, <code>enter</code> expand), pass and fail marks in the test file's gutter, a failed test's output in a frame</td>
+<td>neotest, rustaceanvim, neotest-pest</td>
+</tr>
+<tr>
+<td><code>tools.php-refactor</code></td>
+<td>on</td>
+<td>PHP refactor menu and new class</td>
+<td>phpactor (built with Composer)</td>
+</tr>
+<tr>
+<td><code>tools.diagnostics-list</code></td>
+<td>off</td>
+<td>Diagnostics list (<code>:Trouble diagnostics</code>)</td>
+<td>trouble.nvim</td>
+</tr>
+<tr>
+<td><code>tools.markdown-render</code></td>
+<td>on</td>
+<td>Renders Markdown in the buffer</td>
+<td>render-markdown.nvim</td>
+</tr>
+<tr>
+<td><code>tools.tag-jump</code></td>
+<td>on</td>
+<td>Jump to the parent, sibling or child tag</td>
+<td>Neovim's own tree-sitter</td>
+</tr>
+<tr>
+<td><code>ai.sidekick</code></td>
+<td>off</td>
+<td>AI tool in a terminal: Claude, Codex and others</td>
+<td>sidekick.nvim</td>
+</tr>
+<tr>
+<td><code>ai.copilot</code></td>
+<td>off</td>
+<td>Copilot suggestions while typing</td>
+<td>copilot.vim</td>
+</tr>
+<tr>
+<td><code>ai.claudecode</code></td>
+<td>off</td>
+<td>Claude Code connects to this Neovim (<code>:ClaudeCode</code> and its commands)</td>
+<td>claudecode.nvim</td>
+</tr>
+</tbody>
+</table></div>
+<p>Some modules need others and keep them on: every <code>lang.*</code> module needs <code>editor.lsp</code> and <code>editor.syntax</code>, <code>lang.php</code> also <code>editor.format</code>, <code>tools.php-refactor</code> needs <code>lang.php</code>, and <code>editor.editing</code>, <code>tools.markdown-render</code>, <code>tools.tag-jump</code> and <code>tools.test</code> need <code>editor.syntax</code>.</p>
+<p>A module switched on live shows the start screen (<code>ui.dashboard</code>) only from the next start. To write a module of your own, see <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L404"><code>:help nimblevim-module-format</code></a>.</p>
+<p class="tags"><span>In Nimble Vim</span> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L260"><code>:help nimblevim-modules</code></a> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L480"><code>:help nimblevim-settings</code></a> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L546"><code>:help nimblevim-theme</code></a></p></section>
+<section class="rd"><h2 id="settings-and-nimblejson">Settings and nimble.json</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Default</th>
+<th>Where it applies</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Colour theme</td>
+<td>nimble, tokyonight</td>
+<td>nimble</td>
+<td>at once</td>
+</tr>
+<tr>
+<td>Indent width</td>
+<td>2, 4</td>
+<td>2</td>
+<td>at once; PHP and Blade files use 4, and a file type or <code>.editorconfig</code> may set its own</td>
+</tr>
+<tr>
+<td>Format on save (<code>editor.format</code>)</td>
+<td>yes, no</td>
+<td>no</td>
+<td>at once</td>
+</tr>
+<tr>
+<td>PHP version (<code>lang.php</code>)</td>
+<td>8.2, 8.3, 8.4, 8.5</td>
+<td>8.4</td>
+<td>at once, for Intelephense</td>
+</tr>
+<tr>
+<td>AI tool (<code>ai.sidekick</code>)</td>
+<td>ask, claude, codex, gemini, copilot, opencode, cursor, aider, crush, grok, qwen, amazon_q, pi</td>
+<td>claude</td>
+<td>at once</td>
+</tr>
+</tbody>
+</table></div>
+<p>Change them in the panel's Settings tab. They are saved in <code>nimble.json</code> in the config folder, with your module choices. That file holds only what differs from the defaults, so <code>{}</code> means everything is at its default:</p>
+<pre><code>{
+  &quot;modules&quot;: { &quot;tools.repl&quot;: true, &quot;lang.dart&quot;: false },
+  &quot;settings&quot;: {
+    &quot;core&quot;: { &quot;theme&quot;: &quot;tokyonight&quot;, &quot;indent_width&quot;: 4 },
+    &quot;lang.php&quot;: { &quot;php_version&quot;: &quot;8.3&quot; }
+  }
+}</code></pre>
+<p>You can edit it by hand while Nimble Vim is closed. <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L454"><code>:help nimblevim-nimble.json</code></a> has the full format.</p></section>
+<section class="rd"><h2 id="themes">Themes</h2>
+<p>Two colour schemes, one setting:</p>
+<ul>
+<li><strong>nimble</strong> (the default): Nimble Vim's own scheme on a dark navy background (#19212f), with green strings, blue functions, purple keywords, cyan types and yellow numbers. It also loads in plain Neovim with this checkout on the runtimepath: <code>:colorscheme nimble</code>.</li>
+<li><strong>tokyonight</strong>: tokyonight (moon) with Nimble Vim's tweaks. It is downloaded the first time you choose it.</li>
+</ul>
+<p>Switch in the panel (<code>,m</code>, Settings, "Colour theme", Space) or in <code>nimble.json</code> (<code>"core": { "theme": "tokyonight" }</code>). The change shows at once.</p>
+<p>To change Nimble's colours, add groups from <code>lua/user/options.lua</code> in the starter. <code>add</code> takes a function of the palette and returns groups; a string is a link. They are set now and again on every <code>:colorscheme nimble</code>:</p>
+<pre><code>require(&quot;nimblevim.theme&quot;).add(function(p)
+  return {
+    Comment = { fg = p.muted },
+    CursorLine = { bg = p.bg_raised },
+    NeoTreeNormal = &quot;Normal&quot;,
+  }
+end)</code></pre>
+<p><code>require("nimblevim.theme.palette")</code> lists every colour by role; <code>p.mix(a, b, amount)</code> mixes two; <code>require("nimblevim.theme").color(role)</code> gives one role's colour under the scheme in use. Under tokyonight these groups are not set: use a <code>ColorScheme</code> autocmd in <code>lua/user/options.lua</code> instead.</p></section>
+<footer class="foot">From the README of nimblevim 44ac7b9. The help file is the reference inside Nimble Vim.</footer>
+</main>
+</div>
+<script src="assets/pages.js"></script>
+</body>
+</html>
