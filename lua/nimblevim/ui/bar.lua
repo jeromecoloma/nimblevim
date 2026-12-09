@@ -15,7 +15,6 @@ M.show = { status = true, tabs = true }
 
 local PAD = 3 -- cells around a tab, the recording, "+N" and the right group; also between right items
 local MODE_PAD = 2
-local LEAD = 5 -- cells before the first tab: its number over the text of the path row below
 
 -- nvim_get_mode().mode, first character, to the block's label (the mode's initial) and group suffix.
 local MODES = {
@@ -226,7 +225,6 @@ end
 -- }
 -- Returns chunks { text, group, buf = number? } that fill exactly width cells.
 function M.layout(s, cols)
-  local left = { pad(LEAD) }
   local status = {}
   if s.recording and s.recording ~= "" then
     append(status, {
@@ -255,7 +253,6 @@ function M.layout(s, cols)
   end
 
   local items = right_items(s)
-  local fixed = width(left)
   local function right_with(k)
     local dropped = {}
     for i = 1, k do
@@ -274,7 +271,7 @@ function M.layout(s, cols)
   local middle, right
   for k = 0, #M.drop_order do
     local r = right_with(k)
-    if fixed + all_tabs + width(r) <= cols then
+    if all_tabs + width(r) <= cols then
       middle, right = {}, r
       for i, t in ipairs(tabs) do
         append(middle, tab(t, s.numbered and i or nil))
@@ -288,7 +285,7 @@ function M.layout(s, cols)
         break
       end
       local r = right_with(k)
-      local i, j = window(tabs, widths, cur, cols - fixed - width(r))
+      local i, j = window(tabs, widths, cur, cols - width(r))
       if i and j - i + 1 >= least then
         middle, right = {}, r
         for x = i, j do
@@ -307,7 +304,7 @@ function M.layout(s, cols)
     local t = tabs[cur]
     if t then
       local hidden = #tabs - 1
-      local room = cols - fixed - width(right) - (widths[cur] - vim.api.nvim_strwidth(t.name))
+      local room = cols - width(right) - (widths[cur] - vim.api.nvim_strwidth(t.name))
       if hidden > 0 and room - width(more(hidden)) >= 2 then
         room = room - width(more(hidden))
       else
@@ -322,7 +319,7 @@ function M.layout(s, cols)
     end
   end
 
-  local out = append(append({}, left), middle)
+  local out = append({}, middle)
   local fill = cols - width(out) - width(right)
   if fill > 0 then
     out[#out + 1] = pad(fill)
