@@ -16,21 +16,21 @@ M.show = { status = true, tabs = true }
 local PAD = 3 -- cells around a tab, the recording, "+N" and the right group; also between right items
 local MODE_PAD = 2
 
--- nvim_get_mode().mode, first character, to the block's label and group suffix.
+-- nvim_get_mode().mode, first character, to the block's label (the mode's initial) and group suffix.
 local MODES = {
-  n = { "NORMAL", "Normal" },
-  i = { "INSERT", "Insert" },
-  v = { "VISUAL", "Visual" },
-  V = { "VISUAL", "Visual" },
-  ["\22"] = { "VISUAL", "Visual" },
-  s = { "SELECT", "Visual" },
-  S = { "SELECT", "Visual" },
-  ["\19"] = { "SELECT", "Visual" },
-  R = { "REPLACE", "Replace" },
-  c = { "COMMAND", "Command" },
-  ["!"] = { "COMMAND", "Command" },
-  r = { "NORMAL", "Normal" },
-  t = { "TERMINAL", "Terminal" },
+  n = { "N", "Normal" },
+  i = { "I", "Insert" },
+  v = { "V", "Visual" },
+  V = { "V", "Visual" },
+  ["\22"] = { "V", "Visual" },
+  s = { "S", "Visual" },
+  S = { "S", "Visual" },
+  ["\19"] = { "S", "Visual" },
+  R = { "R", "Replace" },
+  c = { "C", "Command" },
+  ["!"] = { "C", "Command" },
+  r = { "N", "Normal" },
+  t = { "T", "Terminal" },
 }
 
 -- The label and group of the mode block for a mode as nvim_get_mode() gives it.
