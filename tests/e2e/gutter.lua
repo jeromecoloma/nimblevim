@@ -81,7 +81,7 @@ end
 local edge = t.cell(row, 8)
 t.check("the rule on the band, faint", edge.char == "│" and edge.fg == p.gutter_edge, vim.inspect(edge))
 t.check("the shade is the bar colour", p.gutter_bg == p.bg_deep, p.gutter_bg)
-t.check("the rule in the rule colour", p.gutter_edge == p.rule, p.gutter_edge)
+t.check("the rule one shade over the editor colour", p.gutter_edge == "#1c2433", p.gutter_edge)
 t.check(
   "no band on the next row: the gutter's shade",
   t.cell(row + 1, 0).bg == p.gutter_bg,
