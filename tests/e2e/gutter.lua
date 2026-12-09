@@ -45,7 +45,9 @@ do
   end
   local rule = t.cell(r + 1, 6)
   t.check("the rule off the band", rule.char == "│" and rule.bg == p.gutter_bg, vim.inspect(rule))
-  t.check("the code after it", t.cell(r + 1, 8).bg == p.bg and t.cell(r + 1, 7).bg == p.gutter_bg)
+  local gap = t.cell(r + 1, 7)
+  t.check("the cell after it in the editor colour", gap.bg == p.bg, vim.inspect(gap))
+  t.check("and the code after that", t.cell(r + 1, 8).bg == p.bg)
 end
 t.check("the path row lined up with the code", t.wait(2000, function()
   return t.winbar(main).text:match("^( *)") == (" "):rep(8)
@@ -79,7 +81,7 @@ end
 local edge = t.cell(row, 8)
 t.check("the rule on the band, faint", edge.char == "│" and edge.fg == p.gutter_edge, vim.inspect(edge))
 t.check("the shade is the bar colour", p.gutter_bg == p.bg_deep, p.gutter_bg)
-t.check("the rule in the editor colour", p.gutter_edge == p.bg, p.gutter_edge)
+t.check("the rule in the rule colour", p.gutter_edge == p.rule, p.gutter_edge)
 t.check(
   "no band on the next row: the gutter's shade",
   t.cell(row + 1, 0).bg == p.gutter_bg,
@@ -91,7 +93,8 @@ t.check(
   next_edge.char == "│" and next_edge.fg == p.gutter_edge and next_edge.bg == p.gutter_bg,
   vim.inspect(next_edge)
 )
-t.check("and the editor colour after it", t.cell(row + 1, 10).bg == p.bg, vim.inspect(t.cell(row + 1, 10)))
+t.check("its last cell in the editor colour", t.cell(row + 1, 9).bg == p.bg, vim.inspect(t.cell(row + 1, 9)))
+t.check("and the code after it", t.cell(row + 1, 10).bg == p.bg, vim.inspect(t.cell(row + 1, 10)))
 
 -- Splits: a blank band of the bar colour, 74 + 1 + 75 cells; in the other window no band and a
 -- plain number on its cursor line.
@@ -159,12 +162,19 @@ t.check(
   past_edge.char == "│" and past_edge.fg == p.gutter_edge and past_edge.bg == p.gutter_bg,
   vim.inspect(past_edge)
 )
+local past_gap = t.cell(last.winrow - 1 + last.winbar + last.height - 1, last.wincol - 1 + 9)
+t.check("and the editor colour after it", past_gap.bg == p.bg, vim.inspect(past_gap))
 t.check("none for the file that fills its window", gutter.filler(main) == nil)
 t.check(
   "the rows with no number (the row under the path row) on the shade too",
   gutter.blank() == "%#" .. gutter.hl("LineNr") .. "#" .. (" "):rep(8) .. gutter.tail()
     and t.hex(gutter.hl("LineNr"), "bg") == p.gutter_bg,
   gutter.blank()
+)
+t.check(
+  "off the band the cell after the rule in the editor colour",
+  gutter.tail() == "%#" .. gutter.hl("NimbleGutterEdge") .. "#│%#NimbleGutterGap# " and t.hex("NimbleGutterGap", "bg") == p.bg,
+  gutter.tail()
 )
 t.check(
   "a wrapped row of the cursor line keeps the band, the rule on it",
@@ -189,6 +199,8 @@ t.check(
   narrow_edge.char == "│" and narrow_edge.fg == p.gutter_edge and narrow_edge.bg == p.gutter_bg,
   vim.inspect(narrow_edge)
 )
+local narrow_gap = t.cell(last.winrow - 1 + last.winbar + last.height - 1, last.wincol - 1 + 7)
+t.check("and the editor colour in its 8th", narrow_gap.bg == p.bg, vim.inspect(narrow_gap))
 t.check(
   "and the rows with no number",
   gutter.blank(false, right) == "%#" .. gutter.hl("LineNr") .. "#" .. (" "):rep(6) .. gutter.tail(),

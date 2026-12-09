@@ -88,6 +88,12 @@ do
   end
   check("the rule on the band", rule_hl(5) == "NimbleGutterEdge", rule_hl(5))
   check("and on the shade off it", rule_hl(3) == on("NimbleGutterEdge"), rule_hl(3))
+  local function last_hl(lnum)
+    local got = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = lnum, highlights = true, winid = 0 })
+    return got.highlights[#got.highlights].group
+  end
+  check("the cell after the rule in the editor colour", last_hl(3) == "NimbleGutterGap", last_hl(3))
+  check("and on the band on the cursor line", last_hl(5) == "NimbleGutterEdge", last_hl(5))
 
   -- A change mark from gitsigns' sign extmarks, after the number.
   local ns = vim.api.nvim_create_namespace("gitsigns_signs_")

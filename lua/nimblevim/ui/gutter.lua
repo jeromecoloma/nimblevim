@@ -1,10 +1,11 @@
 -- The line-number gutter set apart from the code: on a shade of its own (NimbleGutter), with a faint
--- rule (NimbleGutterEdge) down its right edge, the code where it was. The gutter
+-- rule (NimbleGutterEdge) down its right edge and the cell after it in the editor's colour
+-- (NimbleGutterGap), so the shade ends at the rule. The code is where it was. The gutter
 -- (config/options.lua statuscolumn) asks here for its groups and its last cells. The band of the
 -- cursor line stays as it is: its cells keep CursorLineNr under them, the rule on the band.
 --
 -- Neovim draws no 'statuscolumn' on the rows past the end of a file, so there each file window
--- gets a float the gutter's width (its filler) drawn the same way: the shade and the rule.
+-- gets a float the gutter's width (its filler) drawn the same way: the shade, the rule and the gap.
 -- It sits under every other float and takes no focus, keys or clicks. Fillers are opened, moved and
 -- closed in update(), from vim.schedule, as in ui/band_edge.lua.
 --
@@ -25,6 +26,7 @@ M.without_ui = false
 
 local group = vim.api.nvim_create_augroup("nimblevim.gutter", { clear = true })
 local ns = vim.api.nvim_create_namespace("nimblevim.gutter")
+local gap_ns = vim.api.nvim_create_namespace("nimblevim.gutter.gap")
 local fillers = {} -- file window -> its filler's window
 local bufs = {} -- gutter width -> the buffer every filler of that width shows, for the session
 local tinted = {} -- group -> the same group on the gutter's shade
@@ -98,10 +100,12 @@ local function colours()
   -- Under tokyonight: no shade of its own, and the rule in its line colour.
   vim.api.nvim_set_hl(0, "NimbleGutter", { link = "LineNr", default = true })
   vim.api.nvim_set_hl(0, "NimbleGutterEdge", { link = "NonText", default = true })
+  vim.api.nvim_set_hl(0, "NimbleGutterGap", { link = "Normal", default = true })
   require("nimblevim.theme").add(function(p)
     return {
       NimbleGutter = { fg = p.gutter, bg = p.gutter_bg },
       NimbleGutterEdge = { fg = p.gutter_edge },
+      NimbleGutterGap = { bg = p.bg },
     }
   end)
   vim.api.nvim_create_autocmd("ColorScheme", {
@@ -130,9 +134,12 @@ function M.hl(name)
 end
 
 -- The gutter's last 2 cells, after the change mark: the rule and a space. band: on the cursor line's
--- band, which they keep.
+-- band, which they keep. Off it the space is in the editor's colour, not the shade.
 function M.tail(band)
-  return "%#" .. (band and "NimbleGutterEdge" or M.hl("NimbleGutterEdge")) .. "#│ "
+  if band then
+    return "%#NimbleGutterEdge#│ "
+  end
+  return "%#" .. M.hl("NimbleGutterEdge") .. "#│%#NimbleGutterGap# "
 end
 
 -- A row of the gutter with no line number: a blank row of virtual text (the row under the path
@@ -353,10 +360,16 @@ local function filler_buf(width)
   buf = buf and vim.api.nvim_buf_is_valid(buf) and buf or vim.api.nvim_create_buf(false, true)
   vim.bo[buf].bufhidden = "hide"
   local lines = {}
+  local row = (" "):rep(width - 2) .. "│ "
   for i = 1, vim.o.lines do
-    lines[i] = (" "):rep(width - 2) .. "│ "
+    lines[i] = row
   end
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  -- The last cell, after the rule, in the editor's colour.
+  vim.api.nvim_buf_clear_namespace(buf, gap_ns, 0, -1)
+  for i = 0, #lines - 1 do
+    vim.api.nvim_buf_set_extmark(buf, gap_ns, i, #row - 1, { end_col = #row, hl_group = "NimbleGutterGap" })
+  end
   bufs[width] = buf
   return buf
 end
@@ -387,7 +400,7 @@ local function place(win, force)
     }))
     fillers[win] = filler
   end
-  -- The rule's colour on the shade, the blanks on the shade.
+  -- The rule's colour on the shade, the blanks on the shade (the last one in its own colour).
   local hl = M.hl("NimbleGutterEdge")
   local whl = ("Normal:%s,NormalFloat:%s"):format(hl, hl)
   if vim.wo[filler].winhighlight ~= whl then
