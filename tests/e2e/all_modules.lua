@@ -159,7 +159,7 @@ local WORKS = {
   ["git.fugitive"] = cmd("Git"),
   ["git.diffview"] = cmd("DiffviewOpen"),
   ["ui.statusline"] = function()
-    return require("nimblevim.ui.bar").show.status and vim.startswith(t.bar().text, "  N  ")
+    return require("nimblevim.ui.bar").show.status and vim.endswith(t.bar().text, "  N  ")
   end,
   ["ui.dashboard"] = cmd("NimbleStart"),
   ["ui.messages"] = function()

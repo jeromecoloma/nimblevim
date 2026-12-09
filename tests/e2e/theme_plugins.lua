@@ -325,10 +325,10 @@ for mode, c in pairs({
 end
 t.check("six modes, six colours", vim.tbl_count(modes) == 6)
 
--- The mode block as the top bar draws it, per scheme.
+-- The mode block, at the top bar's right end, as it draws it per scheme.
 local function mode_colour()
   local bar = t.bar()
-  return hl(bar.at(0) or "NimbleBar"), bar.text
+  return hl(bar.at(vim.o.columns - 1) or "NimbleBar"), bar.text
 end
 local ft, str = mode_colour()
 t.check(
