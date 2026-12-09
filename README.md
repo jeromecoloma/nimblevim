@@ -175,6 +175,7 @@ Switching a module on happens now. Switching one off waits for a restart. The fo
 | `:NimbleOn <id>` | Switch a module on now, and save it |
 | `:NimbleOff <id>` | Switch a module off at the next start |
 | `:NimbleKeys` | List every key in a split: owner, mode, key, what it does. `q` closes it |
+| `:NimbleGutter <look>` | For a trial: set the line-number gutter apart as `tint` (its own shade, the default), `line` (a rule on its right edge) or `off`. Goes once a look is chosen |
 | `:NimbleSession` | Open the files of the last session in this folder (while `editor.session` is on) |
 | `:NimbleStart` | Show the start screen (while `ui.dashboard` is on) |
 | `:Outline` | Open or close the outline sidebar (while `editor.outline` is on) |

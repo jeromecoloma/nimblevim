@@ -47,7 +47,8 @@ t.check(
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
 local gutter = t.gutter(4)
 t.check("the gutter draws it after the number", gutter.text == "     3 ▎  ", ("%q"):format(gutter.text))
-t.check("in the change colour", gutter.at(7) == "GitSignsChange", gutter.at(7))
+-- Off the band, on the gutter's shade (ui/gutter.lua).
+t.check("in the change colour", gutter.at(7) == require("nimblevim.ui.gutter").hl("GitSignsChange"), gutter.at(7))
 
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
 t.keys("]h")

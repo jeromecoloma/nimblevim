@@ -42,6 +42,8 @@ do
     )
     return got.str, got.highlights[1] and got.highlights[1].group
   end
+  -- Off the band each group is drawn on the gutter's shade (ui/gutter.lua, the "tint" look).
+  local on = require("nimblevim.ui.gutter").hl
   local buf = vim.api.nvim_get_current_buf()
   local before = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(("x\n"):rep(119) .. "x", "\n"))
@@ -61,7 +63,7 @@ do
   check("synchronized redraw is off inside tmux only", o.termsync == (vim.env.TMUX == nil), o.termsync)
   check(
     "the others count from it",
-    below:match("^%s*(%d+) ") == "99" and above_hl == "LineNrAbove" and below_hl == "LineNrBelow",
+    below:match("^%s*(%d+) ") == "99" and above_hl == on("LineNrAbove") and below_hl == on("LineNrBelow"),
     below
   )
   check("no sign column: the gutter draws the change mark", o.signcolumn == "no", o.signcolumn)
@@ -77,7 +79,7 @@ do
     end
   end
   check("the change mark after the number", marked.str == "     1 ▎  ", ("%q"):format(marked.str))
-  check("in the colour of its kind", marked_hl == "Added", marked_hl)
+  check("in the colour of its kind", marked_hl == on("Added"), marked_hl)
 
   -- A problem on a line: its icon (ui/icons.lua) in the first cell, the number in 4 after a space.
   local icons = require("nimblevim.ui.icons")
@@ -101,11 +103,15 @@ do
   local warn = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = 6, highlights = true, winid = 0 })
   local w = icons.diagnostic(sev.WARN)
   check("a warning's icon in the gutter", warn.str == w.glyph .. "    1 ▎  ", ("%q"):format(warn.str))
-  check("in its status colour", at(warn, 0) == w.hl and w.hl == "NimbleIconAmber", at(warn, 0))
-  check("the number keeps its group", at(warn, #w.glyph + 4) == "LineNrBelow", at(warn, #w.glyph + 4))
+  check("in its status colour", at(warn, 0) == on(w.hl) and w.hl == "NimbleIconAmber", at(warn, 0))
+  check("the number keeps its group", at(warn, #w.glyph + 4) == on("LineNrBelow"), at(warn, #w.glyph + 4))
   local worst = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = 7, highlights = true, winid = 0 })
   local e = icons.diagnostic(sev.ERROR)
-  check("the worst problem of a line shows", vim.startswith(worst.str, e.glyph .. " ") and at(worst, 0) == e.hl, worst.str)
+  check(
+    "the worst problem of a line shows",
+    vim.startswith(worst.str, e.glyph .. " ") and at(worst, 0) == on(e.hl),
+    worst.str
+  )
   local here = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = 5, highlights = true, winid = 0 })
   local i = icons.diagnostic(sev.INFO)
   check("on the cursor's line too", here.str == i.glyph .. "    5    " and at(here, 0) == i.hl, here.str)
@@ -174,7 +180,7 @@ do
   check("band in the current window", vim.wo[left].cursorline)
   check("no band in the other", not vim.wo[right].cursorline)
   local _, other_hl = column(5, right)
-  check("the other window's cursor line number is plain", other_hl == "LineNr", other_hl)
+  check("the other window's cursor line number is plain", other_hl == on("LineNr"), other_hl)
   check("the band stays global", vim.go.cursorline)
   vim.cmd("wincmd l")
   check("the band follows the cursor", vim.wo[right].cursorline and not vim.wo[left].cursorline)

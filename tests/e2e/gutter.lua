@@ -22,7 +22,10 @@ local buf = t.edit(file)
 vim.api.nvim_win_set_cursor(0, { 26, 4 })
 vim.cmd.redraw()
 
--- The gutter: 10 cells, the number right-aligned in 6, a space, the change mark, 2 spaces.
+-- The gutter: 10 cells, the number right-aligned in 6, a space, the change mark, 2 spaces. Off the
+-- band it is on a shade of its own (the "tint" look of ui/gutter.lua, the default).
+local gutter = require("nimblevim.ui.gutter")
+t.check("the tint by default", gutter.look == "tint", gutter.look)
 local main = vim.api.nvim_get_current_win()
 t.check("no sign column", vim.wo.signcolumn == "no", vim.wo.signcolumn)
 t.check("the code starts at cell 11", vim.fn.getwininfo(main)[1].textoff == 10, vim.fn.getwininfo(main)[1].textoff)
@@ -41,7 +44,12 @@ for _, col in ipairs({ 0, 6, 7, 9, 10, 40 }) do
   local c = t.cell(row, col)
   t.check("the band over cell " .. (col + 1) .. " of the cursor row", c.bg == p.band, vim.inspect(c))
 end
-t.check("no band on the next row", t.cell(row + 1, 0).bg == p.bg, vim.inspect(t.cell(row + 1, 0)))
+t.check(
+  "no band on the next row: the gutter's shade",
+  t.cell(row + 1, 0).bg == p.gutter_bg,
+  vim.inspect(t.cell(row + 1, 0))
+)
+t.check("and the editor colour after it", t.cell(row + 1, 10).bg == p.bg, vim.inspect(t.cell(row + 1, 10)))
 
 -- Splits: a blank band of the bar colour, 74 + 1 + 75 cells; in the other window no band and a
 -- plain number on its cursor line.
@@ -61,10 +69,84 @@ t.check("in the bar colour", t.hex("WinSeparator", "bg") == p.bg_deep and t.hex(
 t.check("band in the current window", vim.wo[main].cursorline)
 t.check("none in the other", not vim.wo[right].cursorline)
 local plain = t.gutter(3, right)
-t.check("its cursor line number is plain", plain.text == "     3    " and plain.at(5) == "LineNr", plain.text)
+t.check(
+  "its cursor line number is plain",
+  plain.text == "     3    " and plain.at(5) == gutter.hl("LineNr"),
+  plain.text .. " " .. tostring(plain.at(5))
+)
 local rinfo = vim.fn.getwininfo(right)[1]
 local rcell = t.cell(rinfo.winrow - 1 + rinfo.winbar + 3 - rinfo.topline, rinfo.wincol - 1 + 5)
-t.check("on the editor colour", rcell.char == "3" and rcell.fg == p.gutter and rcell.bg == p.bg, vim.inspect(rcell))
+t.check(
+  "on the gutter's shade",
+  rcell.char == "3" and rcell.fg == p.gutter and rcell.bg == p.gutter_bg,
+  vim.inspect(rcell)
+)
+
+-- Past the end of a file Neovim draws no gutter: a float of its width (the filler) runs the shade
+-- down to the window's last row, under every other float and taking no focus.
+gutter.without_ui = true
+local function filler_ok(win)
+  local f = t.wait(2000, function()
+    return gutter.filler(win) ~= nil
+  end) and gutter.filler(win)
+  if not f then
+    return false, "no filler"
+  end
+  -- A float's place on the screen is worked out when the screen is drawn.
+  vim.cmd.redraw()
+  local info = vim.fn.getwininfo(win)[1]
+  local fpos = vim.api.nvim_win_get_position(f)
+  local fill = vim.api.nvim_win_call(win, vim.fn.winsaveview).topfill
+  local cfg = vim.api.nvim_win_get_config(f)
+  local first = info.winrow - 1 + info.winbar + fill + vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(win))
+  local ok = fpos[1] == first
+    and fpos[2] == info.wincol - 1
+    and vim.api.nvim_win_get_width(f) == 10
+    and fpos[1] + vim.api.nvim_win_get_height(f) == info.winrow - 1 + info.winbar + info.height
+    and not cfg.focusable
+    and cfg.zindex == 1
+  return ok, vim.inspect({ pos = fpos, first = first, info = info, cfg = cfg })
+end
+t.check("a filler past the end of the file", filler_ok(right))
+local last = vim.fn.getwininfo(right)[1]
+local past = t.cell(last.winrow - 1 + last.winbar + last.height - 1, last.wincol - 1 + 3)
+t.check("on the gutter's shade to the last row", past.bg == p.gutter_bg, vim.inspect(past))
+t.check("none for the file that fills its window", gutter.filler(main) == nil)
+t.check(
+  "the rows with no number (the row under the path row) on the shade too",
+  gutter.blank() == "%#" .. gutter.hl("LineNr") .. "#" .. (" "):rep(10)
+    and t.hex(gutter.hl("LineNr"), "bg") == p.gutter_bg,
+  gutter.blank()
+)
+t.check("a wrapped row of the cursor line keeps the band", gutter.blank(true) == "", gutter.blank(true))
+
+-- The line look: the gutter on the editor colour, a rule in the divider colour in its 9th cell, the
+-- code where it was; down the filler too. Off: neither.
+vim.cmd("NimbleGutter line")
+local lined = t.gutter(1, right)
+t.check(
+  "line: the rule in the 9th cell",
+  lined.text == "     2  │ " and lined.at(8) == "NimbleGutterEdge",
+  ("%q"):format(lined.text)
+)
+t.check("in the divider colour", t.hex("NimbleGutterEdge") == p.rule, t.hex("NimbleGutterEdge"))
+t.check("the numbers on the editor colour", lined.at(5) == "LineNrAbove", lined.at(5))
+t.check("the code where it was", vim.fn.getwininfo(right)[1].textoff == 10)
+t.check("line: the rows with no number", gutter.blank() == (" "):rep(8) .. "%#NimbleGutterEdge#│ ", gutter.blank())
+t.check("line: a filler with the rule", filler_ok(right))
+local fbuf = vim.api.nvim_win_get_buf(gutter.filler(right))
+t.check(
+  "its rows",
+  vim.api.nvim_buf_get_lines(fbuf, 0, 1, false)[1] == (" "):rep(8) .. "│ "
+    and vim.wo[gutter.filler(right)].winhighlight:find("Normal:NimbleGutterEdge", 1, true) ~= nil,
+  vim.inspect(vim.api.nvim_buf_get_lines(fbuf, 0, 1, false))
+)
+vim.cmd("NimbleGutter off")
+local bare = t.gutter(1, right)
+t.check("off: as before", bare.text == "     2    " and bare.at(5) == "LineNrAbove", ("%q"):format(bare.text))
+t.check("off: no filler", gutter.filler(right) == nil)
+vim.cmd("NimbleGutter tint")
+t.check("tint again: the filler back", filler_ok(right))
 vim.cmd("wincmd l")
 t.check("the band follows the cursor", vim.wo[right].cursorline and not vim.wo[main].cursorline)
 vim.cmd("wincmd h")
@@ -125,9 +207,13 @@ vim.cmd.redraw()
 local signed = t.gutter(27)
 t.check("the warning's icon in the gutter", signed.text == warn.glyph .. "    1    ", ("%q"):format(signed.text))
 info = vim.fn.getwininfo(main)[1]
-row = info.winrow - 1 + info.winbar + 27 - info.topline
+row = info.winrow - 1 + info.winbar + vim.fn.winsaveview().topfill + 27 - info.topline
 local sign = t.cell(row, 0)
-t.check("amber on the editor", sign.char == warn.glyph and sign.fg == p.number and sign.bg == p.bg, vim.inspect(sign))
+t.check(
+  "amber on the gutter's shade",
+  sign.char == warn.glyph and sign.fg == p.number and sign.bg == p.gutter_bg,
+  vim.inspect(sign)
+)
 local num = t.cell(row, 5)
 t.check("the number in 4 cells after it", num.char == "1" and num.fg == p.gutter, vim.inspect(num))
 local function line_text(lnum)

@@ -116,6 +116,12 @@ it to that checkout.
         that Neovim or a plugin sets itself names who sets it, for
         example "(Neovim)".
 
+:NimbleGutter {look}                                           *:NimbleGutter*
+        For a trial: set the line-number gutter apart from the code.
+        `tint` puts it on a shade of its own (the default), `line` draws a
+        rule down its right edge, `off` does neither. Goes once a look is
+        chosen.
+
 :NimbleSession                                                *:NimbleSession*
         Open the files of the last session in this folder. Nimble Vim
         saves the open files of a folder (and of its git branch, other

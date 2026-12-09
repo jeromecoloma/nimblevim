@@ -98,19 +98,25 @@ local function test_mark(buf, lnum)
   return m and { glyph = vim.trim(m[4].sign_text), hl = m[4].sign_hl_group }
 end
 
+local function as_is(group)
+  return group
+end
+
 -- The gutter, 10 cells: the problem's icon (or else a test's pass or fail) and a space, the number
--- right-aligned in 4, a space, the change mark, 2 spaces; a number of five digits or more shows
--- without the icon. The cursor line shows its own number; in the window with the band (the current
--- one, or the file's while a sidebar or a float has focus) it is the leaf number on the band. A
--- group with no background takes the band from CursorLineNr, the base of the cursor line.
+-- right-aligned in 4, a space, the change mark, 2 spaces (the rule and a space in the "line" look of
+-- ui/gutter.lua); a number of five digits or more shows without the icon. The cursor line shows its
+-- own number; in the window with the band (the current one, or the file's while a sidebar or a
+-- float has focus) it is the leaf number on the band. A group with no background takes the band
+-- from CursorLineNr, the base of the cursor line.
 function M.statuscolumn()
   local win = vim.g.statusline_winid
   local wo = vim.wo[win]
   if not (wo.number or wo.relativenumber) then
     return "%C%s"
   end
+  local gutter = require("nimblevim.ui.gutter")
   if vim.v.virtnum ~= 0 then
-    return ""
+    return gutter.blank(vim.v.virtnum > 0 and vim.v.relnum == 0 and wo.cursorline)
   end
   local lnum, rel = vim.v.lnum, vim.v.relnum
   local num, hl
@@ -121,14 +127,18 @@ function M.statuscolumn()
     num = wo.relativenumber and rel or lnum
     hl = lnum < vim.api.nvim_win_get_cursor(win)[1] and "LineNrAbove" or "LineNrBelow"
   end
+  -- Off the band, each group on the gutter's own shade (ui/gutter.lua).
+  local on = hl == "CursorLineNr" and as_is or gutter.hl
+  hl = on(hl)
   local buf = vim.api.nvim_win_get_buf(win)
   local mark, mark_hl = change_mark(buf, lnum)
-  mark = mark and ("%#" .. mark_hl .. "#" .. mark:gsub("%%", "%%%%") .. "%#" .. hl .. "#") or " "
+  mark = mark and ("%#" .. on(mark_hl) .. "#" .. mark:gsub("%%", "%%%%") .. "%#" .. hl .. "#") or " "
+  local tail = gutter.tail()
   local sign = num < 10000 and (diagnostic_mark(buf, lnum) or test_mark(buf, lnum))
   if sign then
-    return ("%%#%s#%s %%#%s#%4d %s  "):format(sign.hl, sign.glyph, hl, num, mark)
+    return ("%%#%s#%s %%#%s#%4d %s%s"):format(on(sign.hl), sign.glyph, hl, num, mark, tail)
   end
-  return ("%%#%s#%6d %s  "):format(hl, num, mark)
+  return ("%%#%s#%6d %s%s"):format(hl, num, mark, tail)
 end
 
 function M.setup()
@@ -213,6 +223,7 @@ function M.setup()
 
   require("nimblevim.theme").setup()
   require("nimblevim.ui.band").setup()
+  require("nimblevim.ui.gutter").setup()
   require("nimblevim.ui.search_count").setup()
 
   require("nimblevim.ui.diagnostic_line").setup()
