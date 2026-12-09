@@ -35,7 +35,7 @@ local function textoff(win)
 end
 t.check("no problem: the code starts at cell 9", textoff(main) == 8, textoff(main))
 local narrow = t.gutter(26)
-t.check("the number in 4, the rule in the 7th cell", narrow.text == "  26  │ ", ("%q"):format(narrow.text))
+t.check("the number in 4, the rule in the 7th cell", narrow.text == "  26  ▕ ", ("%q"):format(narrow.text))
 do
   local i = vim.fn.getwininfo(main)[1]
   local r = i.winrow - 1 + i.winbar + vim.fn.winsaveview().topfill + 26 - i.topline
@@ -44,7 +44,7 @@ do
     t.check("the band over cell " .. (col + 1) .. " of the narrow gutter's cursor row", c.bg == p.band, vim.inspect(c))
   end
   local rule = t.cell(r + 1, 6)
-  t.check("the rule off the band", rule.char == "│" and rule.bg == p.gutter_bg, vim.inspect(rule))
+  t.check("the rule off the band", rule.char == "▕" and rule.bg == p.gutter_bg, vim.inspect(rule))
   local gap = t.cell(r + 1, 7)
   t.check("the cell after it in the editor colour", gap.bg == p.bg, vim.inspect(gap))
   t.check("and the code after that", t.cell(r + 1, 8).bg == p.bg)
@@ -64,9 +64,9 @@ t.check("the path row follows", t.wait(2000, function()
 end), t.winbar(main).text)
 t.check("the code starts at cell 11", vim.fn.getwininfo(main)[1].textoff == 10, vim.fn.getwininfo(main)[1].textoff)
 local above, cur, below = t.gutter(1), t.gutter(26), t.gutter(27)
-t.check("relative numbers above", above.text == "    25  │ ", ("%q"):format(above.text))
-t.check("and below", below.text == "     1  │ ", ("%q"):format(below.text))
-t.check("the cursor line shows its own number", cur.text == "    26  │ ", ("%q"):format(cur.text))
+t.check("relative numbers above", above.text == "    25  ▕ ", ("%q"):format(above.text))
+t.check("and below", below.text == "     1  ▕ ", ("%q"):format(below.text))
+t.check("the cursor line shows its own number", cur.text == "    26  ▕ ", ("%q"):format(cur.text))
 t.check("numbers in the gutter colour", t.hex(above.at(5)) == p.gutter, above.at(5))
 
 vim.cmd.redraw()
@@ -79,7 +79,7 @@ for _, col in ipairs({ 0, 6, 7, 8, 9, 10, 40 }) do
   t.check("the band over cell " .. (col + 1) .. " of the cursor row", c.bg == p.band, vim.inspect(c))
 end
 local edge = t.cell(row, 8)
-t.check("the rule on the band, faint", edge.char == "│" and edge.fg == p.gutter_edge, vim.inspect(edge))
+t.check("the rule on the band, faint", edge.char == "▕" and edge.fg == p.gutter_edge, vim.inspect(edge))
 t.check("the shade is the bar colour", p.gutter_bg == p.bg_deep, p.gutter_bg)
 t.check("the rule one shade over the editor colour", p.gutter_edge == "#1c2433", p.gutter_edge)
 t.check(
@@ -90,7 +90,7 @@ t.check(
 local next_edge = t.cell(row + 1, 8)
 t.check(
   "the rule in its 9th cell, on the shade",
-  next_edge.char == "│" and next_edge.fg == p.gutter_edge and next_edge.bg == p.gutter_bg,
+  next_edge.char == "▕" and next_edge.fg == p.gutter_edge and next_edge.bg == p.gutter_bg,
   vim.inspect(next_edge)
 )
 t.check("its last cell in the editor colour", t.cell(row + 1, 9).bg == p.bg, vim.inspect(t.cell(row + 1, 9)))
@@ -116,7 +116,7 @@ t.check("none in the other", not vim.wo[right].cursorline)
 local plain = t.gutter(3, right)
 t.check(
   "its cursor line number is plain",
-  plain.text == "     3  │ " and plain.at(5) == gutter.hl("LineNr"),
+  plain.text == "     3  ▕ " and plain.at(5) == gutter.hl("LineNr"),
   plain.text .. " " .. tostring(plain.at(5))
 )
 local rinfo = vim.fn.getwininfo(right)[1]
@@ -159,7 +159,7 @@ t.check("on the gutter's shade to the last row", past.bg == p.gutter_bg, vim.ins
 local past_edge = t.cell(last.winrow - 1 + last.winbar + last.height - 1, last.wincol - 1 + 8)
 t.check(
   "the rule too",
-  past_edge.char == "│" and past_edge.fg == p.gutter_edge and past_edge.bg == p.gutter_bg,
+  past_edge.char == "▕" and past_edge.fg == p.gutter_edge and past_edge.bg == p.gutter_bg,
   vim.inspect(past_edge)
 )
 local past_gap = t.cell(last.winrow - 1 + last.winbar + last.height - 1, last.wincol - 1 + 9)
@@ -173,12 +173,12 @@ t.check(
 )
 t.check(
   "off the band the cell after the rule in the editor colour",
-  gutter.tail() == "%#" .. gutter.hl("NimbleGutterEdge") .. "#│%#NimbleGutterGap# " and t.hex("NimbleGutterGap", "bg") == p.bg,
+  gutter.tail() == "%#" .. gutter.hl("NimbleGutterEdge") .. "#▕%#NimbleGutterGap# " and t.hex("NimbleGutterGap", "bg") == p.bg,
   gutter.tail()
 )
 t.check(
   "a wrapped row of the cursor line keeps the band, the rule on it",
-  gutter.blank(true) == (" "):rep(8) .. "%#NimbleGutterEdge#│ ",
+  gutter.blank(true) == (" "):rep(8) .. "%#NimbleGutterEdge#▕ ",
   gutter.blank(true)
 )
 t.check("no trial command left", vim.fn.exists(":NimbleGutter") == 0)
@@ -196,7 +196,7 @@ last = vim.fn.getwininfo(right)[1]
 local narrow_edge = t.cell(last.winrow - 1 + last.winbar + last.height - 1, last.wincol - 1 + 6)
 t.check(
   "its rule in the 7th cell",
-  narrow_edge.char == "│" and narrow_edge.fg == p.gutter_edge and narrow_edge.bg == p.gutter_bg,
+  narrow_edge.char == "▕" and narrow_edge.fg == p.gutter_edge and narrow_edge.bg == p.gutter_bg,
   vim.inspect(narrow_edge)
 )
 local narrow_gap = t.cell(last.winrow - 1 + last.winbar + last.height - 1, last.wincol - 1 + 7)
@@ -274,7 +274,7 @@ t.check("the problem gives the gutter its icon cells", t.wait(2000, function()
   return textoff(main) == 10
 end), textoff(main))
 local signed = t.gutter(27)
-t.check("the warning's icon in the gutter", signed.text == warn.glyph .. "    1  │ ", ("%q"):format(signed.text))
+t.check("the warning's icon in the gutter", signed.text == warn.glyph .. "    1  ▕ ", ("%q"):format(signed.text))
 info = vim.fn.getwininfo(main)[1]
 row = info.winrow - 1 + info.winbar + vim.fn.winsaveview().topfill + 27 - info.topline
 local sign = t.cell(row, 0)

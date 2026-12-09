@@ -54,7 +54,7 @@ do
   -- No problem or test mark in the file: no icon cells (the gutter_fit setting, on by default).
   local gutter = require("nimblevim.ui.gutter")
   check("the gutter fits its icons by default", options.get("gutter_fit") == true and gutter.fit)
-  check("8 cells: number in 4, a space, the change mark, the rule, a space", cur == "   5  │ ", ("%q"):format(cur))
+  check("8 cells: number in 4, a space, the change mark, the rule, a space", cur == "   5  ▕ ", ("%q"):format(cur))
   -- Measured when the window is drawn.
   local function textoff()
     vim.cmd.redraw()
@@ -64,7 +64,7 @@ do
   check("the current line shows its own number", cur:match("^%s*(%d+) ") == "5", cur)
   check(
     "lined up on the right with the others",
-    #cur == #above and #cur == #below and above == "   2  │ ",
+    #cur == #above and #cur == #below and above == "   2  ▕ ",
     ("%q"):format(above)
   )
   check("and stands out", cur_hl == "CursorLineNr", cur_hl)
@@ -105,7 +105,7 @@ do
       marked_hl = h.group
     end
   end
-  check("the change mark after the number", marked.str == "   1 ▎│ ", ("%q"):format(marked.str))
+  check("the change mark after the number", marked.str == "   1 ▎▕ ", ("%q"):format(marked.str))
   check("in the colour of its kind", marked_hl == on("Added"), marked_hl)
 
   -- A problem on a line: its icon (ui/icons.lua) in the first cell, the number in 4 after a space.
@@ -137,7 +137,7 @@ do
   end
   local warn = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = 6, highlights = true, winid = 0 })
   local w = icons.diagnostic(sev.WARN)
-  check("a warning's icon in the gutter", warn.str == w.glyph .. "    1 ▎│ ", ("%q"):format(warn.str))
+  check("a warning's icon in the gutter", warn.str == w.glyph .. "    1 ▎▕ ", ("%q"):format(warn.str))
   check("in its status colour", at(warn, 0) == on(w.hl) and w.hl == "NimbleIconAmber", at(warn, 0))
   check("the number keeps its group", at(warn, #w.glyph + 4) == on("LineNrBelow"), at(warn, #w.glyph + 4))
   local worst = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = 7, highlights = true, winid = 0 })
@@ -149,7 +149,7 @@ do
   )
   local here = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = 5, highlights = true, winid = 0 })
   local i = icons.diagnostic(sev.INFO)
-  check("on the cursor's line too", here.str == i.glyph .. "    5  │ " and at(here, 0) == i.hl, here.str)
+  check("on the cursor's line too", here.str == i.glyph .. "    5  ▕ " and at(here, 0) == i.hl, here.str)
   local signed = vim.api.nvim_buf_get_extmarks(buf, -1, { 5, 0 }, { 5, -1 }, { details = true, type = "sign" })
   check(
     "the sign text is the icon, for anything that draws signs",
@@ -217,11 +217,11 @@ do
   end
   local here_win = vim.api.nvim_get_current_win()
   check("the last problem gone: the icon cells go", narrows(here_win), textoff())
-  check("the number in 4 cells again", column(104):match("^ *%d+  │ $") and vim.fn.strdisplaywidth(column(104)) == 8, column(104))
+  check("the number in 4 cells again", column(104):match("^ *%d+  ▕ $") and vim.fn.strdisplaywidth(column(104)) == 8, column(104))
   -- The setting off: the icon cells always, as before it.
   options.settings.gutter_fit.apply(false)
   check("gutter_fit off: 10 cells with no problem", widens(here_win), textoff())
-  check("as drawn", column(104):match("^ *%d+  │ $") and vim.fn.strdisplaywidth(column(104)) == 10, column(104))
+  check("as drawn", column(104):match("^ *%d+  ▕ $") and vim.fn.strdisplaywidth(column(104)) == 10, column(104))
   options.settings.gutter_fit.apply(true)
   check("on again: 8", narrows(here_win), textoff())
   -- Each window fits its own file: a split with a file with a problem and one without.

@@ -137,9 +137,9 @@ end
 -- band, which they keep. Off it the space is in the editor's colour, not the shade.
 function M.tail(band)
   if band then
-    return "%#NimbleGutterEdge#│ "
+    return "%#NimbleGutterEdge#▕ "
   end
-  return "%#" .. M.hl("NimbleGutterEdge") .. "#│%#NimbleGutterGap# "
+  return "%#" .. M.hl("NimbleGutterEdge") .. "#▕%#NimbleGutterGap# "
 end
 
 -- A row of the gutter with no line number: a blank row of virtual text (the row under the path
@@ -360,7 +360,7 @@ local function filler_buf(width)
   buf = buf and vim.api.nvim_buf_is_valid(buf) and buf or vim.api.nvim_create_buf(false, true)
   vim.bo[buf].bufhidden = "hide"
   local lines = {}
-  local row = (" "):rep(width - 2) .. "│ "
+  local row = (" "):rep(width - 2) .. "▕ "
   for i = 1, vim.o.lines do
     lines[i] = row
   end

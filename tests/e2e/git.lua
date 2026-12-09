@@ -47,7 +47,7 @@ t.check(
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
 local gutter = t.gutter(4)
 -- No problem in the file: the gutter without its icon cells (ui/gutter.lua), 8 cells.
-t.check("the gutter draws it after the number", gutter.text == "   3 ▎│ ", ("%q"):format(gutter.text))
+t.check("the gutter draws it after the number", gutter.text == "   3 ▎▕ ", ("%q"):format(gutter.text))
 -- Off the band, on the gutter's shade.
 t.check("in the change colour", gutter.at(5) == require("nimblevim.ui.gutter").hl("GitSignsChange"), gutter.at(5))
 t.check("its colour kept", t.hex(gutter.at(5)) == t.hex("GitSignsChange"), t.hex(gutter.at(5)))
