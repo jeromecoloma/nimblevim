@@ -42,7 +42,7 @@ do
     )
     return got.str, got.highlights[1] and got.highlights[1].group
   end
-  -- Off the band each group is drawn on the gutter's shade (ui/gutter.lua, the "tint" look).
+  -- Off the band each group is drawn on the gutter's shade (ui/gutter.lua).
   local on = require("nimblevim.ui.gutter").hl
   local buf = vim.api.nvim_get_current_buf()
   local before = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
@@ -51,11 +51,11 @@ do
   local cur, cur_hl = column(5)
   local above, above_hl = column(3)
   local below, below_hl = column(104)
-  check("10 cells: number in 6, a space, the change mark, 2 spaces", cur == "     5    ", ("%q"):format(cur))
+  check("10 cells: number in 6, a space, the change mark, the rule, a space", cur == "     5  │ ", ("%q"):format(cur))
   check("the current line shows its own number", cur:match("^%s*(%d+) ") == "5", cur)
   check(
     "lined up on the right with the others",
-    #cur == #above and #cur == #below and above == "     2    ",
+    #cur == #above and #cur == #below and above == "     2  │ ",
     ("%q"):format(above)
   )
   check("and stands out", cur_hl == "CursorLineNr", cur_hl)
@@ -67,6 +67,18 @@ do
     below
   )
   check("no sign column: the gutter draws the change mark", o.signcolumn == "no", o.signcolumn)
+  local function rule_hl(lnum)
+    local got = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = lnum, highlights = true, winid = 0 })
+    local group
+    for _, h in ipairs(got.highlights) do
+      if h.start <= #"        " then
+        group = h.group
+      end
+    end
+    return group
+  end
+  check("the rule on the band", rule_hl(5) == "NimbleGutterEdge", rule_hl(5))
+  check("and on the shade off it", rule_hl(3) == on("NimbleGutterEdge"), rule_hl(3))
 
   -- A change mark from gitsigns' sign extmarks, after the number.
   local ns = vim.api.nvim_create_namespace("gitsigns_signs_")
@@ -78,7 +90,7 @@ do
       marked_hl = h.group
     end
   end
-  check("the change mark after the number", marked.str == "     1 ▎  ", ("%q"):format(marked.str))
+  check("the change mark after the number", marked.str == "     1 ▎│ ", ("%q"):format(marked.str))
   check("in the colour of its kind", marked_hl == on("Added"), marked_hl)
 
   -- A problem on a line: its icon (ui/icons.lua) in the first cell, the number in 4 after a space.
@@ -102,7 +114,7 @@ do
   end
   local warn = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = 6, highlights = true, winid = 0 })
   local w = icons.diagnostic(sev.WARN)
-  check("a warning's icon in the gutter", warn.str == w.glyph .. "    1 ▎  ", ("%q"):format(warn.str))
+  check("a warning's icon in the gutter", warn.str == w.glyph .. "    1 ▎│ ", ("%q"):format(warn.str))
   check("in its status colour", at(warn, 0) == on(w.hl) and w.hl == "NimbleIconAmber", at(warn, 0))
   check("the number keeps its group", at(warn, #w.glyph + 4) == on("LineNrBelow"), at(warn, #w.glyph + 4))
   local worst = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = 7, highlights = true, winid = 0 })
@@ -114,7 +126,7 @@ do
   )
   local here = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = 5, highlights = true, winid = 0 })
   local i = icons.diagnostic(sev.INFO)
-  check("on the cursor's line too", here.str == i.glyph .. "    5    " and at(here, 0) == i.hl, here.str)
+  check("on the cursor's line too", here.str == i.glyph .. "    5  │ " and at(here, 0) == i.hl, here.str)
   local signed = vim.api.nvim_buf_get_extmarks(buf, -1, { 5, 0 }, { 5, -1 }, { details = true, type = "sign" })
   check(
     "the sign text is the icon, for anything that draws signs",

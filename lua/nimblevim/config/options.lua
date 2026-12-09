@@ -103,11 +103,11 @@ local function as_is(group)
 end
 
 -- The gutter, 10 cells: the problem's icon (or else a test's pass or fail) and a space, the number
--- right-aligned in 4, a space, the change mark, 2 spaces (the rule and a space in the "line" look of
--- ui/gutter.lua); a number of five digits or more shows without the icon. The cursor line shows its
--- own number; in the window with the band (the current one, or the file's while a sidebar or a
--- float has focus) it is the leaf number on the band. A group with no background takes the band
--- from CursorLineNr, the base of the cursor line.
+-- right-aligned in 4, a space, the change mark, the rule and a space (ui/gutter.lua); a number of
+-- five digits or more shows without the icon. The cursor line shows its own number; in the window
+-- with the band (the current one, or the file's while a sidebar or a float has focus) it is the
+-- leaf number on the band. A group with no background takes the band from CursorLineNr, the base of
+-- the cursor line.
 function M.statuscolumn()
   local win = vim.g.statusline_winid
   local wo = vim.wo[win]
@@ -128,12 +128,13 @@ function M.statuscolumn()
     hl = lnum < vim.api.nvim_win_get_cursor(win)[1] and "LineNrAbove" or "LineNrBelow"
   end
   -- Off the band, each group on the gutter's own shade (ui/gutter.lua).
-  local on = hl == "CursorLineNr" and as_is or gutter.hl
+  local band = hl == "CursorLineNr"
+  local on = band and as_is or gutter.hl
   hl = on(hl)
   local buf = vim.api.nvim_win_get_buf(win)
   local mark, mark_hl = change_mark(buf, lnum)
   mark = mark and ("%#" .. on(mark_hl) .. "#" .. mark:gsub("%%", "%%%%") .. "%#" .. hl .. "#") or " "
-  local tail = gutter.tail()
+  local tail = gutter.tail(band)
   local sign = num < 10000 and (diagnostic_mark(buf, lnum) or test_mark(buf, lnum))
   if sign then
     return ("%%#%s#%s %%#%s#%4d %s%s"):format(on(sign.hl), sign.glyph, hl, num, mark, tail)

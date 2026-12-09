@@ -1,18 +1,14 @@
--- The line-number gutter set apart from the code, in one of two looks on trial (:NimbleGutter):
---   tint  the gutter on a shade of its own (NimbleGutter), down the whole window
---   line  a thin rule (NimbleGutterEdge) down the gutter's right edge, the code where it was
---   off   neither
--- The gutter (config/options.lua statuscolumn) asks here for its groups and its last cells. The
--- band of the cursor line stays as it is in both: its cells keep CursorLineNr under them.
+-- The line-number gutter set apart from the code: on a shade of its own (NimbleGutter), with a faint
+-- rule (NimbleGutterEdge) down its right edge, the code where it was. The gutter
+-- (config/options.lua statuscolumn) asks here for its groups and its last cells. The band of the
+-- cursor line stays as it is: its cells keep CursorLineNr under them, the rule on the band.
 --
 -- Neovim draws no 'statuscolumn' on the rows past the end of a file, so there each file window
--- gets a float the gutter's width (its filler) drawn the same way: blank on the tint, or the rule.
+-- gets a float the gutter's width (its filler) drawn the same way: the shade and the rule.
 -- It sits under every other float and takes no focus, keys or clicks. Fillers are opened, moved and
 -- closed in update(), from vim.schedule, as in ui/band_edge.lua.
 local M = {}
 
-M.looks = { "tint", "line", "off" }
-M.look = "tint"
 M.width = 10 -- the gutter's cells
 M.zindex = 1
 -- Fillers with no screen attached too (tests). Off, a headless Neovim opens none: a float it opens
@@ -22,7 +18,7 @@ M.without_ui = false
 local group = vim.api.nvim_create_augroup("nimblevim.gutter", { clear = true })
 local ns = vim.api.nvim_create_namespace("nimblevim.gutter")
 local fillers = {} -- file window -> its filler's window
-local bufs = {} -- look -> the buffer every filler of that look shows
+local buf -- the one buffer every filler shows, for the session
 local tinted = {} -- group -> the same group on the gutter's shade
 local drawn_at = {} -- filler -> its screen place when last drawn
 local queue -- asks for an update after this tick (below)
@@ -31,14 +27,18 @@ local function shade()
   return vim.api.nvim_get_hl(0, { name = "NimbleGutter", link = false }).bg
 end
 
--- The same group on the gutter's shade. Not from inside a redraw: a group set while Neovim draws
--- the gutter can take its highlight table away under it.
+-- The same group on the gutter's shade, or nil while name is not set yet (a plugin's group, such
+-- as gitsigns', before the plugin sets it up). Not from inside a redraw: a group set while Neovim
+-- draws the gutter can take its highlight table away under it.
 local function tint(name)
   local bg = shade()
   if not bg then
     return nil
   end
   local h = vim.api.nvim_get_hl(0, { name = name, link = false })
+  if next(h) == nil then
+    return nil
+  end
   local own = "NimbleGutter_" .. name
   vim.api.nvim_set_hl(0, own, { fg = h.fg, bg = bg, bold = h.bold, italic = h.italic })
   tinted[name] = own
@@ -50,11 +50,14 @@ local wanting = {}
 local function want(name)
   if next(wanting) == nil then
     vim.schedule(function()
+      local made = false
       for n in pairs(wanting) do
-        tint(n)
+        made = tint(n) ~= nil or made
       end
       wanting = {}
-      vim.cmd.redraw({ bang = true })
+      if made then
+        vim.cmd.redraw({ bang = true })
+      end
     end)
   end
   wanting[name] = true
@@ -64,7 +67,7 @@ end
 local function prime()
   tinted = {}
   local icons = require("nimblevim.ui.icons")
-  local names = { "LineNr", "LineNrAbove", "LineNrBelow" }
+  local names = { "LineNr", "LineNrAbove", "LineNrBelow", "NimbleGutterEdge" }
   for sev = 1, 4 do
     names[#names + 1] = icons.diagnostic(sev).hl
   end
@@ -90,7 +93,7 @@ local function colours()
   require("nimblevim.theme").add(function(p)
     return {
       NimbleGutter = { fg = p.gutter, bg = p.gutter_bg },
-      NimbleGutterEdge = { fg = p.rule },
+      NimbleGutterEdge = { fg = p.gutter_edge },
     }
   end)
   vim.api.nvim_create_autocmd("ColorScheme", {
@@ -102,10 +105,10 @@ local function colours()
   })
 end
 
--- The group to draw name in, on a row off the band: with the tint, name's colours on the shade. A
--- group not made yet shows as itself for one redraw.
+-- The group to draw name in, on a row off the band: name's colours on the shade. A group not made yet
+-- shows as itself for one redraw.
 function M.hl(name)
-  if M.look ~= "tint" or not name then
+  if not name then
     return name
   end
   local hit = tinted[name]
@@ -118,24 +121,20 @@ function M.hl(name)
   return name
 end
 
--- The gutter's last 2 cells, after the change mark.
-function M.tail()
-  if M.look == "line" then
-    return "%#NimbleGutterEdge#│ "
-  end
-  return "  "
+-- The gutter's last 2 cells, after the change mark: the rule and a space. band: on the cursor line's
+-- band, which they keep.
+function M.tail(band)
+  return "%#" .. (band and "NimbleGutterEdge" or M.hl("NimbleGutterEdge")) .. "#│ "
 end
 
 -- A row of the gutter with no line number: a blank row of virtual text (the row under the path
 -- row, ui/gap.lua) or a wrapped line's next rows. band: a wrapped row of the cursor line, which
 -- keeps the band.
 function M.blank(band)
-  if M.look == "tint" and not band then
-    return "%#" .. M.hl("LineNr") .. "#" .. (" "):rep(M.width)
-  elseif M.look == "line" then
-    return (" "):rep(M.width - 2) .. M.tail()
+  if band then
+    return (" "):rep(M.width - 2) .. M.tail(true)
   end
-  return ""
+  return "%#" .. M.hl("LineNr") .. "#" .. (" "):rep(M.width - 2) .. M.tail()
 end
 
 local function valid(win)
@@ -145,8 +144,7 @@ end
 -- A file window with the gutter, in the tab page shown.
 local function wanted(win)
   if
-    M.look == "off"
-    or not (M.without_ui or #vim.api.nvim_list_uis() > 0)
+    not (M.without_ui or #vim.api.nvim_list_uis() > 0)
     or not valid(win)
     or vim.api.nvim_win_get_tabpage(win) ~= vim.api.nvim_get_current_tabpage()
     or vim.api.nvim_win_get_config(win).relative ~= ""
@@ -206,21 +204,18 @@ local function close(win)
   end
 end
 
--- The rows a filler of the look shows, as many as the screen has.
-local function look_buf()
-  local buf = bufs[M.look]
+-- The rows a filler shows, as many as the screen has.
+local function filler_buf()
   if buf and vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_line_count(buf) >= vim.o.lines then
     return buf
   end
   buf = buf and vim.api.nvim_buf_is_valid(buf) and buf or vim.api.nvim_create_buf(false, true)
   vim.bo[buf].bufhidden = "hide"
-  local row = M.look == "line" and (" "):rep(M.width - 2) .. "│ " or (" "):rep(M.width)
   local lines = {}
   for i = 1, vim.o.lines do
-    lines[i] = row
+    lines[i] = (" "):rep(M.width - 2) .. "│ "
   end
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  bufs[M.look] = buf
   return buf
 end
 
@@ -231,16 +226,16 @@ local function place(win, force)
     return
   end
   local filler = fillers[win]
-  local buf = look_buf()
+  local rows = filler_buf()
   if valid(filler) then
     if force or not same(vim.api.nvim_win_get_config(filler), want) then
       vim.api.nvim_win_set_config(filler, want)
     end
-    if vim.api.nvim_win_get_buf(filler) ~= buf then
-      vim.api.nvim_win_set_buf(filler, buf)
+    if vim.api.nvim_win_get_buf(filler) ~= rows then
+      vim.api.nvim_win_set_buf(filler, rows)
     end
   else
-    filler = vim.api.nvim_open_win(buf, false, vim.tbl_extend("force", want, {
+    filler = vim.api.nvim_open_win(rows, false, vim.tbl_extend("force", want, {
       style = "minimal",
       border = "none",
       focusable = false,
@@ -250,7 +245,8 @@ local function place(win, force)
     }))
     fillers[win] = filler
   end
-  local hl = M.look == "line" and "NimbleGutterEdge" or M.hl("LineNr")
+  -- The rule's colour on the shade, the blanks on the shade.
+  local hl = M.hl("NimbleGutterEdge")
   local whl = ("Normal:%s,NormalFloat:%s"):format(hl, hl)
   if vim.wo[filler].winhighlight ~= whl then
     vim.wo[filler].winhighlight = whl
@@ -263,11 +259,9 @@ function M.update(force)
       close(win)
     end
   end
-  if M.look ~= "off" then
-    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-      if wanted(win) and not pcall(place, win, force) then
-        close(win)
-      end
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if wanted(win) and not pcall(place, win, force) then
+      close(win)
     end
   end
 end
@@ -290,27 +284,9 @@ function M.filler(win)
   return valid(fillers[win]) and fillers[win] or nil
 end
 
--- Shows the gutter in look ("tint", "line" or "off").
-function M.set(look)
-  assert(vim.tbl_contains(M.looks, look), "unknown gutter look: " .. tostring(look))
-  M.look = look
-  M.update(true)
-  vim.cmd.redraw({ bang = true })
-end
-
 function M.setup()
   colours()
   prime()
-  -- For the trial only, until a look is chosen.
-  vim.api.nvim_create_user_command("NimbleGutter", function(cmd)
-    M.set(cmd.args)
-  end, {
-    nargs = 1,
-    complete = function()
-      return M.looks
-    end,
-    desc = "Gutter look on trial: tint, line or off",
-  })
   vim.api.nvim_create_autocmd({ "VimResized", "WinNew", "WinClosed", "WinResized", "TabEnter" }, {
     group = group,
     callback = function()
@@ -327,7 +303,7 @@ function M.setup()
   -- another window of the file, the numbers switched off): read during the redraw, updated after.
   vim.api.nvim_set_decoration_provider(ns, {
     on_win = function(_, win)
-      if queued or M.look == "off" then
+      if queued then
         return false
       end
       local filler = fillers[win]
