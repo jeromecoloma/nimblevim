@@ -21,18 +21,20 @@ function M.last()
   M.go_to(-1)
 end
 
--- The switcher: a small window at the bottom left of the editor window naming the open files
+-- The switcher: a small window at the bottom right of the editor window naming the open files
 -- around the one just switched to, for a moment after [b or ]b. Its title and count sit in the top
--- edge; each row has the file's type icon, its name, its folder and a dot when it is not saved.
+-- edge; each row has the file's type icon, its name, its folder (lined up under the others) and a
+-- dot when it is not saved.
 --
 --   ┌─ ▣ Buffers ───────────────── 1 of 3 ─┐
 --   │▎ ▣ CartService.php  app/Services   ● │   the current file, selected
---   │  ▣ web.php  routes                   │
---   │  ▣ Product.php  app/Models           │
+--   │  ▣ web.php          routes           │
+--   │  ▣ Product.php      app/Models       │
 --   └──────────────────────────────────────┘
 M.switcher = {
   rows = 3, -- files shown at once
   width = 36, -- outer width, at least
+  right = 3, -- cells between its right edge and the window's, as the multi-cursor panel keeps
   time = 750, -- ms it stays after the last switch
 }
 
@@ -116,21 +118,30 @@ function M.show(win)
   first = math.max(1, math.min(first, #bufs - count + 1))
 
   -- Up to half the window wide; a folder too long for that loses its start. Each row keeps room
-  -- for its icon and, at the right, the dot of a file not saved.
+  -- for its icon, the names take the widest one's cells so the folders line up, and when a file
+  -- shown is not saved, every row keeps room at the right for its dot.
   local most = math.min(math.max(s.width, math.floor(vim.api.nvim_win_get_width(win) / 2)), vim.o.columns)
   local room = most - 2 - 2 * frame.pad
   local dot = icons.chunk("mark.modified")
+  local names, dots = 0, 0
+  for i = first, first + count - 1 do
+    local _, name = label(bufs[i])
+    names = math.max(names, vim.api.nvim_strwidth(name))
+    if vim.bo[bufs[i]].modified then
+      dots = 3
+    end
+  end
   local rows, need = {}, 0
   for i = first, first + count - 1 do
     local folder, name = label(bufs[i])
-    local fits = math.max(0, room - 2 - vim.api.nvim_strwidth(name) - 2 - 3)
+    local fits = math.max(0, room - 2 - names - 2 - dots)
     if vim.api.nvim_strwidth(folder) > fits then
       folder = fits > 1 and "…" .. vim.fn.strcharpart(folder, vim.fn.strchars(folder) - fits + 1) or ""
     end
     local row = {
       icons.chunk(icons.file(name)),
       { name },
-      { folder ~= "" and "  " or "" },
+      { folder ~= "" and (" "):rep(names - vim.api.nvim_strwidth(name) + 2) or "" },
       { folder, i == index and "NimbleSwitcherDirCurrent" or "NimbleSwitcherDir" },
     }
     local width = 0
@@ -138,7 +149,7 @@ function M.show(win)
       width = width + vim.api.nvim_strwidth(c[1])
     end
     rows[#rows + 1] = { row = row, width = width, modified = vim.bo[bufs[i]].modified }
-    need = math.max(need, width + 3)
+    need = math.max(need, width + dots)
   end
   local width = math.max(s.width, math.min(need + 2 + 2 * frame.pad, most))
   local inner = width - 2 - 2 * frame.pad
@@ -151,14 +162,16 @@ function M.show(win)
   end
   local selected = index - first + 1
 
-  -- The window's last row stays free under the frame.
+  -- At the window's right, s.right cells in (past the scrollbar); its last row stays free under
+  -- the frame.
   local info = vim.fn.getwininfo(win)[1]
   local last = info.winrow - 1 + info.winbar + info.height - 1
+  local left = math.max(info.wincol - 1, info.wincol - 1 + info.width - width - s.right)
   shown = frame.open({
     width = width,
     body = body,
     body_height = count,
-    at = { top = math.max(0, last - count - 2), left = info.wincol - 1 },
+    at = { top = math.max(0, last - count - 2), left = left },
     margin = 0,
     backdrop = false,
     focusable = false,

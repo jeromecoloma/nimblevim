@@ -62,9 +62,9 @@ t.check("[b shows the previous buffer", current() == "one", current())
 t.keys("[b")
 t.check("[b wraps to the last buffer", current() == "three", current())
 
--- The switcher: after ]b or [b a small window at the bottom left of the editor window names the open
--- files in the top bar's order, the current one selected: each file's type icon, its name in text
--- colour, its folder muted, and the dot of a file not saved. Its title and count are in the top edge.
+-- The switcher: after ]b or [b a small window at the bottom right of the editor window names the
+-- open files in the top bar's order, the current one selected: each file's type icon, its name in
+-- text colour, its folder muted and lined up, and the dot of a file not saved. Its title and count are in the top edge.
 local p = require("nimblevim.theme.palette")
 local icons = require("nimblevim.ui.icons")
 local switcher = require("nimblevim.util.buffers")
@@ -78,10 +78,10 @@ t.check("]b shows the switcher", sw ~= nil)
 local rows = vim.api.nvim_buf_get_lines(sw.buf, 0, -1, false)
 local txt, dot = icons.file("one.txt").glyph, icons.get("mark.modified").glyph
 t.check(
-  "it names the files after their icon, the folder after the name",
+  "it names the files after their icon, the folders lined up after the names",
   vim.deep_equal(rows, {
-    "  " .. txt .. " one.txt  buffers" .. (" "):rep(11) .. dot,
-    "  " .. txt .. " two.txt  buffers",
+    "  " .. txt .. " one.txt    buffers" .. (" "):rep(9) .. dot,
+    "  " .. txt .. " two.txt    buffers",
     "  " .. txt .. " three.txt  buffers",
   }),
   vim.inspect(rows)
@@ -109,12 +109,12 @@ local info = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1]
 local last = info.winrow - 1 + info.winbar + info.height - 1
 -- The frame's outer top left, its border included.
 local top, left = unpack(vim.api.nvim_win_get_position(sw.win))
+local outer = vim.api.nvim_win_get_width(sw.win) + 2
 t.check(
-  "at the window's bottom left, its last row free",
-  left == info.wincol - 1 and top + #rows + 1 == last - 1,
+  "at the window's bottom right, 3 cells in, its last row free",
+  left + outer + 3 == info.wincol - 1 + info.width and top + #rows + 1 == last - 1,
   vim.inspect({ top = top, left = left, last = last })
 )
-local outer = vim.api.nvim_win_get_width(sw.win) + 2
 t.check("36 cells wide with its border", outer == 36, outer)
 local corner = t.cell(top, left)
 t.check("a square border on its fill", t.border(t.outer(sw.win), p.border, p.bg), vim.inspect(corner))
@@ -130,7 +130,7 @@ t.check(
   icon_cur.char == txt and icon_cur.fg == t.hex(icons.file("two.txt").hl) and icon_cur.bg == p.selection,
   vim.inspect(icon_cur)
 )
-local dir_cur, name_cur = t.cell(top + 2, left + 14), t.cell(top + 2, left + 5)
+local dir_cur, name_cur = t.cell(top + 2, left + 16), t.cell(top + 2, left + 5)
 t.check(
   "its folder bright, not bold, on the selection",
   dir_cur.char == "b"
@@ -147,7 +147,7 @@ t.check(
   name_cur.char == "t" and name_cur.fg == p.fg_bright and name_cur.bold,
   vim.inspect(name_cur)
 )
-local dir_other, name_other = t.cell(top + 1, left + 14), t.cell(top + 1, left + 5)
+local dir_other, name_other = t.cell(top + 1, left + 16), t.cell(top + 1, left + 5)
 t.check("other folders muted", dir_other.fg == p.muted and dir_other.bg == p.bg, vim.inspect(dir_other))
 t.check(
   "other names in text colour",
