@@ -153,7 +153,7 @@ check(
 )
 check("when a change takes effect", effect("Indent width") == "at once", d)
 check("where it is saved", d:find("Saved in      nimble.json, under settings.core.indent_width", 1, true), d)
-check("one line per setting", lines()[4] == "", lines()[4])
+check("one line per setting", lines()[5] == "", lines()[5])
 local order = vim.tbl_map(function(name)
   return (heading(name:upper()))
 end, { "Core options", "Formatting", "PHP / Laravel / Blade", "Kinds fixture", "Off by default" })

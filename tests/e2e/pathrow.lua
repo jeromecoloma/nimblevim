@@ -80,7 +80,11 @@ local function settle()
   vim.cmd("redraw")
 end
 
--- The path row: 10 cells to line up with the text, crumbs with " › " between, 1 cell at the end.
+-- The path row: lined up with the text after the gutter (10 cells, or 8 while the file has no
+-- problem: ui/gutter.lua), crumbs with " › " between, 1 cell at the end.
+local function lead(w)
+  return require("nimblevim.ui.gutter").cells(w)
+end
 local bar
 t.check(
   "the path row shows the file and the function",
@@ -91,11 +95,16 @@ t.check(
   end),
   t.winbar(win).text
 )
-t.check("it starts after 10 cells, with the folder icon", vim.startswith(bar.text, "          " .. icon(FOLDER) .. "app"), bar.text)
+t.check(
+  "it starts where the text does, with the folder icon",
+  vim.startswith(bar.text, (" "):rep(lead(win)) .. icon(FOLDER) .. "app")
+    and lead(win) == vim.fn.getwininfo(win)[1].textoff,
+  bar.text
+)
 t.check("and ends 1 cell before the edge", bar.text:find("[^ ] $") ~= nil, bar.text)
-t.check("the folder icon muted", bar.at(10) == FOLDER.hl and t.hex(FOLDER.hl) == p.muted, bar.at(10))
+t.check("the folder icon muted", bar.at(lead(win)) == FOLDER.hl and t.hex(FOLDER.hl) == p.muted, bar.at(lead(win)))
 t.check("the other folders have none", bar.text:find(" › Services › ", 1, true) ~= nil, bar.text)
-t.check("the file's icon in its type's colour", bar.at(29) == LUA.hl and t.hex(LUA.hl) == p.func, bar.at(29))
+t.check("the file's icon in its type's colour", bar.at(lead(win) + 19) == LUA.hl and t.hex(LUA.hl) == p.func, bar.at(lead(win) + 19))
 local fn = icons.kind("Function")
 local fn_at = vim.fn.strchars(bar.text:sub(1, (bar.text:find(icon(fn), 1, true) or 0) - 1))
 t.check(
@@ -104,10 +113,10 @@ t.check(
   bar.text
 )
 t.check("in the kind's colour, and a crumb with no kit icon gets none", bar.text:find(" › for", 1, true) and bar.at(fn_at) == fn.hl and t.hex(fn.hl) == p.func, bar.at(fn_at))
-t.check("crumbs are muted", bar.at(12) == "NimbleCrumb" and t.hex("NimbleCrumb") == p.muted, bar.at(12))
-t.check("so are the separators", t.hex(bar.at(16)) == p.muted, bar.at(16))
+t.check("crumbs are muted", bar.at(lead(win) + 2) == "NimbleCrumb" and t.hex("NimbleCrumb") == p.muted, bar.at(lead(win) + 2))
+t.check("so are the separators", t.hex(bar.at(lead(win) + 6)) == p.muted, bar.at(lead(win) + 6))
 local width = vim.api.nvim_strwidth(vim.trim(bar.text))
-local last = bar.at(10 + width - 1)
+local last = bar.at(lead(win) + width - 1)
 t.check("the last crumb is in the text colour", last == "NimbleCrumbLast" and t.hex(last) == p.fg, last)
 t.check("on the editor background", t.hex("NimbleCrumbLast", "bg") == p.bg and t.hex("WinBar", "bg") == p.bg)
 
@@ -123,7 +132,7 @@ t.check(
   t.winbar(win).text
 )
 local sbar = t.winbar(win)
-t.check("and its last crumb in the text colour", sbar.at(10 + vim.api.nvim_strwidth(vim.trim(sbar.text)) - 1) == "NimbleCrumbLast")
+t.check("and its last crumb in the text colour", sbar.at(lead(win) + vim.api.nvim_strwidth(vim.trim(sbar.text)) - 1) == "NimbleCrumbLast")
 -- mini.indentscope's own guide, or the one modules/ui/indent.lua keeps for it in its own namespace.
 local guide_ns = {
   vim.api.nvim_create_namespace("MiniIndentscope"),
@@ -258,7 +267,7 @@ t.check(
     settle()
     local b = t.winbar(win)
     local w = vim.api.nvim_strwidth(vim.trim(b.text))
-    return b.at(10 + w - 1) == "NimbleCrumbLast"
+    return b.at(lead(win) + w - 1) == "NimbleCrumbLast"
   end),
   t.winbar(win).text
 )
@@ -271,7 +280,7 @@ t.check(
 )
 t.check(
   "its file name in the text colour too",
-  ob.at(10 + vim.api.nvim_strwidth(vim.trim(ob.text)) - 1) == "NimbleCrumbLast",
+  ob.at(lead(other) + vim.api.nvim_strwidth(vim.trim(ob.text)) - 1) == "NimbleCrumbLast",
   ob.text
 )
 t.check("the other window has its own empty row", topfill(other) == 1)
@@ -291,13 +300,13 @@ do
     end)
     return b.text
   end
-  local text = narrowed(11 + full)
+  local text = narrowed(lead(win) + 1 + full)
   t.check("a row that just fits ends one cell before the edge", text:find("[^ ] $") ~= nil, text)
   t.check("with every folder", text:find(icon(FOLDER) .. "app › Services › ", 1, true) ~= nil, text)
-  text = narrowed(10 + full)
+  text = narrowed(lead(win) + full)
   t.check(
     "one cell short, the first folder becomes … and the next keeps its name",
-    vim.startswith(text, "          " .. icon(FOLDER) .. "… › Services › " .. icon(LUA) .. "cart.lua › "),
+    vim.startswith(text, (" "):rep(lead(win)) .. icon(FOLDER) .. "… › Services › " .. icon(LUA) .. "cart.lua › "),
     text
   )
   vim.api.nvim_win_set_width(win, wide)

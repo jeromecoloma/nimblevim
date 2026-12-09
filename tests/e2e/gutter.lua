@@ -22,11 +22,44 @@ local buf = t.edit(file)
 vim.api.nvim_win_set_cursor(0, { 26, 4 })
 vim.cmd.redraw()
 
--- The gutter: 10 cells, the number right-aligned in 6, a space, the change mark, a rule, a space.
--- Off the band it is on a shade of its own, the bar colour (ui/gutter.lua).
+-- A file with no problem or test mark: the gutter has no icon cells (the gutter_fit setting, on by
+-- default), 8 cells: the number right-aligned in 4, a space, the change mark, a rule, a space. Off
+-- the band it is on a shade of its own, the bar colour (ui/gutter.lua).
 local gutter = require("nimblevim.ui.gutter")
+local options = require("nimblevim.config.options")
 local main = vim.api.nvim_get_current_win()
 t.check("no sign column", vim.wo.signcolumn == "no", vim.wo.signcolumn)
+local function textoff(win)
+  vim.cmd.redraw()
+  return vim.fn.getwininfo(win)[1].textoff
+end
+t.check("no problem: the code starts at cell 9", textoff(main) == 8, textoff(main))
+local narrow = t.gutter(26)
+t.check("the number in 4, the rule in the 7th cell", narrow.text == "  26  │ ", ("%q"):format(narrow.text))
+do
+  local i = vim.fn.getwininfo(main)[1]
+  local r = i.winrow - 1 + i.winbar + vim.fn.winsaveview().topfill + 26 - i.topline
+  for _, col in ipairs({ 0, 3, 6, 7, 8, 40 }) do
+    local c = t.cell(r, col)
+    t.check("the band over cell " .. (col + 1) .. " of the narrow gutter's cursor row", c.bg == p.band, vim.inspect(c))
+  end
+  local rule = t.cell(r + 1, 6)
+  t.check("the rule off the band", rule.char == "│" and rule.bg == p.gutter_bg, vim.inspect(rule))
+  t.check("the code after it", t.cell(r + 1, 8).bg == p.bg and t.cell(r + 1, 7).bg == p.gutter_bg)
+end
+t.check("the path row lined up with the code", t.wait(2000, function()
+  return t.winbar(main).text:match("^( *)") == (" "):rep(8)
+end), t.winbar(main).text)
+
+-- With the setting off, the gutter keeps its icon cells as before it: 10 cells, the number
+-- right-aligned in 6.
+options.settings.gutter_fit.apply(false)
+t.check("gutter_fit off: 10 cells", t.wait(2000, function()
+  return textoff(main) == 10
+end), textoff(main))
+t.check("the path row follows", t.wait(2000, function()
+  return t.winbar(main).text:match("^( *)") == (" "):rep(10)
+end), t.winbar(main).text)
 t.check("the code starts at cell 11", vim.fn.getwininfo(main)[1].textoff == 10, vim.fn.getwininfo(main)[1].textoff)
 local above, cur, below = t.gutter(1), t.gutter(26), t.gutter(27)
 t.check("relative numbers above", above.text == "    25  │ ", ("%q"):format(above.text))
@@ -36,7 +69,7 @@ t.check("numbers in the gutter colour", t.hex(above.at(5)) == p.gutter, above.at
 
 vim.cmd.redraw()
 local info = vim.fn.getwininfo(main)[1]
-local row = info.winrow - 1 + info.winbar + 26 - info.topline
+local row = info.winrow - 1 + info.winbar + vim.fn.winsaveview().topfill + 26 - info.topline
 local leaf = t.cell(row, 5)
 t.check("leaf number on the band", leaf.char == "6" and leaf.fg == p.leaf and leaf.bg == p.band and leaf.bold, vim.inspect(leaf))
 for _, col in ipairs({ 0, 6, 7, 8, 9, 10, 40 }) do
@@ -139,6 +172,28 @@ t.check(
   gutter.blank(true)
 )
 t.check("no trial command left", vim.fn.exists(":NimbleGutter") == 0)
+-- The setting on again: the filler as narrow as the gutter, the rule in its 7th cell.
+options.settings.gutter_fit.apply(true)
+t.check("gutter_fit on: 8 cells again", t.wait(2000, function()
+  return textoff(right) == 8 and textoff(main) == 8
+end), textoff(right))
+t.check("the filler follows", t.wait(2000, function()
+  local f = gutter.filler(right)
+  return f and vim.api.nvim_win_get_width(f) == 8
+end))
+vim.cmd.redraw()
+last = vim.fn.getwininfo(right)[1]
+local narrow_edge = t.cell(last.winrow - 1 + last.winbar + last.height - 1, last.wincol - 1 + 6)
+t.check(
+  "its rule in the 7th cell",
+  narrow_edge.char == "│" and narrow_edge.fg == p.gutter_edge and narrow_edge.bg == p.gutter_bg,
+  vim.inspect(narrow_edge)
+)
+t.check(
+  "and the rows with no number",
+  gutter.blank(false, right) == "%#" .. gutter.hl("LineNr") .. "#" .. (" "):rep(6) .. gutter.tail(),
+  gutter.blank(false, right)
+)
 vim.cmd("wincmd l")
 t.check("the band follows the cursor", vim.wo[right].cursorline and not vim.wo[main].cursorline)
 vim.cmd("wincmd h")
@@ -203,7 +258,9 @@ vim.diagnostic.set(vim.api.nvim_create_namespace("gutter_test"), buf, {
   { lnum = 26, col = 4, message = "Undefined property", severity = vim.diagnostic.severity.WARN },
 })
 vim.api.nvim_win_set_cursor(main, { 26, 4 })
-vim.cmd.redraw()
+t.check("the problem gives the gutter its icon cells", t.wait(2000, function()
+  return textoff(main) == 10
+end), textoff(main))
 local signed = t.gutter(27)
 t.check("the warning's icon in the gutter", signed.text == warn.glyph .. "    1  │ ", ("%q"):format(signed.text))
 info = vim.fn.getwininfo(main)[1]
@@ -237,4 +294,8 @@ t.check(
   vt and t.hex(vt[2][2]) == p.number and t.hex(vt[3][2]) == p.mix(p.number, p.bg, 0.7),
   vim.inspect(vt)
 )
+vim.diagnostic.reset(vim.api.nvim_create_namespace("gutter_test"), buf)
+t.check("gone with the problem", t.wait(2000, function()
+  return textoff(main) == 8
+end), textoff(main))
 vim.api.nvim_buf_delete(buf, { force = true })

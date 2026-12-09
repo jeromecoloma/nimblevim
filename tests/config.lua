@@ -51,11 +51,20 @@ do
   local cur, cur_hl = column(5)
   local above, above_hl = column(3)
   local below, below_hl = column(104)
-  check("10 cells: number in 6, a space, the change mark, the rule, a space", cur == "     5  │ ", ("%q"):format(cur))
+  -- No problem or test mark in the file: no icon cells (the gutter_fit setting, on by default).
+  local gutter = require("nimblevim.ui.gutter")
+  check("the gutter fits its icons by default", options.get("gutter_fit") == true and gutter.fit)
+  check("8 cells: number in 4, a space, the change mark, the rule, a space", cur == "   5  │ ", ("%q"):format(cur))
+  -- Measured when the window is drawn.
+  local function textoff()
+    vim.cmd.redraw()
+    return vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].textoff
+  end
+  check("the code 8 cells in", textoff() == 8, textoff())
   check("the current line shows its own number", cur:match("^%s*(%d+) ") == "5", cur)
   check(
     "lined up on the right with the others",
-    #cur == #above and #cur == #below and above == "     2  │ ",
+    #cur == #above and #cur == #below and above == "   2  │ ",
     ("%q"):format(above)
   )
   check("and stands out", cur_hl == "CursorLineNr", cur_hl)
@@ -86,11 +95,11 @@ do
   local marked = vim.api.nvim_eval_statusline(o.statuscolumn, { use_statuscol_lnum = 6, highlights = true, winid = 0 })
   local marked_hl
   for _, h in ipairs(marked.highlights) do
-    if h.start == #"     1 " then
+    if h.start == #"   1 " then
       marked_hl = h.group
     end
   end
-  check("the change mark after the number", marked.str == "     1 ▎│ ", ("%q"):format(marked.str))
+  check("the change mark after the number", marked.str == "   1 ▎│ ", ("%q"):format(marked.str))
   check("in the colour of its kind", marked_hl == on("Added"), marked_hl)
 
   -- A problem on a line: its icon (ui/icons.lua) in the first cell, the number in 4 after a space.
@@ -103,6 +112,14 @@ do
     { lnum = 6, col = 1, message = "e", severity = sev.ERROR },
     { lnum = 4, col = 0, message = "on the cursor's line", severity = sev.INFO },
   })
+  -- A problem in the file: the 2 icon cells come back, 10 in all, measured anew after this tick.
+  check(
+    "a problem in the file gives the gutter its icon cells",
+    vim.wait(1000, function()
+      return gutter.icons(vim.api.nvim_get_current_win()) and textoff() == 10
+    end),
+    textoff()
+  )
   local function at(res, col)
     local group
     for _, h in ipairs(res.highlights) do
@@ -180,6 +197,46 @@ do
   check("back when they are on", virt(6) ~= nil)
   vim.diagnostic.reset(dns, buf)
   check("gone with the problems", virt(6) == nil)
+  local function narrows(win)
+    return vim.wait(1000, function()
+      vim.cmd.redraw()
+      return vim.fn.getwininfo(win)[1].textoff == 8
+    end)
+  end
+  local function widens(win)
+    return vim.wait(1000, function()
+      vim.cmd.redraw()
+      return vim.fn.getwininfo(win)[1].textoff == 10
+    end)
+  end
+  local here_win = vim.api.nvim_get_current_win()
+  check("the last problem gone: the icon cells go", narrows(here_win), textoff())
+  check("the number in 4 cells again", column(104):match("^ *%d+  │ $") and vim.fn.strdisplaywidth(column(104)) == 8, column(104))
+  -- The setting off: the icon cells always, as before it.
+  options.settings.gutter_fit.apply(false)
+  check("gutter_fit off: 10 cells with no problem", widens(here_win), textoff())
+  check("as drawn", column(104):match("^ *%d+  │ $") and vim.fn.strdisplaywidth(column(104)) == 10, column(104))
+  options.settings.gutter_fit.apply(true)
+  check("on again: 8", narrows(here_win), textoff())
+  -- Each window fits its own file: a split with a file with a problem and one without.
+  local other_buf = vim.api.nvim_create_buf(true, false)
+  vim.api.nvim_buf_set_lines(other_buf, 0, -1, false, { "a", "b", "c" })
+  vim.cmd("vsplit")
+  local beside = vim.api.nvim_get_current_win()
+  vim.api.nvim_win_set_buf(beside, other_buf)
+  vim.diagnostic.set(dns, other_buf, { { lnum = 1, col = 0, message = "x", severity = sev.ERROR } })
+  check("the file with a problem: 10", widens(beside), vim.fn.getwininfo(beside)[1].textoff)
+  check("the one without: 8", narrows(here_win), vim.fn.getwininfo(here_win)[1].textoff)
+  vim.api.nvim_win_set_buf(beside, buf)
+  vim.cmd.redraw()
+  check("another file in the window: its own width at once", vim.fn.getwininfo(beside)[1].textoff == 8)
+  vim.api.nvim_win_close(beside, true)
+  -- One window again: the line between the two files goes (ui/separator.lua, after this tick).
+  vim.wait(1000, function()
+    return not vim.w.nimble_split_line
+  end)
+  vim.diagnostic.reset(dns, other_buf)
+  vim.api.nvim_buf_delete(other_buf, { force = true })
   vim.api.nvim_win_set_cursor(0, { 5, 0 })
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
 

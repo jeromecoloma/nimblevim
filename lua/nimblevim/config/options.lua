@@ -22,6 +22,14 @@ M.settings = {
       set_indent(width, vim.go.shiftwidth)
     end,
   },
+  gutter_fit = {
+    label = "Gutter fits its icons",
+    desc = "The gutter's 2 icon cells only while a file has a problem or a test mark",
+    default = true,
+    apply = function(on)
+      require("nimblevim.ui.gutter").set_fit(on)
+    end,
+  },
   theme = {
     label = "Colour theme",
     desc = "Nimble, or tokyonight with your tweaks (downloaded when chosen)",
@@ -104,7 +112,8 @@ end
 
 -- The gutter, 10 cells: the problem's icon (or else a test's pass or fail) and a space, the number
 -- right-aligned in 4, a space, the change mark, the rule and a space (ui/gutter.lua); a number of
--- five digits or more shows without the icon. The cursor line shows its own number; in the window
+-- five digits or more shows without the icon. Without the icon cells (the gutter_fit setting, while
+-- the file has no mark for them) 8: the same from the number on. The cursor line shows its own number; in the window
 -- with the band (the current one, or the file's while a sidebar or a float has focus) it is the
 -- leaf number on the band. A group with no background takes the band from CursorLineNr, the base of
 -- the cursor line.
@@ -116,7 +125,7 @@ function M.statuscolumn()
   end
   local gutter = require("nimblevim.ui.gutter")
   if vim.v.virtnum ~= 0 then
-    return gutter.blank(vim.v.virtnum > 0 and vim.v.relnum == 0 and wo.cursorline)
+    return gutter.blank(vim.v.virtnum > 0 and vim.v.relnum == 0 and wo.cursorline, win)
   end
   local lnum, rel = vim.v.lnum, vim.v.relnum
   local num, hl
@@ -135,6 +144,9 @@ function M.statuscolumn()
   local mark, mark_hl = change_mark(buf, lnum)
   mark = mark and ("%#" .. on(mark_hl) .. "#" .. mark:gsub("%%", "%%%%") .. "%#" .. hl .. "#") or " "
   local tail = gutter.tail(band)
+  if not gutter.icons(win) then
+    return ("%%#%s#%4d %s%s"):format(hl, num, mark, tail)
+  end
   local sign = num < 10000 and (diagnostic_mark(buf, lnum) or test_mark(buf, lnum))
   if sign then
     return ("%%#%s#%s %%#%s#%4d %s%s"):format(on(sign.hl), sign.glyph, hl, num, mark, tail)

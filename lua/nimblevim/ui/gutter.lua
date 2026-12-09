@@ -7,9 +7,17 @@
 -- gets a float the gutter's width (its filler) drawn the same way: the shade and the rule.
 -- It sits under every other float and takes no focus, keys or clicks. Fillers are opened, moved and
 -- closed in update(), from vim.schedule, as in ui/band_edge.lua.
+--
+-- Its first 2 cells hold a problem's icon or a test's pass or fail. With the core setting
+-- gutter_fit on, a window's gutter has them only while its file has such a mark somewhere (not
+-- only on the rows shown, so scrolling never moves the code): without, it is 2 cells narrower.
+-- Neovim makes a 'statuscolumn' wider by itself when a row needs it, never narrower, so a window's
+-- width is chosen here (fit()) and its 'statuscolumn' set again, which has Neovim measure it anew.
 local M = {}
 
-M.width = 10 -- the gutter's cells
+M.width = 10 -- the gutter's cells, with the icon's
+M.icon_cells = 2
+M.fit = true -- the core setting gutter_fit, set in setup()
 M.zindex = 1
 -- Fillers with no screen attached too (tests). Off, a headless Neovim opens none: a float it opens
 -- has it redraw the tab line, which overruns the screen when 'columns' was set with no screen.
@@ -18,7 +26,7 @@ M.without_ui = false
 local group = vim.api.nvim_create_augroup("nimblevim.gutter", { clear = true })
 local ns = vim.api.nvim_create_namespace("nimblevim.gutter")
 local fillers = {} -- file window -> its filler's window
-local buf -- the one buffer every filler shows, for the session
+local bufs = {} -- gutter width -> the buffer every filler of that width shows, for the session
 local tinted = {} -- group -> the same group on the gutter's shade
 local drawn_at = {} -- filler -> its screen place when last drawn
 local queue -- asks for an update after this tick (below)
@@ -129,32 +137,164 @@ end
 
 -- A row of the gutter with no line number: a blank row of virtual text (the row under the path
 -- row, ui/gap.lua) or a wrapped line's next rows. band: a wrapped row of the cursor line, which
--- keeps the band.
-function M.blank(band)
+-- keeps the band. win: the window, for its width.
+function M.blank(band, win)
+  local spaces = (" "):rep(M.cells(win) - 2)
   if band then
-    return (" "):rep(M.width - 2) .. M.tail(true)
+    return spaces .. M.tail(true)
   end
-  return "%#" .. M.hl("LineNr") .. "#" .. (" "):rep(M.width - 2) .. M.tail()
+  return "%#" .. M.hl("LineNr") .. "#" .. spaces .. M.tail()
 end
 
 local function valid(win)
   return win ~= nil and vim.api.nvim_win_is_valid(win)
 end
 
+-- A window that draws this gutter: not a float, numbers on, the global 'statuscolumn'.
+local function ours(win)
+  if not valid(win) or vim.api.nvim_win_get_config(win).relative ~= "" then
+    return false
+  end
+  local wo = vim.wo[win]
+  return (wo.number or wo.relativenumber) and wo.statuscolumn == vim.go.statuscolumn
+end
+
+-- The icons the gutter draws in its first cells: vim.diagnostic's signs (config/options.lua) and
+-- the test runner's (ui/tests.lua).
+local SIGNS = {
+  DiagnosticSignError = true,
+  DiagnosticSignWarn = true,
+  DiagnosticSignInfo = true,
+  DiagnosticSignHint = true,
+}
+
+local marked = {} -- buf -> it has a mark for the icon cells (nil: not looked at yet)
+local fitted = {} -- win -> { buf, icons }: the width its 'statuscolumn' was last measured for
+
+-- Whether buf needs the icon cells: a mark on any line. A file of 10000 lines or more keeps them,
+-- for the number in 6 cells.
+local function needs(buf)
+  if vim.api.nvim_buf_line_count(buf) >= 10000 then
+    return true
+  end
+  local tests = vim.api.nvim_get_namespaces()["nimblevim.tests.signs"]
+  if tests and #vim.api.nvim_buf_get_extmarks(buf, tests, 0, -1, { limit = 1 }) > 0 then
+    return true
+  end
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true, type = "sign" })) do
+    if SIGNS[m[4].sign_hl_group] then
+      return true
+    end
+  end
+  return false
+end
+
+local function wants_icons(buf)
+  if not M.fit then
+    return true
+  end
+  if marked[buf] == nil then
+    marked[buf] = needs(buf)
+  end
+  return marked[buf]
+end
+
+-- Whether win's gutter has the icon cells: as last fitted, or, for a window not fitted yet (drawn
+-- for the first time, so measured from what it draws), as its file wants.
+function M.icons(win)
+  local buf = vim.api.nvim_win_get_buf(win)
+  local f = fitted[win]
+  if f and f.buf == buf then
+    return f.icons
+  end
+  local icons = wants_icons(buf)
+  fitted[win] = { buf = buf, icons = icons }
+  return icons
+end
+
+-- The gutter's cells in win: 10, or 8 without the icon cells. A window that does not draw this
+-- gutter counts 10, as before it could narrow.
+function M.cells(win)
+  if win and ours(win) and not M.icons(win) then
+    return M.width - M.icon_cells
+  end
+  return M.width
+end
+
+-- Gives win the width its file wants. Its 'statuscolumn' set again (to the same value) has Neovim
+-- measure the gutter anew, before the next redraw. Returns true when the width changed.
+local function fit(win)
+  if not ours(win) then
+    return false
+  end
+  local buf = vim.api.nvim_win_get_buf(win)
+  local icons = wants_icons(buf)
+  local f = fitted[win]
+  if f and f.buf == buf and f.icons == icons then
+    return false
+  end
+  fitted[win] = { buf = buf, icons = icons }
+  vim.api.nvim_set_option_value("statuscolumn", vim.wo[win].statuscolumn, { scope = "local", win = win })
+  return true
+end
+
+-- After a change of width: the fillers follow, and the path row (modules/ui/breadcrumbs.lua).
+local function resized()
+  queue(true)
+  vim.api.nvim_exec_autocmds("User", { pattern = "NimbleGutterWidth", modeline = false })
+end
+
+local stale = {} -- buf -> its marks changed, looked at after this tick
+local refitting = false
+
+-- Looks at buf's marks again after this tick (all files when buf is nil), and fits the windows
+-- that show it: when diagnostics or test results change, or the setting.
+function M.refresh(buf)
+  stale[buf or true] = true
+  if refitting then
+    return
+  end
+  refitting = true
+  vim.schedule(function()
+    refitting = false
+    local all, these = stale[true], stale
+    stale = {}
+    if all then
+      marked = {}
+    end
+    for b in pairs(these) do
+      if b ~= true then
+        marked[b] = nil
+      end
+    end
+    local changed = false
+    for _, win in ipairs(vim.api.nvim_list_wins()) do
+      if all or these[vim.api.nvim_win_get_buf(win)] then
+        changed = fit(win) or changed
+      end
+    end
+    if changed then
+      resized()
+    end
+  end)
+end
+
+-- The core setting gutter_fit switched.
+function M.set_fit(on)
+  M.fit = on
+  M.refresh()
+end
+
 -- A file window with the gutter, in the tab page shown.
 local function wanted(win)
   if
     not (M.without_ui or #vim.api.nvim_list_uis() > 0)
-    or not valid(win)
+    or not ours(win)
     or vim.api.nvim_win_get_tabpage(win) ~= vim.api.nvim_get_current_tabpage()
-    or vim.api.nvim_win_get_config(win).relative ~= ""
   then
     return false
   end
-  local wo = vim.wo[win]
   return vim.bo[vim.api.nvim_win_get_buf(win)].buftype == ""
-    and (wo.number or wo.relativenumber)
-    and wo.statuscolumn == vim.go.statuscolumn
 end
 
 -- Rows of the window under the end of its file, from its first text row: { row, height }, or nil
@@ -184,7 +324,7 @@ local function config(win)
     win = win,
     row = rows.row,
     col = 0,
-    width = math.min(M.width, vim.fn.getwininfo(win)[1].textoff),
+    width = math.min(M.cells(win), vim.fn.getwininfo(win)[1].textoff),
     height = rows.height,
   }
 end
@@ -204,8 +344,9 @@ local function close(win)
   end
 end
 
--- The rows a filler shows, as many as the screen has.
-local function filler_buf()
+-- The rows a filler of a gutter width cells wide shows, as many as the screen has.
+local function filler_buf(width)
+  local buf = bufs[width]
   if buf and vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_line_count(buf) >= vim.o.lines then
     return buf
   end
@@ -213,9 +354,10 @@ local function filler_buf()
   vim.bo[buf].bufhidden = "hide"
   local lines = {}
   for i = 1, vim.o.lines do
-    lines[i] = (" "):rep(M.width - 2) .. "│ "
+    lines[i] = (" "):rep(width - 2) .. "│ "
   end
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  bufs[width] = buf
   return buf
 end
 
@@ -226,7 +368,7 @@ local function place(win, force)
     return
   end
   local filler = fillers[win]
-  local rows = filler_buf()
+  local rows = filler_buf(want.width)
   if valid(filler) then
     if force or not same(vim.api.nvim_win_get_config(filler), want) then
       vim.api.nvim_win_set_config(filler, want)
@@ -287,6 +429,36 @@ end
 function M.setup()
   colours()
   prime()
+  M.fit = require("nimblevim.config.options").get("gutter_fit")
+  -- Marks come and go with diagnostics (shown on leaving Insert mode, when they wait for it) and
+  -- test results (ui/tests.lua calls refresh()).
+  vim.api.nvim_create_autocmd({ "DiagnosticChanged", "InsertLeave" }, {
+    group = group,
+    callback = function(args)
+      M.refresh(args.buf)
+    end,
+  })
+  -- Another file in a window: its width before it is drawn.
+  vim.api.nvim_create_autocmd("BufWinEnter", {
+    group = group,
+    callback = function()
+      if fit(vim.api.nvim_get_current_win()) then
+        resized()
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("WinClosed", {
+    group = group,
+    callback = function(args)
+      fitted[tonumber(args.match)] = nil
+    end,
+  })
+  vim.api.nvim_create_autocmd("BufWipeout", {
+    group = group,
+    callback = function(args)
+      marked[args.buf] = nil
+    end,
+  })
   vim.api.nvim_create_autocmd({ "VimResized", "WinNew", "WinClosed", "WinResized", "TabEnter" }, {
     group = group,
     callback = function()
