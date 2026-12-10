@@ -32,13 +32,13 @@ local DOT = icons.get("mark.modified").glyph
 t.check("the top bar is always shown", vim.o.showtabline == 2, vim.o.showtabline)
 local shown = tabline()
 local a, b, c =
-  shown:find("   1  " .. TXT .. "one.txt   ", 1, true),
-  shown:find("   2  " .. TXT .. "two.txt   ", 1, true),
-  shown:find("   3  " .. TXT .. "three.txt   ", 1, true)
+  shown:find(" 1  " .. TXT .. "one.txt ", 1, true),
+  shown:find(" 2  " .. TXT .. "two.txt ", 1, true),
+  shown:find(" 3  " .. TXT .. "three.txt ", 1, true)
 t.check("the top bar numbers the buffers in order", a and b and c and a < b and b < c, shown)
 local cc = vim.fn.strchars(shown:sub(1, c - 1))
-t.check("the current one is drawn as current", t.bar().at(cc + 3) == "NimbleBarTabNumberCurrent", t.bar().at(cc + 3))
-t.check("with its file's icon", t.bar().at(cc + 6) == "NimbleIconMutedOnNimbleBarTabCurrent", t.bar().at(cc + 6))
+t.check("the current one is drawn as current", t.bar().at(cc + 1) == "NimbleBarTabNumberCurrent", t.bar().at(cc + 1))
+t.check("with its file's icon", t.bar().at(cc + 4) == "NimbleIconMutedOnNimbleBarTabCurrent", t.bar().at(cc + 4))
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { "changed" })
 t.check("a changed buffer is marked", tabline():find("three.txt " .. DOT, 1, true) ~= nil, tabline())
 vim.cmd("silent write")
@@ -192,7 +192,7 @@ t.check("<leader>q closes the buffer", not vim.api.nvim_buf_is_valid(two) or not
 t.check("<leader>q keeps the windows", splits() == wins, splits())
 t.check("two buffers are left", listed() == 2, listed())
 shown = tabline()
-t.check("the top bar numbers them again", shown:find("   2  " .. TXT .. "three.txt   ", 1, true) ~= nil, shown)
+t.check("the top bar numbers them again", shown:find(" 2  " .. TXT .. "three.txt ", 1, true) ~= nil, shown)
 t.keys("<leader>2")
 t.check("<leader>2 follows the new numbers", current() == "three", current())
 
@@ -206,7 +206,7 @@ vim.api.nvim_set_current_win(file_win)
 vim.cmd("lopen")
 t.check("the lists are open", vim.bo.buftype == "quickfix" and #vim.fn.getwininfo() >= 3)
 shown = tabline()
-t.check("not in the top bar", not shown:find("No Name", 1, true) and not shown:find("   3  ", 1, true), shown)
+t.check("not in the top bar", not shown:find("No Name", 1, true) and not shown:find(" 3  ", 1, true), shown)
 t.check("still two buffers, for the numbers and space b", listed() == 2 and #require("nimblevim.util.buffers").list() == 2, listed())
 local res = vim.api.nvim_eval_statusline(vim.o.tabline, { use_tabline = true, highlights = true })
 local cur = vim.iter(res.highlights):find(function(h)

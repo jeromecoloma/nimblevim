@@ -13,7 +13,8 @@ local icons = require("nimblevim.ui.icons")
 -- Which parts show; setup() and a module switched on live update it.
 M.show = { status = true, tabs = true }
 
-local PAD = 3 -- cells around a tab, the recording, "+N" and the right group; also between right items
+local PAD = 3 -- cells around the recording, "+N" and the right group; also between right items
+local TAB_PAD = 1 -- cells on each side of a tab
 local MODE_PAD = 2
 
 -- nvim_get_mode().mode, first character, to the block's label (the mode's initial) and group suffix.
@@ -113,7 +114,7 @@ end
 local function tab(t, number, name)
   local cur = t.current
   local base = cur and "NimbleBarTabCurrent" or "NimbleBarTab"
-  local out = { pad(PAD, base) }
+  local out = { pad(TAB_PAD, base) }
   if number then
     out[#out + 1] = { tostring(number), cur and "NimbleBarTabNumberCurrent" or base, buf = t.buf }
     out[#out + 1] = { "  ", base, buf = t.buf }
@@ -126,7 +127,7 @@ local function tab(t, number, name)
     out[#out + 1] = { " ", base, buf = t.buf }
     out[#out + 1] = { dot.glyph, on(dot, base), buf = t.buf }
   end
-  out[#out + 1] = pad(PAD, base)
+  out[#out + 1] = pad(TAB_PAD, base)
   return out
 end
 

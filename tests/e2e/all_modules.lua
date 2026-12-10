@@ -154,7 +154,7 @@ local WORKS = {
   end,
   ["editor.outline"] = cmd("Outline"),
   ["editor.buffers"] = function()
-    return require("nimblevim.ui.bar").show.tabs and t.bar().text:find("   1  ", 1, true) ~= nil
+    return require("nimblevim.ui.bar").show.tabs and vim.startswith(t.bar().text, " 1  ")
   end,
   ["git.fugitive"] = cmd("Git"),
   ["git.diffview"] = cmd("DiffviewOpen"),
