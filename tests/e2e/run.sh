@@ -16,6 +16,7 @@ if [ ! -f "$starter/init.lua" ]; then
   exit 2
 fi
 starter="$(cd "$starter" && pwd)"
+export NIMBLEVIM_STARTER="$starter"
 mkdir -p "$root"
 root="$(cd "$root" && pwd)"
 
