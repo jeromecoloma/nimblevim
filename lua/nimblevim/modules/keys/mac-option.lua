@@ -18,15 +18,19 @@ local function buffers(fn, ...)
   return twin("editor.buffers", "nimblevim.util.buffers", fn, ...)
 end
 
--- Elsewhere no key types these characters, and some are typed as text ("£", "§"): nothing is mapped.
-local mac = vim.fn.has("mac") == 1
+-- A Mac types these characters, also into a Neovim it reaches over SSH. Elsewhere no key types them,
+-- and some are typed as text ("£", "§"): nothing is mapped.
+local function set(name)
+  return (vim.env[name] or "") ~= ""
+end
+local mac = vim.fn.has("mac") == 1 or set("SSH_CONNECTION") or set("SSH_CLIENT") or set("SSH_TTY")
 
 return {
   id = "keys.mac-option",
   name = "Option-key shortcuts (Mac)",
   group = "Editor",
   default = true,
-  desc = not mac and "Mac only: maps nothing on this system" or nil,
+  desc = not mac and "Mac or SSH from a Mac only: maps nothing on this system" or nil,
   keys = mac and {
     { "n", "Ï", find("grep"), desc = "Search text in files (Shift+Option+F)" },
     { "n", "∏", find("buffers"), desc = "List open buffers (Shift+Option+P)" },

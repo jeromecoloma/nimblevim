@@ -496,7 +496,7 @@ On: on by default. Off: switch it on in the panel (`,m`, then Space) or with `:N
 | `editor.terminal` | on | Floating terminal; the shell keeps running while it is hidden | Neovim's own terminal |
 | `editor.outline` | on | Outline sidebar: the file's symbols from its language server (Markdown headings from the file), the one under the cursor marked | none, Nimble Vim's own |
 | `editor.remote-copy` | on | Copy through the terminal, for SSH | Neovim's own OSC 52 |
-| `keys.mac-option` | on | Option-key twins of the finder and buffer keys, for a US Mac layout; sets nothing on Linux | none |
+| `keys.mac-option` | on | Option-key twins of the finder and buffer keys, for a US Mac layout; set on a Mac and on a Linux host reached over SSH from a Mac, nothing elsewhere | none |
 | `lang.rust` | on | rust-analyzer (clippy on save), runnables, macro expansion and error explanations, rustfmt; crate versions, completion and updates in `Cargo.toml` | rustaceanvim, crates.nvim |
 | `lang.php` | on | Intelephense (PHP 8.4), Pint, blade-formatter, Blade parsers, Laravel `gf` | blade-nav |
 | `lang.web` | on | vtsls with Vue, vue_ls, Tailwind, CSS, HTML, Emmet wrap on `Ctrl-e`, prettier | none |
@@ -627,7 +627,7 @@ Then restart Nimble Vim and run `:Lazy restore`, which moves Nimble Vim and the 
 
 **A program is missing.** Open Health (`,m` then `5`) or run `:checkhealth nimblevim`. It lists the programs the modules you have on need, and the language tools Mason could not install. Install the program, then restart. On a missing tool, `i` in the Health tab tries again; `:MasonLog` says why it failed.
 
-**Option keys type characters instead.** The `Option` keys need the terminal to send Option as a normal key, not as Meta. In Terminal.app, turn off "Use Option as Meta key" (Settings, Profiles, Keyboard). In iTerm2, set the Option keys to "Normal" (Settings, Profiles, Keys). Copilot's `Option` keys work the other way round: they need Option sent as Meta. The twins assume a US layout. On another layout some of these characters are ordinary typing (for example `£`), so switch `keys.mac-option` off.
+**Option keys type characters instead.** The `Option` keys need the terminal to send Option as a normal key, not as Meta. In Terminal.app, turn off "Use Option as Meta key" (Settings, Profiles, Keyboard). In iTerm2, set the Option keys to "Normal" (Settings, Profiles, Keys). Copilot's `Option` keys work the other way round: they need Option sent as Meta. The twins map on a Mac, and on a Linux host reached over SSH from a Mac (Neovim sees `SSH_CONNECTION`, `SSH_CLIENT` or `SSH_TTY`); on Linux they map nothing otherwise. Over SSH the Mac terminal settings above still apply. The twins assume a US layout. On another layout some of these characters are ordinary typing (for example `£`), so switch `keys.mac-option` off.
 
 **nimble.json is broken.** If it is not valid JSON, Nimble Vim warns, uses every default, and saves nothing until you fix it, so it never overwrites your file. The panel shows the problem in its footer. Fix the file, or delete it to go back to the defaults.
 
