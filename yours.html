@@ -23,7 +23,7 @@
 <li><code>lua/user/</code>: your own options, keys, plugins and presets. See <a href="#your-own-keys-options-plugins-and-presets">Your own keys, options, plugins and presets</a>.</li>
 <li><code>lazy-lock.json</code>: the versions of Nimble Vim and of every plugin. See <a href="#updating">Updating</a>.</li>
 </ul>
-<p class="tags"><span>In Nimble Vim</span> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L508"><code>:help nimblevim-user</code></a> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L520"><code>:help nimblevim-key-entry</code></a> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L404"><code>:help nimblevim-module-format</code></a></p></section>
+<p class="tags"><span>In Nimble Vim</span> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L509"><code>:help nimblevim-user</code></a> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L521"><code>:help nimblevim-key-entry</code></a> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L404"><code>:help nimblevim-module-format</code></a></p></section>
 <section class="rd"><h2 id="your-own-keys-options-plugins-and-presets">Your own keys, options, plugins and presets</h2>
 <p>Your own things go in the starter, under <code>lua/user/</code>. Nimble Vim reads these files and never writes them, so an update does not touch them.</p>
 <ul>
@@ -32,7 +32,7 @@
 <li><code>lua/user/plugins/</code>: your own plugins, as lazy.nvim specs.</li>
 <li><code>lua/user/presets.lua</code>: your own presets for the Presets tab, each with <code>name</code>, <code>desc</code>, <code>on</code> and <code>off</code> lists. A preset with the name of a built-in one replaces it.</li>
 </ul>
-<p>Each file has an example in a comment. <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L508"><code>:help nimblevim-user</code></a> has the details.</p></section>
+<p>Each file has an example in a comment. <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L509"><code>:help nimblevim-user</code></a> has the details.</p></section>
 <section class="rd"><h2 id="updating">Updating</h2>
 <p>lazy.nvim installs Nimble Vim like any other plugin, and the starter's <code>lazy-lock.json</code> pins its version, so it updates along with the plugins.</p>
 <p>The starter clone holds your changes. Nimble Vim saves your modules and settings in its <code>nimble.json</code>, and lazy.nvim writes plugin versions to its <code>lazy-lock.json</code>. The first start already changes <code>lazy-lock.json</code> when it leaves out a plugin your machine has no use for, such as flutter-tools.nvim without Flutter. Once the starter changes one of these files too, a plain <code>git pull</code> stops with "Your local changes to the following files would be overwritten by merge". Commit your changes first, then pull:</p>
@@ -49,7 +49,7 @@ git commit -am &quot;Take the starter&#39;s plugin versions&quot;</code></pre>
 <p>A conflict in <code>nimble.json</code> or in <code>lua/user/</code> is between your change and the starter's: edit the file to keep what you want, then run <code>git commit -am "Merge the starter"</code>. To keep your changes in a repository of your own, see "Make it your own" in the starter's README.</p>
 <p>Then restart Nimble Vim and run <code>:Lazy restore</code>, which moves Nimble Vim and the plugins to the versions in the starter's <code>lazy-lock.json</code>.</p>
 <p><code>:Lazy update</code> (or <code>U</code> in the Health tab) moves Nimble Vim and the plugins to their newest versions instead, and writes those versions to <code>lazy-lock.json</code> in your starter folder. Mason's tools update from <code>:Mason</code> (<code>U</code> updates all).</p></section>
-<footer class="foot">From the README of nimblevim 6d48129. The help file is the reference inside Nimble Vim.</footer>
+<footer class="foot">From the README of nimblevim ac245dc. The help file is the reference inside Nimble Vim.</footer>
 </main>
 </div>
 <script src="assets/pages.js"></script>

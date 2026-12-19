@@ -115,7 +115,7 @@
 <tr>
 <td><code>keys.mac-option</code></td>
 <td>on</td>
-<td>Option-key twins of the finder and buffer keys, for a US Mac layout; sets nothing on Linux</td>
+<td>Option-key twins of the finder and buffer keys, for a US Mac layout; set on a Mac and on a Linux host reached over SSH from a Mac, nothing elsewhere</td>
 <td>none</td>
 </tr>
 <tr>
@@ -302,7 +302,7 @@
 </table></div>
 <p>Some modules need others and keep them on: every <code>lang.*</code> module needs <code>editor.lsp</code> and <code>editor.syntax</code>, <code>lang.php</code> also <code>editor.format</code>, <code>tools.php-refactor</code> needs <code>lang.php</code>, and <code>editor.editing</code>, <code>tools.markdown-render</code>, <code>tools.tag-jump</code> and <code>tools.test</code> need <code>editor.syntax</code>.</p>
 <p>A module switched on live shows the start screen (<code>ui.dashboard</code>) only from the next start. To write a module of your own, see <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L404"><code>:help nimblevim-module-format</code></a>.</p>
-<p class="tags"><span>In Nimble Vim</span> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L260"><code>:help nimblevim-modules</code></a> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L480"><code>:help nimblevim-settings</code></a> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L546"><code>:help nimblevim-theme</code></a></p></section>
+<p class="tags"><span>In Nimble Vim</span> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L260"><code>:help nimblevim-modules</code></a> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L480"><code>:help nimblevim-settings</code></a> <a class="help" href="https://github.com/jeromecoloma/nimblevim/blob/main/doc/nimblevim.txt#L547"><code>:help nimblevim-theme</code></a></p></section>
 <section class="rd"><h2 id="settings-and-nimblejson">Settings and nimble.json</h2>
 <div class="tw"><table>
 <thead>
@@ -319,6 +319,12 @@
 <td>nimble, tokyonight</td>
 <td>nimble</td>
 <td>at once</td>
+</tr>
+<tr>
+<td>Gutter fits its icons</td>
+<td>yes, no</td>
+<td>yes</td>
+<td>at once; with yes the gutter's 2 cells for a problem's icon or a test's pass or fail are there only while the file has one, so the code moves 2 cells when the first comes or the last goes</td>
 </tr>
 <tr>
 <td>Indent width</td>
@@ -371,7 +377,7 @@
   }
 end)</code></pre>
 <p><code>require("nimblevim.theme.palette")</code> lists every colour by role; <code>p.mix(a, b, amount)</code> mixes two; <code>require("nimblevim.theme").color(role)</code> gives one role's colour under the scheme in use. Under tokyonight these groups are not set: use a <code>ColorScheme</code> autocmd in <code>lua/user/options.lua</code> instead.</p></section>
-<footer class="foot">From the README of nimblevim 6d48129. The help file is the reference inside Nimble Vim.</footer>
+<footer class="foot">From the README of nimblevim ac245dc. The help file is the reference inside Nimble Vim.</footer>
 </main>
 </div>
 <script src="assets/pages.js"></script>
