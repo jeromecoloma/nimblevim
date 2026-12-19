@@ -599,7 +599,7 @@ Each file has an example in a comment. `:help nimblevim-user` has the details.
 
 lazy.nvim installs Nimble Vim like any other plugin, and the starter's `lazy-lock.json` pins its version, so it updates along with the plugins.
 
-The starter clone holds your changes. Nimble Vim saves your modules and settings in its `nimble.json`, and lazy.nvim writes plugin versions to its `lazy-lock.json`. The first start already changes `lazy-lock.json` when it leaves out a plugin your machine has no use for, such as flutter-tools.nvim without Flutter. Once the starter changes one of these files too, a plain `git pull` stops with "Your local changes to the following files would be overwritten by merge". Commit your changes first, then pull:
+The starter clone holds your changes. Nimble Vim saves your modules and settings in its `nimble.json`, and lazy.nvim writes plugin versions to its `lazy-lock.json`. A plain start leaves `lazy-lock.json` as the starter's: lazy.nvim rewrites only the pins of plugins it has installed, and keeps those of modules that are off and of plugins your machine has no use for, such as flutter-tools.nvim without Flutter. Once the starter changes a file you changed too, a plain `git pull` stops with "Your local changes to the following files would be overwritten by merge". Commit your changes first, then pull:
 
     cd ~/.config/nimble
     git add -A

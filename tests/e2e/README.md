@@ -7,11 +7,12 @@ Real Nimble Vim, real plugins, headless. Needs the network the first time; `make
 
 - Root: `$NIMBLE_E2E_ROOT`, else `${XDG_CACHE_HOME:-$HOME/.cache}/nimblevim-e2e`. Config, data, state and cache all live under it and are kept between runs, so plugins and Mason tools download once. Give each parallel builder its own root.
 - lazy.nvim: the commit the starter's `lazy-lock.json` pins. The starter checks it out when it clones lazy.nvim; in a root kept from before, the harness moves lazy.nvim to that commit first.
-- Config: a fresh copy of the starter (`../nimblevim-starter`, or `$NIMBLEVIM_STARTER`) at `<root>/config/nimble` for every test. `NIMBLEVIM_DEV` points at this checkout.
+- Config: a fresh copy of the starter (`../nimblevim-starter`, or `$NIMBLEVIM_STARTER`) at `<root>/config/nimble` for every test. Tests see the starter's path in `$NIMBLEVIM_STARTER`. `NIMBLEVIM_DEV` points at this checkout.
 - `nimble.json`: `<test>.json` beside the test if there is one, else `{}`.
 - Each test runs in its own nvim, after VimEnter. The harness fires `UIEnter` first, as a real UI does, so lazy.nvim's `VeryLazy` has run.
 - Output: the test's `ok`/`FAIL` lines, then `PASS <name>`. On failure the full nvim output (lazy's install log included) follows. Logs stay in `<root>/logs/`.
 - `all_modules.lua` starts with all 45 modules off and switches each one on from the panel; `all_on.lua` starts with all 45 on (start screen, session, panel restart, every plugin's keys, Health, startup time). On a fresh root they download every plugin and Mason tool.
+- `lock_file.lua` checks that a lock write keeps the pins of plugins that are not installed, then installs the starter from GitHub into `<root>/lk` (Nimble Vim on its pinned commit, not this checkout) and starts it twice: `lazy-lock.json` must stay byte for byte the starter's. It downloads every default plugin on each run.
 - Keep the root path short: some plugins have deep file paths, and Neovim's Lua cache fails with ENAMETOOLONG under a long root.
 - Stops at the first failing test. Timeout per test: `NIMBLE_E2E_TIMEOUT` seconds (default 300), exit code 124.
 - A test that returns without error passes; a Lua error fails it.
