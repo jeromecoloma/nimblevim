@@ -53,6 +53,9 @@ local icons = require("nimblevim.ui.icons")
 local ON, OFF = icons.get("mark.on").glyph, icons.get("mark.off").glyph
 local ICON = "[\192-\255][\128-\191]*"
 
+-- The Option keys map on a Mac or over SSH: as if over SSH, so they show wherever this runs.
+vim.env.SSH_TTY = "/dev/ttys000"
+
 local state = require("nimblevim.state")
 -- fixture.on starts off, so fixture.base is not needed by anything.
 state.write({ modules = { ["fixture.on"] = false } })
@@ -353,21 +356,12 @@ check(
     and not details():find("space zr", 1, true),
   details()
 )
-local mac = vim.fn.has("mac") == 1
 on_row("Option-key shortcuts (Mac)")
-if mac then
-  check(
-    "Option keys are named by their chord, not the character macOS types",
-    details():find("Shift-Option-F", 1, true) ~= nil and not details():find("Ï", 1, true),
-    details()
-  )
-else
-  check(
-    "off a Mac the Option keys details say it maps nothing",
-    details():find("Mac only: maps nothing", 1, true),
-    details()
-  )
-end
+check(
+  "Option keys are named by their chord, not the character macOS types",
+  details():find("Shift-Option-F", 1, true) ~= nil and not details():find("Ï", 1, true),
+  details()
+)
 on_row("Floating terminal")
 check(
   "a <C-_> twin is folded into its Ctrl-/ key",
@@ -760,16 +754,12 @@ check("a key of a module switched on live is active", zp and zp:match("Plain fix
 check("a key with no desc, which the registry skipped, is not listed", key_row("space zr", "") == nil)
 local _, grep = key_row("Shift-Option-F", "Search text in files")
 local _, go1 = key_row("Option-1", "Go to buffer 1")
-if mac then
-  check(
-    "an Option key is named by its chord, without the chord again in its desc",
-    grep and grep:match("Search text in files$") ~= nil,
-    grep
-  )
-  check("Option-1", go1 and go1:match("Go to buffer 1%s+normal, visual, insert$") ~= nil, go1)
-else
-  check("off a Mac no Option key is listed", grep == nil and go1 == nil and find("Option") == nil)
-end
+check(
+  "an Option key is named by its chord, without the chord again in its desc",
+  grep and grep:match("Search text in files$") ~= nil,
+  grep
+)
+check("Option-1", go1 and go1:match("Go to buffer 1%s+normal, visual, insert$") ~= nil, go1)
 check("no key is shown as the character macOS types", find("Ï") == nil and find("¡") == nil)
 local _, hide = key_row("Ctrl-/", "Hide the floating terminal")
 check("the terminal's Ctrl-/ key is listed once", hide and hide:match("Hide the floating terminal%s+terminal$"), hide)

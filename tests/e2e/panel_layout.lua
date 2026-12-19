@@ -95,16 +95,25 @@ for _, size in ipairs({ { 160, 45 }, { 100, 30 }, { 80, 24 } }) do
 end
 
 local mac = modules.get("keys.mac-option")
+local function set(name)
+  return (vim.env[name] or "") ~= ""
+end
+-- The Option keys map on a Mac or over SSH: this real start has the machine's own.
+local mapped = vim.fn.has("mac") == 1 or set("SSH_CONNECTION") or set("SSH_CLIENT") or set("SSH_TTY")
 resize(160, 45)
 local option = details_of("Option-key shortcuts (Mac)")
-if vim.fn.has("mac") == 1 then
+if mapped then
   t.check(
     "the Option keys details name chords",
     option:find("Shift-Option-F", 1, true) and not option:find("Ï", 1, true),
     option
   )
 else
-  t.check("off a Mac the Option keys details say it maps nothing", option:find("Mac only", 1, true), option)
+  t.check(
+    "off a Mac and SSH the Option keys details say it maps nothing",
+    option:find("Mac or SSH from a Mac only", 1, true),
+    option
+  )
 end
 local term = details_of("Floating terminal")
 t.check("the terminal details list Ctrl-/ once", select(2, term:gsub("Ctrl%-/ ", "")) == 1, term)
@@ -118,7 +127,7 @@ t.check(
   table.concat(lines(), "\n")
 )
 t.check("an off module is left out", find("^  " .. ICON .. " PYTHON REPL") == nil)
-if mac and modules.running(mac.id) and vim.fn.has("mac") == 1 then
+if mac and modules.running(mac.id) and mapped then
   local _, grep = find("^    Shift%-Option%-F ")
   t.check("Shift-Option-F, with its desc", grep and grep:match("Search text in files") ~= nil, grep)
   local _, go1 = find("^    Option%-1 ")

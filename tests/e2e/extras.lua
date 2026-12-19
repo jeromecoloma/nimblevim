@@ -417,14 +417,20 @@ t.check(
   end)
 )
 
--- keys.mac-option: the Option twins run what their partners run. Off a Mac it maps nothing.
-if vim.fn.has("mac") == 0 then
+-- keys.mac-option: the Option twins run what their partners run. It maps them on a Mac or over SSH
+-- (tests/clash.lua fakes both); this real start has the machine's own, so it checks the one it has.
+local function set(name)
+  return (vim.env[name] or "") ~= ""
+end
+if not (vim.fn.has("mac") == 1 or set("SSH_CONNECTION") or set("SSH_CLIENT") or set("SSH_TTY")) then
   local typed =
     vim.iter({ "Ï", "∏", "¨", "€", "¡", "™", "£", "¢", "∞", "§", "¶", "•", "ª", "º", "”", "’" })
   local mapped = typed:find(function(ch)
     return vim.fn.maparg(ch, "n") ~= "" or vim.fn.maparg(ch, "i") ~= ""
   end)
-  t.check("off a Mac no Option character is mapped", mapped == nil, mapped)
+  t.check("off a Mac and SSH no Option character is mapped", mapped == nil, mapped)
+  local desc = require("nimblevim.modules").get("keys.mac-option").desc
+  t.check("and the module says why", desc == "Mac or SSH from a Mac only: maps nothing on this system", desc)
   return
 end
 vim.cmd("silent! %bwipeout!")
