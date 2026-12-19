@@ -27,7 +27,8 @@ local function icon(symbol, first, from_path)
   return role and (role.name ~= "kind.text" or kind == "Text") and role or nil
 end
 
--- Cells around the crumbs: lined up with the text after the 10-cell gutter, one blank at the end.
+-- Cells around the crumbs: lined up with the text after the gutter (10 cells, or 8 without its icon
+-- cells: ui/gutter.lua), one blank at the end. Each bar's left is set from its window's gutter.
 local PADDING = { left = 10, right = 1 }
 local SEPARATOR = " › "
 
@@ -35,7 +36,7 @@ local SEPARATOR = " › "
 -- folder's icon, as few as it takes, so the folders after it keep their whole names (Split).
 -- dropbar shortens what is still too long.
 local function fold_folders(symbols, folders, win)
-  local room = vim.api.nvim_win_get_width(win) - PADDING.left - PADDING.right
+  local room = vim.api.nvim_win_get_width(win) - require("nimblevim.ui.gutter").cells(win) - PADDING.right
   local sep = vim.fn.strdisplaywidth(SEPARATOR)
   local widths, total = {}, 0
   for i, symbol in ipairs(symbols) do
@@ -77,6 +78,10 @@ local function crumbs(sources)
   local path = require("dropbar.sources").path
   return {
     get_symbols = function(buf, win, cursor)
+      local bar = require("dropbar.utils").bar.get({ buf = buf, win = win })
+      if bar then
+        bar.padding = { left = require("nimblevim.ui.gutter").cells(win), right = PADDING.right }
+      end
       local current = win == require("nimblevim.ui.band").file_win()
       local symbols = {}
       local folders = 0
@@ -154,15 +159,16 @@ return {
         end,
         config = function(_, opts)
           require("dropbar").setup(opts)
-          -- Another window became current, or a split came or went: the rows change.
-          vim.api.nvim_create_autocmd({ "WinEnter", "WinNew", "WinClosed" }, {
-            group = vim.api.nvim_create_augroup("nimblevim.breadcrumbs", { clear = true }),
-            callback = function()
-              vim.schedule(function()
-                require("dropbar.utils").bar.exec("update")
-              end)
-            end,
-          })
+          -- Another window became current, or a split came or went: the rows change. A gutter
+          -- that changed its width (ui/gutter.lua) moves them.
+          local group = vim.api.nvim_create_augroup("nimblevim.breadcrumbs", { clear = true })
+          local function update()
+            vim.schedule(function()
+              require("dropbar.utils").bar.exec("update")
+            end)
+          end
+          vim.api.nvim_create_autocmd({ "WinEnter", "WinNew", "WinClosed" }, { group = group, callback = update })
+          vim.api.nvim_create_autocmd("User", { group = group, pattern = "NimbleGutterWidth", callback = update })
         end,
       }),
     }

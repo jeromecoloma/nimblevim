@@ -484,6 +484,7 @@ in nimble.json. The built-in ones:
 
   core            theme           "nimble" or "tokyonight"   "nimble"
   core            indent_width    2 or 4                     2
+  core            gutter_fit      true or false              true
   editor.format   format_on_save  true or false              false
   lang.php        php_version     "8.2" to "8.5"             "8.4"
   ai.sidekick     tool            "ask", "claude", ...       "claude"

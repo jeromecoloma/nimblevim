@@ -1,7 +1,7 @@
--- The top bar, drawn as the tab line: the mode, a macro being recorded, the open files, then the
--- branch, the changes, this file's errors and warnings and the cursor position. There is no status
--- line at the bottom. ui.statusline owns the mode and everything on the right; editor.buffers owns
--- the numbered list of files (without it only the current file shows).
+-- The top bar, drawn as the tab line: the open files, then the branch, the changes, this file's
+-- errors and warnings, the cursor position, a macro being recorded and the mode at the right end.
+-- There is no status line at the bottom. ui.statusline owns everything on the right, the mode
+-- included; editor.buffers owns the numbered list of files (without it only the current file shows).
 --
 -- M.layout(state, width) is pure: it returns the cells as { text, group, buf? } chunks that fill
 -- exactly width cells, so every state can be tested without a screen. M.render() reads the editor
@@ -13,24 +13,25 @@ local icons = require("nimblevim.ui.icons")
 -- Which parts show; setup() and a module switched on live update it.
 M.show = { status = true, tabs = true }
 
-local PAD = 3 -- cells around a tab, the recording, "+N" and the right group; also between right items
+local PAD = 3 -- cells around the recording, "+N" and the right group; also between right items
+local TAB_PAD = 1 -- cells on each side of a tab
 local MODE_PAD = 2
 
--- nvim_get_mode().mode, first character, to the block's label and group suffix.
+-- nvim_get_mode().mode, first character, to the block's label (the mode's initial) and group suffix.
 local MODES = {
-  n = { "NORMAL", "Normal" },
-  i = { "INSERT", "Insert" },
-  v = { "VISUAL", "Visual" },
-  V = { "VISUAL", "Visual" },
-  ["\22"] = { "VISUAL", "Visual" },
-  s = { "SELECT", "Visual" },
-  S = { "SELECT", "Visual" },
-  ["\19"] = { "SELECT", "Visual" },
-  R = { "REPLACE", "Replace" },
-  c = { "COMMAND", "Command" },
-  ["!"] = { "COMMAND", "Command" },
-  r = { "NORMAL", "Normal" },
-  t = { "TERMINAL", "Terminal" },
+  n = { "N", "Normal" },
+  i = { "I", "Insert" },
+  v = { "V", "Visual" },
+  V = { "V", "Visual" },
+  ["\22"] = { "V", "Visual" },
+  s = { "S", "Visual" },
+  S = { "S", "Visual" },
+  ["\19"] = { "S", "Visual" },
+  R = { "R", "Replace" },
+  c = { "C", "Command" },
+  ["!"] = { "C", "Command" },
+  r = { "N", "Normal" },
+  t = { "T", "Terminal" },
 }
 
 -- The label and group of the mode block for a mode as nvim_get_mode() gives it.
@@ -113,7 +114,7 @@ end
 local function tab(t, number, name)
   local cur = t.current
   local base = cur and "NimbleBarTabCurrent" or "NimbleBarTab"
-  local out = { pad(PAD, base) }
+  local out = { pad(TAB_PAD, base) }
   if number then
     out[#out + 1] = { tostring(number), cur and "NimbleBarTabNumberCurrent" or base, buf = t.buf }
     out[#out + 1] = { "  ", base, buf = t.buf }
@@ -126,7 +127,7 @@ local function tab(t, number, name)
     out[#out + 1] = { " ", base, buf = t.buf }
     out[#out + 1] = { dot.glyph, on(dot, base), buf = t.buf }
   end
-  out[#out + 1] = pad(PAD, base)
+  out[#out + 1] = pad(TAB_PAD, base)
   return out
 end
 
@@ -225,21 +226,17 @@ end
 -- }
 -- Returns chunks { text, group, buf = number? } that fill exactly width cells.
 function M.layout(s, cols)
-  local left = {}
+  local status = {}
+  if s.recording and s.recording ~= "" then
+    append(status, {
+      icons.chunk("mark.recording"),
+      { "recording @" .. s.recording, "NimbleBarRecording" },
+      pad(PAD, "NimbleBarRecording"),
+    })
+  end
   if s.mode then
     local label, group = M.mode(s.mode)
-    left[#left + 1] = { (" "):rep(MODE_PAD) .. label .. (" "):rep(MODE_PAD), group }
-  end
-  if s.recording and s.recording ~= "" then
-    append(
-      left,
-      {
-        pad(PAD, "NimbleBarRecording"),
-        icons.chunk("mark.recording"),
-        { "recording @" .. s.recording, "NimbleBarRecording" },
-        pad(PAD, "NimbleBarRecording"),
-      }
-    )
+    status[#status + 1] = { (" "):rep(MODE_PAD) .. label .. (" "):rep(MODE_PAD), group }
   end
 
   local tabs = s.tabs or {}
@@ -257,13 +254,16 @@ function M.layout(s, cols)
   end
 
   local items = right_items(s)
-  local fixed = width(left)
   local function right_with(k)
     local dropped = {}
     for i = 1, k do
       dropped[M.drop_order[i]] = true
     end
-    return right_group(items, dropped)
+    local r = right_group(items, dropped)
+    if #status > 0 and #r == 0 then
+      r[1] = pad(PAD)
+    end
+    return append(r, status)
   end
 
   -- Every tab, dropping right items in order while that is what it takes; else fold the tabs that
@@ -272,7 +272,7 @@ function M.layout(s, cols)
   local middle, right
   for k = 0, #M.drop_order do
     local r = right_with(k)
-    if fixed + all_tabs + width(r) <= cols then
+    if all_tabs + width(r) <= cols then
       middle, right = {}, r
       for i, t in ipairs(tabs) do
         append(middle, tab(t, s.numbered and i or nil))
@@ -286,7 +286,7 @@ function M.layout(s, cols)
         break
       end
       local r = right_with(k)
-      local i, j = window(tabs, widths, cur, cols - fixed - width(r))
+      local i, j = window(tabs, widths, cur, cols - width(r))
       if i and j - i + 1 >= least then
         middle, right = {}, r
         for x = i, j do
@@ -305,7 +305,7 @@ function M.layout(s, cols)
     local t = tabs[cur]
     if t then
       local hidden = #tabs - 1
-      local room = cols - fixed - width(right) - (widths[cur] - vim.api.nvim_strwidth(t.name))
+      local room = cols - width(right) - (widths[cur] - vim.api.nvim_strwidth(t.name))
       if hidden > 0 and room - width(more(hidden)) >= 2 then
         room = room - width(more(hidden))
       else
@@ -320,24 +320,26 @@ function M.layout(s, cols)
     end
   end
 
-  local out = append(append({}, left), middle)
+  local out = append({}, middle)
   local fill = cols - width(out) - width(right)
   if fill > 0 then
     out[#out + 1] = pad(fill)
   end
   append(out, right)
 
-  -- Narrower than the mode and the position: cut at the right edge.
+  -- Narrower than the position and the mode: cut at the left edge, the mode stays.
   local w, cutout = 0, {}
-  for _, c in ipairs(out) do
+  for i = #out, 1, -1 do
+    local c = out[i]
     local cw = vim.api.nvim_strwidth(c[1])
     if w + cw > cols then
       if cols - w > 0 then
-        cutout[#cutout + 1] = { vim.fn.strcharpart(c[1], 0, cols - w), c[2], buf = c.buf }
+        local n = vim.fn.strchars(c[1])
+        table.insert(cutout, 1, { vim.fn.strcharpart(c[1], n - (cols - w)), c[2], buf = c.buf })
       end
       break
     end
-    cutout[#cutout + 1] = c
+    table.insert(cutout, 1, c)
     w = w + cw
   end
   return cutout

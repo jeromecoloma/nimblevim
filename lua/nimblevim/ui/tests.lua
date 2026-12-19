@@ -394,6 +394,7 @@ end
 -- The status icon of each test that has one, on its first line in every loaded buffer of its file.
 local signed = {}
 local function place_signs()
+  local before = signed
   for buf in pairs(signed) do
     if vim.api.nvim_buf_is_valid(buf) then
       vim.api.nvim_buf_clear_namespace(buf, M.sign_ns, 0, -1)
@@ -423,6 +424,13 @@ local function place_signs()
           signed[buf] = true
         end
       end
+    end
+  end
+  -- The gutter of a file that gained or lost its marks takes or gives up the cells for them.
+  local gutter = require("nimblevim.ui.gutter")
+  for buf in pairs(vim.tbl_extend("force", before, signed)) do
+    if before[buf] ~= signed[buf] then
+      gutter.refresh(buf)
     end
   end
 end

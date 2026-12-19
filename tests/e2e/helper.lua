@@ -137,7 +137,7 @@ function M.hex(group, attr)
   return v and ("#%06x"):format(v) or nil
 end
 
--- A status-line style string as drawn: { text, at = function(col) -> group }, col a 0-based cell.
+-- A status-line style string as drawn: { text, at = function(col, all) -> group }, col a 0-based cell.
 local function evaluated(str, opts)
   if not str or str == "" then
     return { text = "", at = function() end }
@@ -151,7 +151,8 @@ local function evaluated(str, opts)
   return {
     text = text,
     width = res.width,
-    at = function(col)
+    -- The group of the cell at col; with all, every group under it, lowest first.
+    at = function(col, all)
       -- The byte of the cell: walk the characters by display width.
       local cells, byte = 0, #text
       for i, ch in ipairs(vim.fn.split(text, "\\zs")) do
@@ -162,11 +163,14 @@ local function evaluated(str, opts)
         end
         cells = cells + w
       end
-      local group
+      local group, groups
       for _, h in ipairs(hls) do
         if h.start <= byte then
-          group = h.group
+          group, groups = h.group, h.groups
         end
+      end
+      if all then
+        return groups or { group }
       end
       return group
     end,
@@ -377,7 +381,8 @@ function M.cell(row, col)
       local lnum = info.topline + r - info.winbar - fill
       if k < info.textoff then
         local g = M.gutter(lnum, w)
-        local out = combine({ mapped(w, "Normal"), g.at(k) })
+        -- A group in the gutter goes over the line number's own (LineNr, CursorLineNr), as drawn.
+        local out = combine({ mapped(w, "Normal"), unpack(g.at(k, true) or {}) })
         out.char, out.win = vim.fn.strcharpart(g.text, k, 1), w
         return out
       end

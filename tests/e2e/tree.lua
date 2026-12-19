@@ -640,7 +640,8 @@ t.check(
   "its last crumb is plain: the tree makes no split",
   t.wait(2000, function()
     local b = t.winbar(fw)
-    return b.at(10 + vim.api.nvim_strwidth(vim.trim(b.text)) - 1) == "NimbleCrumbLast"
+    local lead = require("nimblevim.ui.gutter").cells(fw)
+    return b.at(lead + vim.api.nvim_strwidth(vim.trim(b.text)) - 1) == "NimbleCrumbLast"
   end),
   t.winbar(fw).text
 )

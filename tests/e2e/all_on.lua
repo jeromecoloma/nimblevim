@@ -135,7 +135,7 @@ local function scrollbar()
   end
 end
 local function screen_ok()
-  return topbar():find("NORMAL", 1, true)
+  return vim.endswith(topbar(), "  N  ")
     and topbar():find("probe.lua", 1, true)
     and winbar(win):find("probe.lua", 1, true)
     and scrollbar() ~= nil

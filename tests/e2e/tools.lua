@@ -1097,9 +1097,10 @@ checks["tools.test"] = function(p)
       local a, ah = mark(3)
       local b, bh = mark(7)
       return a:sub(1, #pass.glyph) == pass.glyph
-        and ah == pass.hl
+        -- off the band, on the gutter's shade (ui/gutter.lua)
+        and ah == require("nimblevim.ui.gutter").hl(pass.hl)
         and b:sub(1, #fail.glyph) == fail.glyph
-        and bh == fail.hl
+        and bh == require("nimblevim.ui.gutter").hl(fail.hl)
         and vim.fn.strdisplaywidth(a) == 10
         and not mark(4):find(pass.glyph, 1, true)
     end),

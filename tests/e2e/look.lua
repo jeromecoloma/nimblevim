@@ -190,7 +190,7 @@ end
 
 t.check(
   "with ui.statusline off the top bar shows the files and no mode",
-  topbar():find("probe.lua", 1, true) and not topbar():find("NORMAL", 1, true),
+  topbar():find("probe.lua", 1, true) and not vim.endswith(topbar(), "  N  "),
   topbar()
 )
 on("ui.statusline")
@@ -198,7 +198,7 @@ t.check(
   "the top bar shows the mode and the file",
   t.wait(3000, function()
     local s = topbar()
-    return s:find("NORMAL", 1, true) and s:find("probe.lua", 1, true)
+    return vim.endswith(s, "  N  ") and s:find("probe.lua", 1, true)
   end),
   topbar()
 )
@@ -601,7 +601,7 @@ local opened = start({ "probe.lua" })
 t.check("with a file there is no start screen", opened.start == vim.NIL, vim.inspect(opened))
 t.check(
   "the top bar shows the mode and the file from startup",
-  opened.bar:find("NORMAL", 1, true) and opened.bar:find("probe.lua", 1, true),
+  vim.endswith(opened.bar, "  N  ") and opened.bar:find("probe.lua", 1, true),
   vim.inspect(opened)
 )
 t.check("the winbar shows breadcrumbs from startup", opened.winbar:find("probe.lua", 1, true), opened.winbar)

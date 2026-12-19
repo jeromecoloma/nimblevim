@@ -88,6 +88,8 @@ p.diff_text = mix(p.git_change, p.bg, 0.15)
 p.reference = mix(p.selection, p.bg, 0.6) -- other uses of the word under the cursor
 p.backdrop_dim = mix(p.backdrop, p.bg, 0.6) -- the editor seen through backdrop at 0.6
 p.backdrop_deep = mix(p.backdrop, p.bg, 0.88) -- the same at 0.88
+p.gutter_bg = p.bg_deep -- the line-number gutter, in the bar colour
+p.gutter_edge = mix(p.rule, p.bg, 0.1) -- its right-edge rule, one shade over the editor (#1c2433)
 
 -- p.mix(a, b, amount) for a shade of your own; kept out of pairs(p), which holds only colours.
 return setmetatable(p, { __index = { mix = mix } })

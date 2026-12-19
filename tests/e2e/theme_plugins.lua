@@ -325,14 +325,14 @@ for mode, c in pairs({
 end
 t.check("six modes, six colours", vim.tbl_count(modes) == 6)
 
--- The mode block as the top bar draws it, per scheme.
+-- The mode block, at the top bar's right end, as it draws it per scheme.
 local function mode_colour()
   local bar = t.bar()
-  return hl(bar.at(0) or "NimbleBar"), bar.text
+  return hl(bar.at(vim.o.columns - 1) or "NimbleBar"), bar.text
 end
 local ft, str = mode_colour()
 t.check(
-  "the NORMAL block is leaf on the bar",
+  "the N block is leaf on the bar",
   hex(ft.bg) == p.leaf and hex(ft.fg) == p.bg_deep,
   vim.inspect(ft) .. " " .. str
 )
@@ -366,7 +366,7 @@ choose_theme()
 t.check("switched to tokyonight", vim.startswith(vim.g.colors_name or "", "tokyonight"), vim.g.colors_name)
 ft, str = mode_colour()
 t.check(
-  "under tokyonight the NORMAL block takes tokyonight's colours",
+  "under tokyonight the N block takes tokyonight's colours",
   ft.bg ~= nil and hex(ft.bg) == hex(hl("Search").bg) and hex(ft.bg) ~= p.leaf,
   vim.inspect(ft) .. " " .. str
 )
@@ -416,5 +416,5 @@ t.check(
 
 choose_theme()
 ft = mode_colour()
-t.check("back on nimble the NORMAL block is leaf again", hex(ft.bg) == p.leaf, vim.inspect(ft))
+t.check("back on nimble the N block is leaf again", hex(ft.bg) == p.leaf, vim.inspect(ft))
 t.check("and the tabs have Nimble colours again", hex(hl("NimbleBarTabCurrent").bg) == p.bg)

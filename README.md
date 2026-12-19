@@ -545,6 +545,7 @@ What is yours lives in the starter folder, `~/.config/nimble`:
 | Setting | Choices | Default | Where it applies |
 | --- | --- | --- | --- |
 | Colour theme | nimble, tokyonight | nimble | at once |
+| Gutter fits its icons | yes, no | yes | at once; with yes the gutter's 2 cells for a problem's icon or a test's pass or fail are there only while the file has one, so the code moves 2 cells when the first comes or the last goes |
 | Indent width | 2, 4 | 2 | at once; PHP and Blade files use 4, and a file type or `.editorconfig` may set its own |
 | Format on save (`editor.format`) | yes, no | no | at once |
 | PHP version (`lang.php`) | 8.2, 8.3, 8.4, 8.5 | 8.4 | at once, for Intelephense |
